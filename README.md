@@ -60,6 +60,8 @@ Python 3.9 or newer:
 
 ```bash
 pip install "git+https://github.com/kimnt93/taflow"
+# with the Polars and Arrow adapters:
+pip install "taflow[adapters] @ git+https://github.com/kimnt93/taflow"
 # or, from a checkout:
 make install
 ```
