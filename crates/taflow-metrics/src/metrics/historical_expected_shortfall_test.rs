@@ -1,5 +1,5 @@
 use super::historical_expected_shortfall::HistoricalExpectedShortfall;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn assert_close(actual: f64, expected: f64) {
     assert!((actual - expected).abs() <= 1e-14, "{actual} != {expected}");

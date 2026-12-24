@@ -113,9 +113,7 @@ impl MoneyFlowIndex {
     /// Appends one HLCV bar and returns MFI after `timeperiod` price changes.
     pub fn append(&mut self, high: f64, low: f64, close: f64, volume: f64) -> Option<f64> {
         let typical_price = (high + low + close) / 3.0;
-        let Some(previous) = self.previous_typical_price.replace(typical_price) else {
-            return None;
-        };
+        let previous = self.previous_typical_price.replace(typical_price)?;
 
         let flow = Self::signed_flow(typical_price, previous, volume);
         let evicted = self.flow.push(flow);

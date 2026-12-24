@@ -1,5 +1,5 @@
 use super::ulcer_index::UlcerIndex;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn matches_quantstats_phantom_wealth_and_sample_divisor() {

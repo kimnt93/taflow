@@ -1,10 +1,5 @@
 //! Persistent `PositionHold` state.
 
-use crate::error::{TaError, TaResult};
-use crate::stream::operator_states::*;
-use crate::stream::*;
-use std::collections::{HashMap, HashSet, VecDeque};
-
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `PositionHold`.
 ///

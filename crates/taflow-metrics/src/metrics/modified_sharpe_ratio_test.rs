@@ -1,5 +1,5 @@
 use super::modified_sharpe_ratio::ModifiedSharpeRatio;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn assert_close(actual: f64, expected: f64, tolerance: f64) {
     assert!(

@@ -1,7 +1,4 @@
-use crate::{
-    primitives::GainLossState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy};
 
 /// Gross positive observations divided by absolute gross negative observations.
 #[derive(Debug, Clone)]

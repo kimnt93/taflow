@@ -181,7 +181,7 @@ fn rejects_misalignment_invalid_configuration_domains_and_nan() {
             })
             .is_err());
     }
-    for kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
+    for _kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
         assert!(Alpha::new(252.0, 0.0, NanPolicy::Omit)
             .and_then(|mut state| {
                 state.append(0.0, 0.0)?;

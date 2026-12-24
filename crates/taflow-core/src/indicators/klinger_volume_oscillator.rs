@@ -61,9 +61,7 @@ impl KlingerVolumeOscillator {
         volume: f64,
     ) -> Option<KlingerVolumeOscillatorValue> {
         let measurement = high + low + close;
-        let Some(previous) = self.previous_measurement.replace(measurement) else {
-            return None;
-        };
+        let previous = self.previous_measurement.replace(measurement)?;
         let next_trend = if measurement > previous {
             1
         } else if measurement < previous {

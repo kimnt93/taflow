@@ -35,24 +35,6 @@ impl SortedRing {
         }
     }
 
-    /// Maximum number of values held.
-    #[inline]
-    pub fn capacity(&self) -> usize {
-        self.ring.len()
-    }
-
-    /// Current number of values held.
-    #[inline]
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    /// Whether the window is empty.
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
     /// Whether the window has reached capacity.
     #[inline]
     pub fn is_full(&self) -> bool {

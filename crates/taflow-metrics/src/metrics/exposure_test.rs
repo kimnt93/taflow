@@ -1,4 +1,4 @@
-use super::exposure::{Exposure, ExposureInputKind};
+use super::exposure::Exposure;
 use crate::NanPolicy;
 use approx::assert_relative_eq;
 

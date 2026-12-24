@@ -1,7 +1,6 @@
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::MathAtanh as State;
-use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct MathAtanh {
     inner: State,

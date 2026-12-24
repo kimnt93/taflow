@@ -1,3 +1,4 @@
+use crate::conversion::Columns3;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{SessionRange as State, SessionRangeValue};
@@ -45,6 +46,7 @@ impl SessionRange {
         result.map(|value| (value.asia, value.europe, value.united_states))
     }
 
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     fn extend(
         &mut self,
         py: Python<'_>,
@@ -93,14 +95,7 @@ impl SessionRange {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
             PyArray1::from_vec(py, self.asia.clone()),
             PyArray1::from_vec(py, self.europe.clone()),

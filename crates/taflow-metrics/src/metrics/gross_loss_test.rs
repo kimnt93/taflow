@@ -1,5 +1,5 @@
 use super::gross_loss::GrossLoss;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn sums_strictly_negative_period_pnl_and_preserves_lifecycle() {

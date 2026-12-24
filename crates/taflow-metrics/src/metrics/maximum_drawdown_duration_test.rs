@@ -1,5 +1,5 @@
 use super::MaximumDrawdownDuration;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn counts_performanceanalytics_drawdown_episode_lengths() {

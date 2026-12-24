@@ -42,12 +42,6 @@ impl SimpleMovingAverage {
         })
     }
 
-    /// Number of further appends required before the state emits values.
-    #[inline]
-    pub(super) fn warmup_remaining(&self) -> usize {
-        self.period - self.window.len()
-    }
-
     /// The configured averaging period.
     #[inline]
     pub(crate) fn period(&self) -> usize {

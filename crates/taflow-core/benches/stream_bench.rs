@@ -1,17 +1,16 @@
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use taflow::indicators::{
-    AccelerationBands, MesaAdaptiveMovingAverage, Momentum, ParabolicSar, ParabolicSarExtended,
-    RateOfChange, RateOfChangePercent, RateOfChangeRatio, RateOfChangeRatioPercent, RollingMinMax,
-    RollingMinMaxIndex, RollingStandardDeviation, RollingVariance, WilliamsPercentR,
-};
-use taflow::stream::{
-    AbsolutePriceOscillator, AverageTrueRange, BollingerBands, DoubleExponentialMovingAverage,
-    ExponentialMovingAverage, FastStochasticOscillator, IntradayMomentumIndex, MovingAverage,
+    self, AbsolutePriceOscillator, AccelerationBands, AverageTrueRange, BollingerBands,
+    DoubleExponentialMovingAverage, ExponentialMovingAverage, FastStochasticOscillator,
+    IntradayMomentumIndex, MesaAdaptiveMovingAverage, Momentum, MovingAverage,
     MovingAverageConvergenceDivergence, MovingAverageConvergenceDivergenceFixed,
-    NormalizedAverageTrueRange, PercentagePriceOscillator, RelativeStrengthIndex,
-    SimpleMovingAverage, StochasticOscillator, StreamingIndicator, TriangularMovingAverage,
-    TripleExponentialAverage, TripleExponentialMovingAverage, TrueRange, WeightedMovingAverage,
+    NormalizedAverageTrueRange, ParabolicSar, ParabolicSarExtended, PercentagePriceOscillator,
+    RateOfChange, RateOfChangePercent, RateOfChangeRatio, RateOfChangeRatioPercent,
+    RelativeStrengthIndex, RollingMidpoint, RollingMidprice, RollingMinMax, RollingMinMaxIndex,
+    SimpleMovingAverage, StochasticOscillator, TriangularMovingAverage, TripleExponentialAverage,
+    TripleExponentialMovingAverage, TrueRange, WeightedMovingAverage, WilliamsPercentR,
 };
+use taflow::stream::StreamingIndicator;
 use taflow::MaType;
 
 fn prices(length: usize) -> Vec<f64> {
@@ -333,7 +332,7 @@ fn append_benchmark(criterion: &mut Criterion) {
         ($name:literal, $state:ident) => {
             group.bench_function(BenchmarkId::new($name, updates.len()), |bench| {
                 bench.iter(|| {
-                    let mut state = stream::$state::new(20).unwrap();
+                    let mut state = indicators::$state::new(20).unwrap();
                     state.extend(warmup.iter().copied());
                     for value in updates {
                         black_box(state.append(*value));
@@ -342,10 +341,10 @@ fn append_benchmark(criterion: &mut Criterion) {
             });
         };
     }
-    bench_periodic!("max", RollingMax);
-    bench_periodic!("maxindex", RollingArgmax);
-    bench_periodic!("min", RollingMin);
-    bench_periodic!("minindex", RollingArgmin);
+    bench_periodic!("max", RollingMaximum);
+    bench_periodic!("maxindex", RollingMaximumIndex);
+    bench_periodic!("min", RollingMinimum);
+    bench_periodic!("minindex", RollingMinimumIndex);
     bench_periodic!("sum", RollingSum);
     bench_periodic!("avgdev", RollingAverageDeviation);
     bench_periodic!("cmo", ChandeMomentumOscillator);
@@ -362,9 +361,9 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     bench_periodic!("kama", KaufmanAdaptiveMovingAverage);
     bench_periodic!("linearreg", RollingLinearRegression);
-    bench_periodic!("linearreg_slope", LinearregSlope);
-    bench_periodic!("linearreg_intercept", LinearregIntercept);
-    bench_periodic!("linearreg_angle", LinearregAngle);
+    bench_periodic!("linearreg_slope", RollingLinearRegressionSlope);
+    bench_periodic!("linearreg_intercept", RollingLinearRegressionIntercept);
+    bench_periodic!("linearreg_angle", RollingLinearRegressionAngle);
     bench_periodic!("tsf", RollingTimeSeriesForecast);
     group.bench_function(BenchmarkId::new("minmax", updates.len()), |bench| {
         bench.iter(|| {
@@ -408,7 +407,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("beta", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::RollingBeta::new(20).unwrap();
+            let mut state = indicators::RollingBeta::new(20).unwrap();
             for value in warmup {
                 state.append(*value, *value * 1.2 + 0.5);
             }
@@ -419,7 +418,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("correl", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::RollingCorrelation::new(20).unwrap();
+            let mut state = indicators::RollingCorrelation::new(20).unwrap();
             for value in warmup {
                 state.append(*value, *value * 1.2 + 0.5);
             }
@@ -430,7 +429,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("ad", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::AccumulationDistribution::new().unwrap();
+            let mut state = indicators::AccumulationDistribution::new().unwrap();
             for value in warmup {
                 state.append(*value + 1.0, *value - 1.0, *value + 0.2, 1_000.0);
             }
@@ -441,7 +440,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("adosc", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::AccumulationDistributionOscillator::new(3, 10).unwrap();
+            let mut state = indicators::AccumulationDistributionOscillator::new(3, 10).unwrap();
             for value in warmup {
                 state.append(*value + 1.0, *value - 1.0, *value + 0.2, 1_000.0);
             }
@@ -452,7 +451,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("obv", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::OnBalanceVolume::new().unwrap();
+            let mut state = indicators::OnBalanceVolume::new().unwrap();
             for value in warmup {
                 state.append(*value, 1_000.0);
             }
@@ -463,7 +462,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("bop", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::BalanceOfPower::new().unwrap();
+            let mut state = indicators::BalanceOfPower::new().unwrap();
             for value in warmup {
                 state.append(*value - 0.1, *value + 1.0, *value - 1.0, *value);
             }
@@ -485,7 +484,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("aroon", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::Aroon::new(14).unwrap();
+            let mut state = indicators::Aroon::new(14).unwrap();
             for value in warmup {
                 state.append(*value + 1.0, *value - 1.0);
             }
@@ -496,7 +495,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("aroonosc", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::AroonOscillator::new(14).unwrap();
+            let mut state = indicators::AroonOscillator::new(14).unwrap();
             for value in warmup {
                 state.append(*value + 1.0, *value - 1.0);
             }
@@ -510,7 +509,7 @@ fn append_benchmark(criterion: &mut Criterion) {
         ($name:literal, $state:ident) => {
             group.bench_function(BenchmarkId::new($name, updates.len()), |bench| {
                 bench.iter(|| {
-                    let mut state = stream::$state::new().unwrap();
+                    let mut state = indicators::$state::new().unwrap();
                     state.extend(warmup.iter().copied());
                     for value in updates {
                         black_box(state.append(*value));
@@ -548,7 +547,7 @@ fn append_benchmark(criterion: &mut Criterion) {
         ($name:literal, $state:ident) => {
             group.bench_function(BenchmarkId::new($name, updates.len()), |bench| {
                 bench.iter(|| {
-                    let mut state = stream::$state::new().unwrap();
+                    let mut state = indicators::$state::new().unwrap();
                     for value in warmup {
                         state.append(*value, *value + 1.0);
                     }
@@ -567,7 +566,7 @@ fn append_benchmark(criterion: &mut Criterion) {
 
     group.bench_function(BenchmarkId::new("avgprice", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::AveragePrice::new().unwrap();
+            let mut state = indicators::AveragePrice::new().unwrap();
             for value in warmup {
                 state.append(*value, *value + 1.0, *value - 1.0, *value + 0.1);
             }
@@ -578,7 +577,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("typprice", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::TypicalPrice::new().unwrap();
+            let mut state = indicators::TypicalPrice::new().unwrap();
             for value in warmup {
                 state.append(*value + 1.0, *value - 1.0, *value);
             }
@@ -589,7 +588,7 @@ fn append_benchmark(criterion: &mut Criterion) {
     });
     group.bench_function(BenchmarkId::new("wclprice", updates.len()), |bench| {
         bench.iter(|| {
-            let mut state = stream::WeightedClose::new().unwrap();
+            let mut state = indicators::WeightedClose::new().unwrap();
             for value in warmup {
                 state.append(*value + 1.0, *value - 1.0, *value);
             }

@@ -59,12 +59,7 @@ impl SharpeRatio {
 
     /// Select period P&L and append it using positive starting capital.
     pub fn from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> MetricResult<&mut Self> {
-        self.bind_and_extend(
-            MetricInputKind::PeriodPnl {
-                initial_capital: initial_capital,
-            },
-            pnl,
-        )
+        self.bind_and_extend(MetricInputKind::PeriodPnl { initial_capital }, pnl)
     }
 
     fn bind_and_extend(
@@ -95,14 +90,6 @@ impl SharpeRatio {
             Ok(())
         })?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        let risk_free = self.period_risk_free_rate;
-        self.input.extend_normalized_returns(values, |value| {
-            self.excess_return_moments.append(value - risk_free);
-            Ok(())
-        })
     }
 
     /// Return the annualized Sharpe ratio, or `None` when it is undefined.

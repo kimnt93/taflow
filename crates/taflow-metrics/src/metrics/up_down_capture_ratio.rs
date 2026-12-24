@@ -1,6 +1,5 @@
 use crate::{
-    primitives::CompoundedGrowth, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::CompoundedGrowth, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Up-market capture divided by down-market capture.

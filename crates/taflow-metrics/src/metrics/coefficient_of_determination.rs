@@ -1,7 +1,4 @@
-use crate::{
-    primitives::PairedMoments, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
-};
+use crate::{primitives::PairedMoments, MetricResult, NanPolicy, PairedMetricInputState};
 
 /// Squared Pearson correlation of aligned primary and benchmark returns.
 #[derive(Debug, Clone)]

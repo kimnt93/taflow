@@ -1,7 +1,6 @@
 //! Stateful implementation for `rolling_correlation`.
 
-use crate::error::{TaError, TaResult};
-use crate::stream::rolling_statistics::CORREL_DENOMINATOR_EPSILON;
+use crate::error::TaResult;
 use crate::stream::rolling_statistics::*;
 
 /// Stateful Pearson correlation over paired observations.

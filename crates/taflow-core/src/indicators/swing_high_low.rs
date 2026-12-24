@@ -79,6 +79,10 @@ impl SwingHighLow {
         self.value = None;
         self.length = 0;
     }
+    #[allow(
+        clippy::len_without_is_empty,
+        reason = "adding `is_empty` would extend the public API"
+    )]
     pub fn len(&self) -> usize {
         self.length
     }

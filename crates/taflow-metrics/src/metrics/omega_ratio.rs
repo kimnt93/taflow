@@ -1,7 +1,4 @@
-use crate::{
-    primitives::GainLossState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::GainLossState, MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Gain above a required-return threshold divided by absolute loss below it.
 #[derive(Debug, Clone)]

@@ -1,8 +1,8 @@
 //! Batch implementation for `rolling_beta`.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
+use crate::stream::rolling_statistics::beta_return;
 use crate::stream::rolling_statistics::*;
-use crate::stream::rolling_statistics::{beta_return, ta_is_zero};
 
 /// Stateful TA-Lib BETA over percentage returns of two input series.
 #[derive(Debug, Clone)]
@@ -38,9 +38,7 @@ impl RollingBeta {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, input0: f64, input1: f64) -> Option<f64> {
-        let Some((previous0, previous1)) = self.previous.replace((input0, input1)) else {
-            return None;
-        };
+        let (previous0, previous1) = self.previous.replace((input0, input1))?;
         let x = beta_return(input0, previous0);
         let y = beta_return(input1, previous1);
         let period = self.period;

@@ -27,14 +27,6 @@ impl RollingMinimum {
         self.value
     }
 
-    pub(crate) fn period(&self) -> usize {
-        self.extrema.period()
-    }
-
-    pub(crate) fn count(&self) -> usize {
-        self.extrema.count()
-    }
-
     /// Return the latest trailing minimum, or `None` during warm-up.
     pub fn value(&self) -> Option<f64> {
         self.value

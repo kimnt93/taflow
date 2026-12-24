@@ -146,8 +146,8 @@ impl CandleUniqueThreeRiver {
             .zip(low.windows(LOOKBACK + 1))
             .zip(close.windows(LOOKBACK + 1))
         {
-            let base = !(close[10] >= open[10])
-                && !(close[11] >= open[11])
+            let base = close[10] < open[10]
+                && close[11] < open[11]
                 && close[11] > close[10]
                 && open[11] <= open[10]
                 && low[11] < low[10]

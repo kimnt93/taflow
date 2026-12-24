@@ -1,9 +1,11 @@
 use crate::conversion::to_py_array;
-use crate::state_api::{extend_from_options, push_option, py_value_error};
+use crate::state_api::py_value_error;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::indicators;
+
+/// Upper, middle and lower output columns.
+type Bands = (Py<PyArray1<f64>>, Py<PyArray1<f64>>, Py<PyArray1<f64>>);
 
 #[pyclass]
 pub struct AccelerationBands {
@@ -61,7 +63,7 @@ impl AccelerationBands {
         Ok(())
     }
 
-    fn compute(&self, py: Python<'_>) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
+    fn compute(&self, py: Python<'_>) -> Bands {
         (
             to_py_array(py, self.uppers.clone()),
             to_py_array(py, self.middles.clone()),

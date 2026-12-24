@@ -26,7 +26,8 @@ impl DownMarketCaptureRatio {
         })
     }
 
-    fn from_returns(
+    #[pyo3(name = "from_returns")]
+    fn load_returns(
         &mut self,
         py: Python<'_>,
         primary: PyReadonlyArray1<'_, f64>,
@@ -39,7 +40,8 @@ impl DownMarketCaptureRatio {
             .map_err(value_error)
     }
 
-    fn from_log_returns(
+    #[pyo3(name = "from_log_returns")]
+    fn load_log_returns(
         &mut self,
         py: Python<'_>,
         primary: PyReadonlyArray1<'_, f64>,
@@ -52,7 +54,8 @@ impl DownMarketCaptureRatio {
             .map_err(value_error)
     }
 
-    fn from_equity(
+    #[pyo3(name = "from_equity")]
+    fn load_equity(
         &mut self,
         py: Python<'_>,
         primary: PyReadonlyArray1<'_, f64>,
@@ -65,7 +68,8 @@ impl DownMarketCaptureRatio {
             .map_err(value_error)
     }
 
-    fn from_pnl(
+    #[pyo3(name = "from_pnl")]
+    fn load_pnl(
         &mut self,
         py: Python<'_>,
         primary: PyReadonlyArray1<'_, f64>,

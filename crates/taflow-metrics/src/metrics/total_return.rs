@@ -1,7 +1,4 @@
-use crate::{
-    primitives::CompoundedGrowth, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::CompoundedGrowth, MetricInputState, MetricResult, NanPolicy};
 
 /// Compounded return over every usable observation processed by this state.
 #[derive(Debug, Clone)]
@@ -32,11 +29,6 @@ impl TotalReturn {
         self.input
             .extend(values, |simple_return| self.growth.append(simple_return))?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.input
-            .extend_normalized_returns(values, |value| self.growth.append(value))
     }
 
     /// Return compounded simple return, or `None` when no usable return exists.

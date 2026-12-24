@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Longest run of strictly negative observations.
 #[derive(Debug, Clone)]

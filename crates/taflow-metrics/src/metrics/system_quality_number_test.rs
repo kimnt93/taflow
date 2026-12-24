@@ -1,5 +1,5 @@
 use super::system_quality_number::SystemQualityNumber;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn expected_system_quality_number(trades: &[f64]) -> f64 {
     let count = trades.len() as f64;

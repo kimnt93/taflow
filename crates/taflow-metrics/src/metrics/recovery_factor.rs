@@ -1,7 +1,4 @@
-use crate::{
-    primitives::DrawdownState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy};
 
 /// Absolute arithmetic return sum divided by absolute maximum drawdown.
 #[derive(Debug, Clone)]

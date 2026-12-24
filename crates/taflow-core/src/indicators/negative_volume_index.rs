@@ -1,4 +1,3 @@
-use super::*;
 use crate::stream::operator_states::*;
 
 /// Persistent Rust state or aligned output type for `NegativeVolumeIndex`.
@@ -10,6 +9,10 @@ pub struct NegativeVolumeIndex(VolumeIndex);
 impl NegativeVolumeIndex {
     /// Create a new empty state.
     ///
+    #[allow(
+        clippy::new_without_default,
+        reason = "adding `Default` would extend the public API"
+    )]
     pub fn new() -> Self {
         Self(VolumeIndex::new(VolumeIndexMode::Negative))
     }

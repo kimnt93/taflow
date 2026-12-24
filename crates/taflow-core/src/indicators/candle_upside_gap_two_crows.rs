@@ -145,9 +145,9 @@ impl CandleUpsideGapTwoCrows {
             .zip(close.windows(LOOKBACK + 1))
         {
             let base = close[10] >= open[10]
-                && !(close[11] >= open[11])
+                && close[11] < open[11]
                 && open[11].min(close[11]) > open[10].max(close[10])
-                && !(close[12] >= open[12])
+                && close[12] < open[12]
                 && open[12] > open[11]
                 && close[12] < close[11]
                 && close[12] > close[10];

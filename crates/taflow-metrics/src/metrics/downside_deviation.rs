@@ -1,6 +1,5 @@
 use crate::{
-    primitives::DownsideMomentState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
+    primitives::DownsideMomentState, MetricError, MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Annualized lower-partial second moment of normalized simple returns.
@@ -63,13 +62,6 @@ impl DownsideDeviation {
             Ok(())
         })?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.input.extend_normalized_returns(values, |value| {
-            self.downside_moment.append(value);
-            Ok(())
-        })
     }
 
     /// Return annualized downside deviation, or `None` without a usable return.

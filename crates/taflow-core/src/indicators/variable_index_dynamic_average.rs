@@ -95,9 +95,7 @@ impl StreamingIndicator for VariableIndexDynamicAverage {
     type Output = f64;
 
     fn append(&mut self, input: f64) -> Option<f64> {
-        let Some(previous_close) = self.previous_close.replace(input) else {
-            return None;
-        };
+        let previous_close = self.previous_close.replace(input)?;
         self.push_change(input - previous_close);
         if self.change_count < self.cmo_period {
             return None;

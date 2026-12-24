@@ -20,11 +20,31 @@ pub enum MetricPipelineInputKind {
 }
 
 /// Type-erased lifecycle used by `MetricPipeline` to own configured metrics.
+#[allow(
+    clippy::len_without_is_empty,
+    reason = "adding `is_empty` would extend the public API"
+)]
 pub trait PipelineMetric: Send {
     fn supports(&self, input_kind: MetricPipelineInputKind) -> bool;
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "the method name is public API"
+    )]
     fn from_returns(&mut self, returns: &[f64]) -> MetricResult<()>;
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "the method name is public API"
+    )]
     fn from_log_returns(&mut self, log_returns: &[f64]) -> MetricResult<()>;
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "the method name is public API"
+    )]
     fn from_equity(&mut self, equity: &[f64]) -> MetricResult<()>;
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "the method name is public API"
+    )]
     fn from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> MetricResult<()>;
     fn append(&mut self, value: f64) -> MetricResult<()>;
     fn extend(&mut self, values: &[f64]) -> MetricResult<()>;

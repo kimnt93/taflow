@@ -1,6 +1,6 @@
 use crate::{
     primitives::{CompoundedGrowth, DrawdownState},
-    MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy,
+    MetricError, MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Geometric annualized return divided by absolute maximum drawdown.
@@ -47,13 +47,6 @@ impl CalmarRatio {
             self.drawdown.append(simple_return)
         })?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.input.extend_normalized_returns(values, |value| {
-            self.growth.append(value)?;
-            self.drawdown.append(value)
-        })
     }
 
     /// Return the Calmar ratio, or `None` while empty or without a drawdown.

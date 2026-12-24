@@ -41,12 +41,3 @@ impl RollingValues {
         self.values.clear();
     }
 }
-
-pub(crate) fn quantile(values: &VecDeque<f64>, probability: f64) -> f64 {
-    let mut sorted: Vec<f64> = values.iter().copied().collect();
-    sorted.sort_by(f64::total_cmp);
-    let position = probability * (sorted.len().saturating_sub(1) as f64);
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
-    sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower as f64)
-}

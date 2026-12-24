@@ -25,9 +25,7 @@ impl ForceIndex {
     /// Append one close/volume pair and return the smoothed force when ready.
     pub fn append(&mut self, close: f64, volume: f64) -> Option<f64> {
         self.count += 1;
-        let Some(previous) = self.previous_close.replace(close) else {
-            return None;
-        };
+        let previous = self.previous_close.replace(close)?;
         self.value = self.average.append((close - previous) * volume);
         self.value
     }

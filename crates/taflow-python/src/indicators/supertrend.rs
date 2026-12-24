@@ -1,3 +1,4 @@
+use crate::conversion::Columns4;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -66,15 +67,7 @@ impl SupertrendOperator {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
             PyArray1::from_vec(py, self.trend.clone()),
             PyArray1::from_vec(py, self.direction.clone()),

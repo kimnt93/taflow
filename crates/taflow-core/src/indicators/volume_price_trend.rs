@@ -1,6 +1,3 @@
-use super::*;
-use crate::stream::operator_states::*;
-
 /// Stateful Volume-price Trend, aligned to `ta.volume.VolumePriceTrendIndicator`.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `VolumePriceTrend`.
@@ -19,6 +16,10 @@ impl VolumePriceTrend {
     /// Parameters are the typed series and configuration values in the signature.
     ///
     /// Returns the computed value, aligned history, or a validation error.
+    #[allow(
+        clippy::new_without_default,
+        reason = "adding `Default` would extend the public API"
+    )]
     pub fn new() -> Self {
         Self {
             previous_close: None,

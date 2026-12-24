@@ -1,6 +1,6 @@
 //! Batch implementation for `rolling_quantile`.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 use crate::stream::{validate_period, validate_quantile};
 
 #[derive(Debug, Clone)]

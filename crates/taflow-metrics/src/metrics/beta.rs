@@ -1,7 +1,4 @@
-use crate::{
-    primitives::PairedMoments, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
-};
+use crate::{primitives::PairedMoments, MetricResult, NanPolicy, PairedMetricInputState};
 
 /// Market beta from aligned primary and benchmark simple returns.
 #[derive(Debug, Clone)]

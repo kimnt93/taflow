@@ -1,6 +1,5 @@
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
-use crate::stream::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 /// Persistent Rust state or aligned output type for `SupertrendValue`.
@@ -53,7 +52,7 @@ impl Supertrend {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize, multiplier: f64) -> TaResult<Self> {
         validate_period(period)?;
-        if !(multiplier > 0.0) {
+        if multiplier.is_nan() || multiplier <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "multiplier",
                 value: multiplier.to_string(),
@@ -81,9 +80,7 @@ impl Supertrend {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, high: f64, low: f64, close: f64) -> Option<SupertrendValue> {
-        let Some(previous_close) = self.previous_close.replace(close) else {
-            return None;
-        };
+        let previous_close = self.previous_close.replace(close)?;
         let true_range = (high - low)
             .max((high - previous_close).abs())
             .max((low - previous_close).abs());

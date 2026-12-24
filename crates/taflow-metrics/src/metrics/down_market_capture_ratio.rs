@@ -1,6 +1,5 @@
 use crate::{
-    primitives::CompoundedGrowth, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::CompoundedGrowth, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Ratio of primary to benchmark annualized growth in down-market periods.

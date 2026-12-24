@@ -1,9 +1,7 @@
 //! Rolling midpoint and midprice streaming states.
 
-use crate::error::{TaError, TaResult};
-
-use super::{vhgw, MonotonicMax, MonotonicMin, RollingExtrema, StreamingIndicator};
-
+#[cfg(test)]
+use super::StreamingIndicator;
 #[cfg(test)]
 use crate::indicators::{RollingMidpoint, RollingMidprice};
 

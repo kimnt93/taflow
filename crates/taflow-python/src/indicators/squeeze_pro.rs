@@ -1,3 +1,4 @@
+use crate::conversion::Columns6;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -18,6 +19,7 @@ pub struct SqueezeProOperator {
 impl SqueezeProOperator {
     #[new]
     #[pyo3(signature = (bb_length=20, bb_std=2.0, kc_length=20, kc_scalar_wide=2.0, kc_scalar_normal=1.5, kc_scalar_narrow=1.0, mom_length=12, mom_smooth=6))]
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     fn new(
         bb_length: usize,
         bb_std: f64,
@@ -86,17 +88,7 @@ impl SqueezeProOperator {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns6<'py> {
         (
             PyArray1::from_vec(py, self.squeeze.clone()),
             PyArray1::from_vec(py, self.on_wide.clone()),

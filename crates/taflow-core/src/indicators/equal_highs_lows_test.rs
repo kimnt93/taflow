@@ -108,7 +108,7 @@ impl Reference {
 
 #[test]
 fn matches_reference_bitwise_and_survives_reset() {
-    let base = lcg_series(5_000, 0x11_5EED_D1);
+    let base = lcg_series(5_000, 0x115E_EDD1);
     let high: Vec<f64> = base.iter().map(|v| v + 0.7).collect();
     let low: Vec<f64> = base.iter().map(|v| v - 0.7).collect();
     for (eq_len, atr_period, threshold) in [(1usize, 14usize, 0.1), (5, 14, 0.5), (20, 30, 1.0)] {

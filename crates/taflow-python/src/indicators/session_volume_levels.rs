@@ -1,3 +1,4 @@
+use crate::conversion::Columns3;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{SessionVolumeLevels as State, SessionVolumeLevelsValue};
@@ -69,14 +70,7 @@ impl SessionVolumeLevels {
             )
             .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
             PyArray1::from_vec(py, self.point_of_control.clone()),
             PyArray1::from_vec(py, self.value_area_high.clone()),

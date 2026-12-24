@@ -49,9 +49,7 @@ impl StreamingIndicator for RelativeStrengthIndex {
     type Output = f64;
 
     fn append(&mut self, input: f64) -> Option<f64> {
-        let Some(previous_input) = self.previous_input.replace(input) else {
-            return None;
-        };
+        let previous_input = self.previous_input.replace(input)?;
         let change = input - previous_input;
         let (gain, loss) = if change > 0.0 {
             (change, 0.0)

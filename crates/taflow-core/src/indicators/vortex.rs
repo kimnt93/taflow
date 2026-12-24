@@ -25,7 +25,6 @@ pub struct VortexValue {
 /// The state consumes chronological inputs causally, preserves warm-up
 /// values, and exposes the current result through its public API.
 pub struct Vortex {
-    period: usize,
     previous_close: Option<f64>,
     previous_low: Option<f64>,
     previous_high: Option<f64>,
@@ -44,7 +43,6 @@ impl Vortex {
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
         Ok(Self {
-            period,
             previous_close: None,
             previous_low: None,
             previous_high: None,

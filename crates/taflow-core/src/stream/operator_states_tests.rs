@@ -3,8 +3,7 @@ mod tests {
     use super::*;
     use crate::stream::*;
     use crate::indicators::{
-        Drawdown, ExponentiallyWeightedCorrelation, ExponentiallyWeightedCovariance,
-        ExponentiallyWeightedSum, RollingCovariance, RollingInterquartileRange, RollingMode,
+        Drawdown, RollingCovariance, RollingInterquartileRange, RollingMode,
         RollingPercentile, RollingQuantile, RollingRank, RollingWinsorize,
     };
 
@@ -160,7 +159,7 @@ mod tests {
 
     #[test]
     fn rolling_distribution_operators_match_definitions() {
-        let input = vec![1.0, 4.0, 2.0, 8.0];
+        let input = [1.0, 4.0, 2.0, 8.0];
         let mut quantile = RollingQuantile::new(3, 0.5).unwrap();
         let quantile_values: Vec<f64> = input.iter().map(|&value| quantile.append(value).unwrap_or(f64::NAN)).collect();
         assert_eq!(quantile_values[2..], [2.0, 4.0]);
@@ -243,7 +242,7 @@ mod tests {
 
     #[test]
     fn spread_zscore_matches_hedge_ratio_composition() {
-        let x = vec![10.0, 11.0, 9.0, 12.0, 13.0, 11.5];
+        let x = [10.0, 11.0, 9.0, 12.0, 13.0, 11.5];
         let y = vec![20.0, 22.0, 18.5, 23.0, 25.0, 22.0];
         let period = 4;
 

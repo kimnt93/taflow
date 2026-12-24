@@ -7,7 +7,7 @@ use crate::stream::{invalid_period, StreamingIndicator, Window};
 ///
 /// TA-Lib intentionally recomputes the mean and absolute deviations for every
 /// window. This state preserves its newest-to-oldest accumulation order.
-
+///
 /// Stateful average absolute deviation with TA-Lib's newest-to-oldest summation order.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `RollingAverageDeviation`.

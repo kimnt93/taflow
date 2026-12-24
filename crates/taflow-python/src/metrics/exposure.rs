@@ -24,14 +24,16 @@ impl Exposure {
         })
     }
 
-    fn from_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    #[pyo3(name = "from_returns")]
+    fn load_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.allow_threads(|| self.inner.from_returns(values))
             .map(|_| ())
             .map_err(value_error)
     }
 
-    fn from_positions(
+    #[pyo3(name = "from_positions")]
+    fn load_positions(
         &mut self,
         py: Python<'_>,
         values: PyReadonlyArray1<'_, f64>,

@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Fraction of valid observations exactly equal to zero.
 #[derive(Debug, Clone)]

@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Net sum of raw period or closed-trade profit and loss observations.
 #[derive(Debug, Clone)]

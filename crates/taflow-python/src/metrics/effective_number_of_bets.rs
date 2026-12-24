@@ -25,7 +25,8 @@ impl EffectiveNumberOfBets {
     }
 
     #[pyo3(signature = (weights, covariance))]
-    fn from_weights_and_covariance(
+    #[pyo3(name = "from_weights_and_covariance")]
+    fn load_weights_and_covariance(
         &mut self,
         weights: PyReadonlyArray1<'_, f64>,
         covariance: PyReadonlyArray2<'_, f64>,
@@ -44,7 +45,8 @@ impl EffectiveNumberOfBets {
             .map_err(value_error)
     }
 
-    fn from_risk_contributions(
+    #[pyo3(name = "from_risk_contributions")]
+    fn load_risk_contributions(
         &mut self,
         py: Python<'_>,
         values: PyReadonlyArray1<'_, f64>,

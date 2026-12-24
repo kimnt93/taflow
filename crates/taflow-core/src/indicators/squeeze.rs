@@ -31,12 +31,8 @@ pub struct SqueezeValue {
 /// The state consumes chronological inputs causally, preserves warm-up
 /// values, and exposes the current result through its public API.
 pub struct Squeeze {
-    bb_length: usize,
     bb_std: f64,
-    kc_length: usize,
     kc_scalar: f64,
-    mom_length: usize,
-    mom_smooth: usize,
     bb_mid: SimpleMovingAverage,
     bb_dev: RollingStandardDeviation,
     /// `None` when `kc_length == bb_length`: the Keltner basis is then the
@@ -68,14 +64,14 @@ impl Squeeze {
         validate_period(kc_length)?;
         validate_period(mom_length)?;
         validate_period(mom_smooth)?;
-        if !(bb_std > 0.0) {
+        if bb_std.is_nan() || bb_std <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "bb_std",
                 value: bb_std.to_string(),
                 reason: "must be > 0",
             });
         }
-        if !(kc_scalar > 0.0) {
+        if kc_scalar.is_nan() || kc_scalar <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "kc_scalar",
                 value: kc_scalar.to_string(),
@@ -83,12 +79,8 @@ impl Squeeze {
             });
         }
         Ok(Self {
-            bb_length,
             bb_std,
-            kc_length,
             kc_scalar,
-            mom_length,
-            mom_smooth,
             bb_mid: SimpleMovingAverage::new(bb_length)?,
             bb_dev: RollingStandardDeviation::new(bb_length, 1.0)?,
             kc_basis: (kc_length != bb_length)

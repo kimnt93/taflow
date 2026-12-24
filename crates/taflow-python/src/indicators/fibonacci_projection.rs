@@ -1,3 +1,4 @@
+use crate::conversion::Columns4;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{FibonacciProjection as State, FibonacciProjectionValue};
@@ -68,15 +69,7 @@ impl FibonacciProjection {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
             PyArray1::from_vec(py, self.projection_618.clone()),
             PyArray1::from_vec(py, self.projection_1000.clone()),

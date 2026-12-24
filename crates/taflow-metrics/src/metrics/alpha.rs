@@ -1,6 +1,5 @@
 use crate::{
-    primitives::PairedMoments, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::PairedMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Annualized single-factor regression intercept for aligned simple returns.

@@ -32,8 +32,7 @@ pub(crate) fn aroon_rescan<F>(
         highest_index as f64 * inverse_period,
     );
 
-    let mut trailing = 1_usize;
-    for today in period + 1..high.len() {
+    for (trailing, today) in (1_usize..).zip(period + 1..high.len()) {
         if highest_index < trailing {
             highest = high[trailing];
             highest_index = trailing;
@@ -65,6 +64,5 @@ pub(crate) fn aroon_rescan<F>(
             (period - (today - lowest_index)) as f64 * inverse_period,
             (period - (today - highest_index)) as f64 * inverse_period,
         );
-        trailing += 1;
     }
 }

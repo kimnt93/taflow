@@ -1,5 +1,5 @@
 use super::omega_ratio::OmegaRatio;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn expected_omega(returns: &[f64], periods_per_year: f64, annual_required_return: f64) -> f64 {
     let threshold = (annual_required_return.ln_1p() / periods_per_year).exp_m1();

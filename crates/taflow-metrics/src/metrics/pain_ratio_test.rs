@@ -1,5 +1,5 @@
 use super::pain_ratio::PainRatio;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn expected_performanceanalytics_definition(
     returns: &[f64],

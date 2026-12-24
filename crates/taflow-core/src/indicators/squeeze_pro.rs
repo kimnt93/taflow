@@ -27,14 +27,10 @@ pub struct SqueezeProValue {
 /// The state consumes chronological inputs causally, preserves warm-up
 /// values, and exposes the current result through its public API.
 pub struct SqueezePro {
-    bb_length: usize,
     bb_std: f64,
-    kc_length: usize,
     kc_scalar_wide: f64,
     kc_scalar_normal: f64,
     kc_scalar_narrow: f64,
-    mom_length: usize,
-    mom_smooth: usize,
     bb_mid: SimpleMovingAverage,
     bb_dev: RollingStandardDeviation,
     /// See [`Squeeze::kc_basis`]: `None` reuses the Bollinger midline when
@@ -53,6 +49,7 @@ impl SqueezePro {
     /// Parameters are the typed series and configuration values in the signature.
     ///
     /// Returns the computed value, aligned history, or a validation error.
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     pub fn new(
         bb_length: usize,
         bb_std: f64,
@@ -67,7 +64,7 @@ impl SqueezePro {
         validate_period(kc_length)?;
         validate_period(mom_length)?;
         validate_period(mom_smooth)?;
-        if !(bb_std > 0.0) {
+        if bb_std.is_nan() || bb_std <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "bb_std",
                 value: bb_std.to_string(),
@@ -89,14 +86,10 @@ impl SqueezePro {
             });
         }
         Ok(Self {
-            bb_length,
             bb_std,
-            kc_length,
             kc_scalar_wide,
             kc_scalar_normal,
             kc_scalar_narrow,
-            mom_length,
-            mom_smooth,
             bb_mid: SimpleMovingAverage::new(bb_length)?,
             bb_dev: RollingStandardDeviation::new(bb_length, 1.0)?,
             kc_basis: (kc_length != bb_length)

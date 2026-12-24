@@ -44,6 +44,7 @@ impl IntradayVolatilityProfile {
         row
     }
 
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     fn extend(
         &mut self,
         py: Python<'_>,

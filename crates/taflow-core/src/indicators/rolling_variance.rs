@@ -4,6 +4,32 @@ use crate::error::TaResult;
 use crate::stream::{StreamingIndicator, Window};
 
 /// Stateful population variance. TA-Lib accepts but ignores `nbdev` for VAR.
+///
+/// Sliding population moments in **TA-Lib's exact accumulation order**.
+///
+/// `TA_INT_VAR` adds the incoming bar to `periodTotal1`/`periodTotal2`, emits
+/// `mean2 - mean1²` (both means obtained by *division* by the period), and only
+/// then subtracts the trailing bar. Reproducing that order — rather than the
+/// algebraically equivalent fused `sum += new - old` / `(new-old)(new+old)`
+/// recurrence with a precomputed reciprocal — makes VAR and STDDEV **bitwise**
+/// equal to TA-Lib over a 100k-bar AR(1) price series at every period measured
+/// (5/14/30), instead of merely close to it.
+///
+/// This matters because TA-Lib's own sliding sums drift away from a fresh
+/// per-window recomputation (measured: 1.8e-9 for VAR, 3.7e-9 for STDDEV at
+/// p=5 over 100k bars — enough to break the `rtol=1e-8, atol=1e-10` oracle
+/// gate on low-variance windows). A periodic reseed of our sums would push
+/// *our* result towards the true value and therefore **away** from the oracle,
+/// making the mismatch worse; matching the oracle's arithmetic removes it
+/// entirely. Same reasoning as the verbatim `TA_CORREL` formula below.
+///
+/// Because the trailing value is subtracted after the emit, the resting
+/// invariant is "`sum`/`sum_squares` cover the `period - 1` most recent
+/// inputs", so the retained ring only needs `period - 1` slots and its
+/// eviction *is* the trailing value TA-Lib reads through `trailingIdx`.
+///
+/// Note: no `mul_add` here — TA-Lib uses a plain multiply followed by a
+/// separate add, and fusing them changes the low bits.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `RollingVariance`.
 ///

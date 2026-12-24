@@ -1,3 +1,4 @@
+use crate::conversion::Columns5;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{DoubleBollingerBands as State, DoubleBollingerBandsValue};
@@ -62,16 +63,7 @@ impl DoubleBollingerBands {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns5<'py> {
         (
             PyArray1::from_vec(py, self.upper_outer.clone()),
             PyArray1::from_vec(py, self.upper_inner.clone()),

@@ -10,7 +10,6 @@ use crate::stream::{validate_period, validate_quantile};
 /// values, and exposes the current result through its public API.
 pub struct RollingWinsorize {
     window: crate::stream::sorted_ring::SortedRing,
-    timeperiod: usize,
     lower: f64,
     upper: f64,
     value: Option<f64>,
@@ -35,7 +34,6 @@ impl RollingWinsorize {
         }
         Ok(Self {
             window: crate::stream::sorted_ring::SortedRing::new(timeperiod),
-            timeperiod,
             lower,
             upper,
             value: None,

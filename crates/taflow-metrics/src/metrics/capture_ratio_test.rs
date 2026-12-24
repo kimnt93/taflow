@@ -1,5 +1,5 @@
 use super::capture_ratio::CaptureRatio;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn annualized(returns: &[f64], periods_per_year: f64) -> f64 {
     returns

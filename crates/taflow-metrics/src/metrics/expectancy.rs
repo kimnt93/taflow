@@ -1,7 +1,4 @@
-use crate::{
-    primitives::GainLossState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy};
 
 /// Expected P&L per period or closed trade, including breakeven observations.
 #[derive(Debug, Clone)]

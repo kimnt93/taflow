@@ -1,6 +1,6 @@
 use crate::{
     primitives::{ExactOrderStatistics, GainLossState},
-    MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy,
+    MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Profit factor multiplied by the exact 95th-to-5th percentile tail ratio.

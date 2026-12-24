@@ -1,10 +1,5 @@
 //! Persistent `EntryExit` state.
 
-use crate::error::{TaError, TaResult};
-use crate::stream::operator_states::*;
-use crate::stream::*;
-use std::collections::{HashMap, HashSet, VecDeque};
-
 #[derive(Debug, Clone)]
 /// Stateful entry/exit signal helper with causal position transitions.
 ///

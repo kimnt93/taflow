@@ -1,7 +1,4 @@
-use crate::{
-    primitives::OnlineMoments, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::OnlineMoments, MetricInputState, MetricResult, NanPolicy};
 
 /// Square root of trade count times mean trade P&L divided by sample deviation.
 #[derive(Debug, Clone)]

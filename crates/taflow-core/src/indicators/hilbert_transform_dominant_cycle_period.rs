@@ -109,7 +109,7 @@ impl HilbertTransformDominantCyclePeriod {
         let smoothed = smoothed.expect("WMA is initialized after bar two");
         let adjusted = 0.075 * self.period + 0.54;
         let (detrender, q1, i2, q2);
-        if today % 2 == 0 {
+        if today.is_multiple_of(2) {
             detrender = do_hilbert_even(
                 &mut self.detrender_vars,
                 smoothed,
@@ -165,11 +165,7 @@ impl HilbertTransformDominantCyclePeriod {
         if self.period < lower {
             self.period = lower;
         }
-        if self.period < 6.0 {
-            self.period = 6.0;
-        } else if self.period > 50.0 {
-            self.period = 50.0;
-        }
+        self.period = self.period.clamp(6.0, 50.0);
         self.period = 0.2 * self.period + 0.8 * previous;
         self.smooth_period = 0.33 * self.period + 0.67 * self.smooth_period;
         self.value = (today >= LOOKBACK).then_some(self.smooth_period);

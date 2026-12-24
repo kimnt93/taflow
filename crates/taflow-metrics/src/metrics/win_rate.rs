@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Share of decisive observations that are strictly positive.
 #[derive(Debug, Clone)]

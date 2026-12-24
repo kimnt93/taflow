@@ -5,7 +5,7 @@
 //! paired FAMA output is advanced from the same per-bar state.
 
 use crate::error::{TaError, TaResult};
-use crate::stream::cycle::{do_hilbert_even, do_hilbert_odd, HilbertVars, WmaState};
+use crate::stream::cycle::{do_hilbert_even, do_hilbert_odd, HilbertVars};
 
 use crate::stream::StreamingIndicator;
 
@@ -150,7 +150,7 @@ impl StreamingIndicator for MesaAdaptiveMovingAverage {
         let adjusted_prev_period = 0.075 * self.period + 0.54;
 
         let (q1, i1, i2, q2);
-        if today % 2 == 0 {
+        if today.is_multiple_of(2) {
             let detrender = do_hilbert_even(
                 &mut self.detrender_vars,
                 smoothed,

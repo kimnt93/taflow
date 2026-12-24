@@ -40,9 +40,7 @@ impl EaseOfMovement {
     pub fn append(&mut self, high: f64, low: f64, volume: f64) -> Option<f64> {
         self.count += 1;
         let midpoint = f64::midpoint(high, low);
-        let Some(previous) = self.previous_midpoint.replace(midpoint) else {
-            return None;
-        };
+        let previous = self.previous_midpoint.replace(midpoint)?;
         let movement = if volume == 0.0 {
             0.0
         } else {
