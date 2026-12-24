@@ -1,3 +1,4 @@
+use crate::conversion::Columns7;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{AutomaticFibonacci as State, AutomaticFibonacciValue};
@@ -83,18 +84,7 @@ impl AutomaticFibonacci {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns7<'py> {
         (
             PyArray1::from_vec(py, self.level_000.clone()),
             PyArray1::from_vec(py, self.level_236.clone()),

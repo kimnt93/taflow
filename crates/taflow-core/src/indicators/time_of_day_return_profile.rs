@@ -51,9 +51,7 @@ impl TimeOfDayReturnProfile {
         _volume: f64,
         timestamp: i64,
     ) -> Option<TimeOfDayReturnProfileValue<'_>> {
-        let Some(previous) = self.previous_close.replace(close) else {
-            return None;
-        };
+        let previous = self.previous_close.replace(close)?;
         let bucket = self.bucket(timestamp);
         let return_value = if previous == 0.0 {
             0.0

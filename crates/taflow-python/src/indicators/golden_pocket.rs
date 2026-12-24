@@ -1,3 +1,4 @@
+use crate::conversion::Columns3;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{GoldenPocket as State, GoldenPocketValue};
@@ -57,14 +58,7 @@ impl GoldenPocket {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
             PyArray1::from_vec(py, self.lower.clone()),
             PyArray1::from_vec(py, self.midpoint.clone()),

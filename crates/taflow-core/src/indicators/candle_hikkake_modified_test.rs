@@ -7,8 +7,8 @@ fn inputs() -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let mut close = Vec::new();
     for index in 0..97 {
         let center = 100.0 + (index as f64 * 0.31).sin() * 2.0 + index as f64 * 0.01;
-        let o = center + (index as i32 % 5 - 2) as f64 * 0.13;
-        let c = center + (index as i32 % 7 - 3) as f64 * 0.11;
+        let o = center + (index % 5 - 2) as f64 * 0.13;
+        let c = center + (index % 7 - 3) as f64 * 0.11;
         open.push(o);
         close.push(c);
         high.push(o.max(c) + 0.2 + (index % 3) as f64 * 0.02);

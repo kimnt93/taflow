@@ -1,7 +1,4 @@
-use crate::{
-    primitives::GainLossState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy};
 
 /// Net return sum divided by the absolute sum of negative returns.
 #[derive(Debug, Clone)]

@@ -5,7 +5,6 @@ use std::collections::VecDeque;
 #[derive(Debug, Clone)]
 pub struct RollingVarianceRatio {
     period: usize,
-    q: usize,
     pairs: VecDeque<(f64, f64)>,
     value: Option<f64>,
 }
@@ -16,7 +15,6 @@ impl RollingVarianceRatio {
         }
         Ok(Self {
             period,
-            q,
             pairs: VecDeque::with_capacity(period),
             value: None,
         })

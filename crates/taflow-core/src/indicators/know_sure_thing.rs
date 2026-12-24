@@ -1,6 +1,5 @@
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
-use crate::stream::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 /// Persistent Rust state or aligned output type for `KnowSureThingValue`.
@@ -39,6 +38,7 @@ impl KnowSureThing {
     /// Parameters are the typed series and configuration values in the signature.
     ///
     /// Returns the computed value, aligned history, or a validation error.
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     pub fn new(
         roc1: usize,
         roc2: usize,
@@ -135,7 +135,7 @@ impl KnowSureThing {
         let mut index = 0;
         // Warm-up prologue: per-bar appends until KST is non-NaN, which
         // implies every ROC window and every SMA window is full.
-        while index < close.len() && self.value.map_or(true, |value| value.kst.is_nan()) {
+        while index < close.len() && self.value.is_none_or(|value| value.kst.is_nan()) {
             let value = self.append(close[index]);
             kst_out.push(value.kst);
             signal_out.push(value.signal);

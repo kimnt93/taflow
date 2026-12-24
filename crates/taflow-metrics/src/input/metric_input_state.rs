@@ -416,22 +416,6 @@ impl MetricInputState {
         Ok(())
     }
 
-    /// Ingest already validated simple returns from a trusted native fan-out.
-    pub(crate) fn extend_normalized_returns(
-        &mut self,
-        values: &[f64],
-        mut consume: impl FnMut(f64) -> MetricResult<()>,
-    ) -> MetricResult<()> {
-        self.ensure_bound()?;
-        debug_assert_eq!(self.kind, MetricInputKind::Returns);
-        for &value in values {
-            self.position += 1;
-            self.len += 1;
-            consume(value)?;
-        }
-        Ok(())
-    }
-
     #[inline]
     fn accept(
         &mut self,
@@ -548,9 +532,8 @@ macro_rules! impl_return_metric_lifecycle {
                 values: &[f64],
                 initial_capital: f64,
             ) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::PeriodPnl {
-                    initial_capital: initial_capital,
-                })?;
+                self.input
+                    .bind($crate::MetricInputKind::PeriodPnl { initial_capital })?;
                 self.extend(values)?;
                 Ok(self)
             }
@@ -699,9 +682,7 @@ macro_rules! impl_paired_return_metric_lifecycle {
                 benchmark_initial_capital: f64,
             ) -> $crate::MetricResult<&mut Self> {
                 self.input.bind(
-                    $crate::MetricInputKind::PeriodPnl {
-                        initial_capital: initial_capital,
-                    },
+                    $crate::MetricInputKind::PeriodPnl { initial_capital },
                     $crate::MetricInputKind::PeriodPnl {
                         initial_capital: benchmark_initial_capital,
                     },

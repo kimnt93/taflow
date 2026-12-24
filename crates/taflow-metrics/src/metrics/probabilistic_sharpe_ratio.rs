@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Probability that the strategy Sharpe ratio exceeds a configured benchmark.
 #[derive(Debug, Clone)]

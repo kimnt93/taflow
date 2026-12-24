@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Positive-loss empirical Entropic Value at Risk with lazy exact optimization.
 #[derive(Debug, Clone)]

@@ -1,7 +1,4 @@
-use crate::{
-    primitives::OnlineMoments, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::OnlineMoments, MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Annualized sample standard deviation of normalized simple returns.
 #[derive(Debug, Clone)]
@@ -44,13 +41,6 @@ impl AnnualizedVolatility {
             Ok(())
         })?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.input.extend_normalized_returns(values, |value| {
-            self.moments.append(value);
-            Ok(())
-        })
     }
 
     /// Return annualized sample volatility, or `None` with fewer than two returns.

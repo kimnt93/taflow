@@ -54,17 +54,14 @@ pub use crate::indicators::{
 pub(crate) mod cycle;
 pub(crate) mod directional;
 mod indicator;
-mod math_operator;
 pub(crate) mod moving_average_dispatcher;
 pub(crate) mod pattern;
-pub(crate) mod price_transform;
 pub(crate) mod regression;
 pub(crate) mod rolling_extrema;
 mod rolling_price;
 pub(crate) mod rolling_statistics;
 mod session_flags;
 pub(crate) mod sorted_ring;
-pub(crate) mod statistic;
 pub(crate) mod vhgw;
 pub use session_flags::session_flags;
 mod helpers;
@@ -106,23 +103,13 @@ pub use crate::indicators::{
 #[allow(unused_imports)]
 pub(crate) use helpers::invalid_period;
 #[allow(unused_imports)]
-#[allow(unused_imports)]
 pub use indicator::StreamingIndicator;
 pub(crate) use operator_states::{ewm_alpha, validate_period, validate_quantile};
-pub(crate) use operator_states::{weighted_mean_slice, ContiguousWindow};
-#[allow(unused_imports)]
-#[allow(unused_imports)]
-#[allow(unused_imports)]
 #[allow(unused_imports)]
 pub(crate) use rolling_extrema::{MonotonicMax, MonotonicMin, RollingExtrema};
 
 pub use window::Window;
 
-#[cfg(test)]
-#[cfg(test)]
-#[cfg(test)]
-#[cfg(test)]
-#[cfg(test)]
 #[cfg(test)]
 #[allow(unused_imports)]
 #[cfg(test)]

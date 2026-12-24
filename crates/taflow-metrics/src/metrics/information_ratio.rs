@@ -1,6 +1,5 @@
 use crate::{
-    primitives::OnlineMoments, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::OnlineMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Mean aligned active return divided by its sample standard deviation.

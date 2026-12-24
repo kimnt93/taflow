@@ -36,9 +36,7 @@ impl RollingCovariance {
 
     /// Append one level pair and return covariance after `period + 1` levels.
     pub fn append(&mut self, left: f64, right: f64) -> Option<f64> {
-        let Some((previous_left, previous_right)) = self.previous.replace((left, right)) else {
-            return None;
-        };
+        let (previous_left, previous_right) = self.previous.replace((left, right))?;
         let change = (left - previous_left, right - previous_right);
         if self.changes.len() == self.period {
             let expired = self.changes.pop_front().expect("full covariance window");

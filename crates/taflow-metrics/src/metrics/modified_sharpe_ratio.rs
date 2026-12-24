@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Mean per-period excess return divided by Cornish-Fisher modified value at risk.
 #[derive(Debug, Clone)]

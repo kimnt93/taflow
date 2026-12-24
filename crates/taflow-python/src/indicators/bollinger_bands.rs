@@ -1,3 +1,4 @@
+use crate::conversion::Columns3;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -53,14 +54,7 @@ impl BollingerBands {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
             PyArray1::from_slice(py, &self.upper),
             PyArray1::from_slice(py, &self.middle),

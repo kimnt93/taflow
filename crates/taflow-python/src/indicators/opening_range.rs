@@ -2,6 +2,13 @@ use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{OpeningRange as State, OpeningRangeValue};
 
+/// High, low and breakout output columns.
+type OpeningRangeColumns<'py> = (
+    Bound<'py, PyArray1<f64>>,
+    Bound<'py, PyArray1<f64>>,
+    Bound<'py, PyArray1<i32>>,
+);
+
 #[pyclass]
 pub struct OpeningRange {
     inner: State,
@@ -52,14 +59,7 @@ impl OpeningRange {
             .extend_slice_into(high, low, close, anchor, output_high, output_low, breakout)
             .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<i32>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> OpeningRangeColumns<'py> {
         (
             PyArray1::from_vec(py, self.high.clone()),
             PyArray1::from_vec(py, self.low.clone()),

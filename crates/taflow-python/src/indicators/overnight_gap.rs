@@ -22,6 +22,7 @@ impl OvernightGap {
         self.output.push(x.unwrap_or(f64::NAN));
         x
     }
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     fn extend(
         &mut self,
         py: Python<'_>,

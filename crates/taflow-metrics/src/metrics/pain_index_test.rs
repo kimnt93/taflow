@@ -1,5 +1,5 @@
 use super::pain_index::PainIndex;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 use approx::assert_relative_eq;
 
 // PerformanceAnalytics 2.1.0 source tarball SHA-256:

@@ -1,5 +1,5 @@
 use super::maximum_drawdown::MaximumDrawdown;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn uses_phantom_starting_wealth_and_returns_signed_decline() {

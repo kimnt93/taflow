@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Probability that observed Sharpe exceeds the expected maximum across trials.
 #[derive(Debug, Clone)]

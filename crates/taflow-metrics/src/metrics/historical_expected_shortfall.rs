@@ -1,6 +1,5 @@
 use crate::{
-    primitives::ExactOrderStatistics, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
+    primitives::ExactOrderStatistics, MetricError, MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Signed mean of the exact lower tail of normalized simple returns.

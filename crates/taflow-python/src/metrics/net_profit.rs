@@ -20,14 +20,16 @@ impl NetProfit {
         })
     }
 
-    fn from_pnl(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    #[pyo3(name = "from_pnl")]
+    fn load_pnl(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.allow_threads(|| self.inner.from_pnl(values))
             .map(|_| ())
             .map_err(err)
     }
 
-    fn from_trades(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    #[pyo3(name = "from_trades")]
+    fn load_trades(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.allow_threads(|| self.inner.from_trades(values))
             .map(|_| ())

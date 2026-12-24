@@ -114,9 +114,7 @@ impl UltimateOscillator {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
-        let Some(previous) = self.previous_close.replace(close) else {
-            return None;
-        };
+        let previous = self.previous_close.replace(close)?;
         let true_low = low.min(previous);
         let true_high = high.max(previous);
         let bp = close - true_low;

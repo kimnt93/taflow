@@ -60,11 +60,6 @@ pub(crate) const SHADOW_LONG: CandleSetting = CandleSetting {
     avg_period: 0,
     factor: 1.0,
 };
-pub(crate) const SHADOW_VERY_LONG: CandleSetting = CandleSetting {
-    range_type: RangeType::RealBody,
-    avg_period: 0,
-    factor: 2.0,
-};
 pub(crate) const SHADOW_SHORT: CandleSetting = CandleSetting {
     range_type: RangeType::Shadows,
     avg_period: 10,
@@ -117,7 +112,7 @@ pub(crate) fn candle_color(open: f64, close: f64) -> i32 {
     }
 }
 
-// RealBody types: BODY_LONG, BODY_VERY_LONG, BODY_SHORT, SHADOW_LONG, SHADOW_VERY_LONG
+// RealBody types: BODY_LONG, BODY_VERY_LONG, BODY_SHORT, SHADOW_LONG
 #[inline(always)]
 pub(crate) fn cr_realbody(o: &[f64], _h: &[f64], _l: &[f64], c: &[f64], i: usize) -> f64 {
     (c[i] - o[i]).abs()
@@ -162,26 +157,6 @@ pub(crate) fn ca_highlow(
 }
 
 // Shadows type: SHADOW_SHORT
-#[inline(always)]
-pub(crate) fn cr_shadows(o: &[f64], h: &[f64], l: &[f64], c: &[f64], i: usize) -> f64 {
-    (h[i] - l[i]) - (c[i] - o[i]).abs()
-}
-#[inline(always)]
-pub(crate) fn ca_shadows(
-    setting: CandleSetting,
-    sum: f64,
-    o: &[f64],
-    h: &[f64],
-    l: &[f64],
-    c: &[f64],
-    i: usize,
-) -> f64 {
-    if setting.avg_period > 0 {
-        setting.factor * (sum / setting.avg_period as f64) / 2.0
-    } else {
-        setting.factor * ((h[i] - l[i]) - (c[i] - o[i]).abs()) / 2.0
-    }
-}
 
 // ---- Scalar monomorphized cr/ca (streaming states) ----
 // Same arithmetic, operation for operation, as the slice variants above, so a
@@ -235,18 +210,6 @@ pub(crate) fn ca_shadows_scalar(
     } else {
         setting.factor * ((h - l) - (c - o).abs()) / 2.0
     }
-}
-
-/// Helper: real body gap up (min(o,c) of bar2 > max(o,c) of bar1)
-#[inline]
-pub(crate) fn real_body_gap_up(o: &[f64], c: &[f64], bar2: usize, bar1: usize) -> bool {
-    o[bar2].min(c[bar2]) > o[bar1].max(c[bar1])
-}
-
-/// Helper: real body gap down (max(o,c) of bar2 < min(o,c) of bar1)
-#[inline]
-pub(crate) fn real_body_gap_down(o: &[f64], c: &[f64], bar2: usize, bar1: usize) -> bool {
-    o[bar2].max(c[bar2]) < o[bar1].min(c[bar1])
 }
 
 /// Validate OHLC arrays have same length

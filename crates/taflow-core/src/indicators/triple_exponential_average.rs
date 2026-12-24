@@ -142,24 +142,12 @@ impl StreamingIndicator for TripleExponentialAverage {
     }
 
     fn append(&mut self, input: f64) -> Option<f64> {
-        let Some(e1) = self.ema1.append(input) else {
-            return None;
-        };
-        let Some(e2) = self.ema2.append(e1) else {
-            return None;
-        };
-        let Some(e3) = self.ema3.append(e2) else {
-            return None;
-        };
-        let Some(e4) = self.ema4.append(e3) else {
-            return None;
-        };
-        let Some(e5) = self.ema5.append(e4) else {
-            return None;
-        };
-        let Some(e6) = self.ema6.append(e5) else {
-            return None;
-        };
+        let e1 = self.ema1.append(input)?;
+        let e2 = self.ema2.append(e1)?;
+        let e3 = self.ema3.append(e2)?;
+        let e4 = self.ema4.append(e3)?;
+        let e5 = self.ema5.append(e4)?;
+        let e6 = self.ema6.append(e5)?;
         self.value = Some(self.c1 * e6 + self.c2 * e5 + self.c3 * e4 + self.c4 * e3);
         self.value
     }

@@ -148,8 +148,8 @@ impl CandleIdenticalThreeCrows {
         output.resize(start + len, 0);
         let range = |i: usize| cr_highlow_scalar(high[i], low[i]);
         let mut shadow_sum = [0.0; 3];
-        for k in 0..3 {
-            shadow_sum[k] = (k..10 + k).fold(0.0, |sum, i| sum + range(i));
+        for (k, sum) in shadow_sum.iter_mut().enumerate() {
+            *sum = (k..10 + k).fold(0.0, |sum, i| sum + range(i));
         }
         let mut equal_sum = [
             (5..10).fold(0.0, |sum, i| sum + range(i)),

@@ -161,7 +161,7 @@ fn rejects_invalid_configuration_domains_and_misalignment_transactionally() {
             })
             .is_err());
     }
-    for invalid_domain in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
+    for _invalid_domain in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
         assert!(UpMarketCaptureRatio::new(252.0, NanPolicy::Omit)
             .and_then(|mut state| {
                 state.append(0.0, 0.0)?;

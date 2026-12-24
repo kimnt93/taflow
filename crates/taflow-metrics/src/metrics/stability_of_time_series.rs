@@ -1,7 +1,4 @@
-use crate::{
-    primitives::PairedMoments, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::PairedMoments, MetricInputState, MetricResult, NanPolicy};
 
 /// R-squared of cumulative log return regressed on observation number.
 #[derive(Debug, Clone)]

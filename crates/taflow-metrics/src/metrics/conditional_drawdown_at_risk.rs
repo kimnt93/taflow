@@ -1,7 +1,4 @@
-use crate::{
-    primitives::DrawdownState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::DrawdownState, MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Exact expected shortfall of discrete drawdown-episode troughs.
 #[derive(Debug, Clone)]

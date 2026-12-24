@@ -1,10 +1,8 @@
 //! Persistent `Donchian` state.
 
-use super::*;
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
 use crate::stream::{vhgw, MonotonicMax, MonotonicMin};
-use std::collections::{HashMap, HashSet, VecDeque};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 /// Persistent Rust state or aligned output type for `DonchianValue`.

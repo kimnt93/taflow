@@ -1,5 +1,5 @@
 use super::gain_to_pain_ratio::GainToPainRatio;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn expected_quantstats_definition(returns: &[f64]) -> f64 {
     // QuantStats 0.0.81 gain_to_pain_ratio sums all returns in the numerator,

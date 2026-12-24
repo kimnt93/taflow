@@ -73,7 +73,7 @@ impl CommodityChannelIndex {
         }
         self.sum += typical_price;
         self.count += 1;
-        if self.window.is_full() && self.count % CCI_RESEED_INTERVAL == 0 {
+        if self.window.is_full() && self.count.is_multiple_of(CCI_RESEED_INTERVAL) {
             self.reseed_serial();
         }
 

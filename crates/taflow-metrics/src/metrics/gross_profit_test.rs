@@ -1,5 +1,5 @@
 use super::gross_profit::GrossProfit;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn sums_strictly_positive_raw_period_pnl() {

@@ -1,5 +1,5 @@
 use super::win_rate::WinRate;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn matches_quantstats_decisive_observation_definition() {

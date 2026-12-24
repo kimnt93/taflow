@@ -49,9 +49,7 @@ impl ChandeMomentumOscillator {
 
     /// Appends one chronological value and returns the latest oscillator.
     pub fn append(&mut self, input: f64) -> Option<f64> {
-        let Some(previous) = self.previous_input.replace(input) else {
-            return None;
-        };
+        let previous = self.previous_input.replace(input)?;
         let change = input - previous;
         let (up, down) = if change > 0.0 {
             (change, 0.0)

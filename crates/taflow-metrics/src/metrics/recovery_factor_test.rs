@@ -1,5 +1,5 @@
 use super::recovery_factor::RecoveryFactor;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn assert_close(actual: f64, expected: f64) {
     let tolerance = 1e-12 * expected.abs().max(1.0);

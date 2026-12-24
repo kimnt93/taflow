@@ -1,9 +1,7 @@
 use crate::conversion::to_py_array;
-use crate::state_api::{extend_from_options, push_option, py_value_error};
+use crate::state_api::py_value_error;
 use numpy::{PyArray1, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::indicators;
 
 #[pyclass]
 pub struct RollingMinMaxIndex {

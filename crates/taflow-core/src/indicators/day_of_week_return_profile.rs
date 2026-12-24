@@ -38,9 +38,7 @@ impl DayOfWeekReturnProfile {
         _volume: f64,
         timestamp: i64,
     ) -> Option<DayOfWeekReturnProfileValue> {
-        let Some(previous) = self.previous_close.replace(close) else {
-            return None;
-        };
+        let previous = self.previous_close.replace(close)?;
         let local_seconds =
             timestamp.div_euclid(1_000_000_000) + i64::from(self.offset_minutes) * 60;
         let weekday = (local_seconds.div_euclid(86_400) + 3).rem_euclid(7) as usize;
@@ -51,9 +49,9 @@ impl DayOfWeekReturnProfile {
         };
         self.counts[weekday] += 1;
         let mut bins = [0.0; 7];
-        for index in 0..7 {
+        for (index, bin) in bins.iter_mut().enumerate() {
             if self.counts[index] > 0 {
-                bins[index] = self.sums[index] / self.counts[index] as f64;
+                *bin = self.sums[index] / self.counts[index] as f64;
             }
         }
         self.value = Some(DayOfWeekReturnProfileValue { bins });

@@ -1,6 +1,5 @@
 use crate::{
-    primitives::CompoundedGrowth, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::CompoundedGrowth, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Ratio of portfolio geometric annual return to benchmark geometric annual return.

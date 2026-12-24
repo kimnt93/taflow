@@ -1,7 +1,4 @@
-use crate::{
-    primitives::CompoundedGrowth, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::CompoundedGrowth, MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Geometric annualized return over every usable normalized return.
 #[derive(Debug, Clone)]
@@ -42,11 +39,6 @@ impl AnnualizedReturn {
         self.input
             .extend(values, |simple_return| self.growth.append(simple_return))?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.input
-            .extend_normalized_returns(values, |value| self.growth.append(value))
     }
 
     /// Return geometric CAGR, or `None` when no usable return exists.

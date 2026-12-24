@@ -1,7 +1,7 @@
 //! Batch implementation for `rolling_iqr`.
 
 use super::RollingQuantile;
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `RollingInterquartileRange`.

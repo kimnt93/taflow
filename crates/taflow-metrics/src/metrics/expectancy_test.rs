@@ -1,5 +1,5 @@
 use super::expectancy::Expectancy;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 use approx::assert_relative_eq;
 
 #[test]

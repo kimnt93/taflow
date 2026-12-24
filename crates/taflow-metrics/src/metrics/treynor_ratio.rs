@@ -1,6 +1,5 @@
 use crate::{
-    primitives::PairedMoments, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::PairedMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Geometrically annualized excess return divided by market beta.

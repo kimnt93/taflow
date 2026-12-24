@@ -1,11 +1,9 @@
 use std::collections::VecDeque;
 
 use super::{
-    CumulativeMaximum, ExponentialMovingAverage, MonotonicMax, MonotonicMin, SchaffTrendCycle,
-    SchaffTrendCycleValue, SimpleMovingAverage, StreamingIndicator, Window,
+    SchaffTrendCycle, SchaffTrendCycleValue, SimpleMovingAverage, StreamingIndicator, Window,
 };
 use crate::error::{TaError, TaResult};
-use crate::indicators::{RollingMedian, RollingStandardDeviation};
 
 pub(crate) fn validate_period(timeperiod: usize) -> TaResult<()> {
     if timeperiod == 0 {
@@ -378,7 +376,6 @@ impl KstRocSma {
 /// window holds at least one non-NaN value (KST signal-line warm-up).
 #[derive(Debug, Clone)]
 pub(crate) struct RollingMeanMin0 {
-    period: usize,
     window: Window,
     count: usize,
     sum: f64,
@@ -395,7 +392,6 @@ impl RollingMeanMin0 {
             });
         }
         Ok(Self {
-            period,
             window: Window::new(period)?,
             count: 0,
             sum: 0.0,
@@ -491,19 +487,7 @@ pub(crate) fn ewm_alpha(timeperiod: usize) -> TaResult<f64> {
     Ok(2.0 / (timeperiod as f64 + 1.0))
 }
 
-pub(crate) fn weighted_mean(values: &VecDeque<f64>) -> f64 {
-    let denominator = (values.len() * (values.len() + 1) / 2) as f64;
-    values
-        .iter()
-        .enumerate()
-        .map(|(i, &v)| v * (i + 1) as f64)
-        .sum::<f64>()
-        / denominator
-}
-
-/// Slice twin of [`weighted_mean`]: identical iteration order and arithmetic
-/// (`v * (i + 1)` accumulated oldest → newest), so results are bit-identical
-/// when the slice holds the same values front-to-back as the deque.
+/// Linearly weighted mean, accumulated oldest → newest (`v * (i + 1)`).
 pub(crate) fn weighted_mean_slice(values: &[f64]) -> f64 {
     let denominator = (values.len() * (values.len() + 1) / 2) as f64;
     values
@@ -551,11 +535,6 @@ impl ContiguousWindow {
         if self.len < self.cap {
             self.len += 1;
         }
-    }
-
-    #[inline]
-    pub(crate) fn len(&self) -> usize {
-        self.len
     }
 
     #[inline]
@@ -687,39 +666,6 @@ impl MultiPeriodStaircase {
         self.head = 0;
         self.len = 0;
         self.index = 0;
-    }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct MassEma {
-    period: usize,
-    alpha: f64,
-    count: usize,
-    value: Option<f64>,
-}
-
-impl MassEma {
-    pub(crate) fn new(period: usize) -> Self {
-        Self {
-            period,
-            alpha: 2.0 / (period as f64 + 1.0),
-            count: 0,
-            value: None,
-        }
-    }
-
-    pub(crate) fn append(&mut self, input: f64) -> Option<f64> {
-        self.count += 1;
-        let value = self
-            .value
-            .map_or(input, |previous| previous + self.alpha * (input - previous));
-        self.value = Some(value);
-        (self.count >= self.period).then_some(value)
-    }
-
-    pub(crate) fn reset(&mut self) {
-        self.count = 0;
-        self.value = None;
     }
 }
 

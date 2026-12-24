@@ -133,7 +133,7 @@ impl HilbertTransformTrendline {
         let adjusted_prev_period = 0.075 * self.period + 0.54;
 
         let (i2, q2);
-        if today % 2 == 0 {
+        if today.is_multiple_of(2) {
             let detrender = do_hilbert_even(
                 &mut self.detrender_vars,
                 smoothed,

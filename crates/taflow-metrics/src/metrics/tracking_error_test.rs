@@ -1,5 +1,5 @@
 use super::tracking_error::TrackingError;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn assert_close(actual: f64, expected: f64) {
     assert!((actual - expected).abs() <= 1e-14, "{actual} != {expected}");

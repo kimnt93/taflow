@@ -24,7 +24,8 @@ impl Turnover {
         })
     }
 
-    fn from_weights(&mut self, py: Python<'_>, weights: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    #[pyo3(name = "from_weights")]
+    fn load_weights(&mut self, py: Python<'_>, weights: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let weights = weights.as_slice()?;
         py.allow_threads(|| self.inner.from_weights(weights))
             .map(|_| ())

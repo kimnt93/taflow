@@ -163,7 +163,7 @@ fn rejects_invalid_configuration_and_domains() {
                 .is_err()
         );
     }
-    for kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
+    for _kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
         assert!(InformationRatio::new(252.0, true, NanPolicy::Omit)
             .and_then(|mut state| {
                 state.append(0.0, 0.0)?;

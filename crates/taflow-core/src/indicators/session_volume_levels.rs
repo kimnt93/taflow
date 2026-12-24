@@ -79,9 +79,9 @@ impl SessionVolumeLevels {
         while accumulated < target && (left > 0 || right + 1 < self.bins) {
             if left == 0 {
                 right += 1;
-            } else if right + 1 == self.bins {
-                left -= 1;
-            } else if self.histogram[left - 1] >= self.histogram[right + 1] {
+            } else if right + 1 == self.bins
+                || self.histogram[left - 1] >= self.histogram[right + 1]
+            {
                 left -= 1;
             } else {
                 right += 1;
@@ -97,6 +97,7 @@ impl SessionVolumeLevels {
         value
     }
 
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     pub fn extend_slice_into(
         &mut self,
         high: &[f64],

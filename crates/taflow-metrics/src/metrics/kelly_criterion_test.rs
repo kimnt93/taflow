@@ -1,5 +1,5 @@
 use super::kelly_criterion::KellyCriterion;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 fn assert_close(actual: f64, expected: f64) {
     assert!((actual - expected).abs() <= 1e-12, "{actual} != {expected}");

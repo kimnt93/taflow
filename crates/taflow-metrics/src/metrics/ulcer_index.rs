@@ -1,7 +1,4 @@
-use crate::{
-    primitives::DrawdownState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy};
 
 /// Root-mean-square percentage drawdown over the complete return path.
 #[derive(Debug, Clone)]

@@ -28,14 +28,14 @@ impl FracDiff {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(d: f64, threshold: f64) -> TaResult<Self> {
-        if !(d > 0.0) {
+        if d.is_nan() || d <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "d",
                 value: d.to_string(),
                 reason: "must be > 0",
             });
         }
-        if !(threshold > 0.0) {
+        if threshold.is_nan() || threshold <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "threshold",
                 value: threshold.to_string(),

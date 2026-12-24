@@ -1,4 +1,4 @@
-use crate::{MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Longest consecutive run of strictly positive observations.
 #[derive(Debug, Clone)]

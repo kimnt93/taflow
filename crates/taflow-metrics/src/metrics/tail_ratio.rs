@@ -1,7 +1,4 @@
-use crate::{
-    primitives::ExactOrderStatistics, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::ExactOrderStatistics, MetricInputState, MetricResult, NanPolicy};
 
 /// Ratio of the absolute 95th-percentile return to the absolute 5th-percentile return.
 #[derive(Debug, Clone)]

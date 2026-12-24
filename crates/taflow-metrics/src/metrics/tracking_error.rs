@@ -1,6 +1,5 @@
 use crate::{
-    primitives::OnlineMoments, MetricError, MetricInputKind, MetricResult, NanPolicy,
-    PairedMetricInputState,
+    primitives::OnlineMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Sample standard deviation of aligned active returns.

@@ -1,9 +1,8 @@
 //! Batch implementation for `rolling_zscore`.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 use crate::stream::operator_states::*;
-use crate::stream::*;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `RollingZScore`.

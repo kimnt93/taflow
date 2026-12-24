@@ -21,6 +21,10 @@ pub struct TomDeMarkSequential {
 
 impl TomDeMarkSequential {
     /// Creates an empty setup-count state.
+    #[allow(
+        clippy::new_without_default,
+        reason = "adding `Default` would extend the public API"
+    )]
     pub fn new() -> Self {
         Self {
             closes: VecDeque::with_capacity(5),

@@ -1,6 +1,6 @@
 //! Batch implementation for `rolling_rank`.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 use crate::stream::validate_period;
 use std::collections::VecDeque;
 

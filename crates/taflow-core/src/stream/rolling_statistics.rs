@@ -2,8 +2,10 @@
 
 use crate::error::TaResult;
 
-use super::{invalid_period, StreamingIndicator, Window};
+use super::invalid_period;
 
+#[cfg(test)]
+use super::StreamingIndicator;
 #[cfg(test)]
 use crate::indicators::{
     RollingAverageDeviation, RollingBeta, RollingCorrelation, RollingStandardDeviation,
@@ -21,136 +23,10 @@ pub(super) const STDDEV_VARIANCE_EPSILON: f64 = 0.00000000000001;
 /// single form covers both.
 #[inline]
 pub(crate) fn stddev_from_variance(variance: f64, nbdev: f64) -> f64 {
-    if !(variance < STDDEV_VARIANCE_EPSILON) {
-        variance.sqrt() * nbdev
-    } else {
+    if variance < STDDEV_VARIANCE_EPSILON {
         0.0
-    }
-}
-
-/// Sliding population moments in **TA-Lib's exact accumulation order**.
-///
-/// `TA_INT_VAR` adds the incoming bar to `periodTotal1`/`periodTotal2`, emits
-/// `mean2 - mean1²` (both means obtained by *division* by the period), and only
-/// then subtracts the trailing bar. Reproducing that order — rather than the
-/// algebraically equivalent fused `sum += new - old` / `(new-old)(new+old)`
-/// recurrence with a precomputed reciprocal — makes VAR and STDDEV **bitwise**
-/// equal to TA-Lib over a 100k-bar AR(1) price series at every period measured
-/// (5/14/30), instead of merely close to it.
-///
-/// This matters because TA-Lib's own sliding sums drift away from a fresh
-/// per-window recomputation (measured: 1.8e-9 for VAR, 3.7e-9 for STDDEV at
-/// p=5 over 100k bars — enough to break the `rtol=1e-8, atol=1e-10` oracle
-/// gate on low-variance windows). A periodic reseed of our sums would push
-/// *our* result towards the true value and therefore **away** from the oracle,
-/// making the mismatch worse; matching the oracle's arithmetic removes it
-/// entirely. Same reasoning as the verbatim `TA_CORREL` formula below.
-///
-/// Because the trailing value is subtracted after the emit, the resting
-/// invariant is "`sum`/`sum_squares` cover the `period - 1` most recent
-/// inputs", so the retained ring only needs `period - 1` slots and its
-/// eviction *is* the trailing value TA-Lib reads through `trailingIdx`.
-///
-/// Note: no `mul_add` here — TA-Lib uses a plain multiply followed by a
-/// separate add, and fusing them changes the low bits.
-#[derive(Debug, Clone)]
-pub(crate) struct RollingMoments {
-    period: usize,
-    period_f: f64,
-    /// The `period - 1` most recent inputs; a push evicts TA-Lib's trailing bar.
-    window: Window,
-    sum: f64,
-    sum_squares: f64,
-}
-
-impl RollingMoments {
-    pub(crate) fn new(period: usize) -> TaResult<Self> {
-        if period < 2 {
-            return Err(invalid_period("timeperiod", period, 2));
-        }
-        Ok(Self {
-            period,
-            period_f: period as f64,
-            window: Window::new(period - 1)?,
-            sum: 0.0,
-            sum_squares: 0.0,
-        })
-    }
-
-    pub(crate) fn append(&mut self, input: f64) -> Option<f64> {
-        self.sum += input;
-        self.sum_squares += input * input;
-        let variance = self.window.is_full().then(|| {
-            let mean1 = self.sum / self.period_f;
-            let mean2 = self.sum_squares / self.period_f;
-            mean2 - mean1 * mean1
-        });
-        if let Some(old) = self.window.push(input) {
-            self.sum -= old;
-            self.sum_squares -= old * old;
-        }
-        variance
-    }
-
-    pub(crate) fn reset(&mut self) {
-        self.window.clear();
-        self.sum = 0.0;
-        self.sum_squares = 0.0;
-    }
-
-    /// Bulk kernel: the same add / emit / subtract-trailing recurrence indexing
-    /// the input slice directly, pushing `map(variance)` (NaN during warm-up).
-    ///
-    /// Uses exactly the same arithmetic in exactly the same order as
-    /// [`Self::append`], so outputs and post-run state are bit-identical to
-    /// per-bar appends for any chunking. Returns the last emitted value.
-    pub(crate) fn extend_map_into(
-        &mut self,
-        inputs: &[f64],
-        output: &mut Vec<f64>,
-        mut map: impl FnMut(f64) -> f64,
-    ) -> Option<f64> {
-        // Number of retained (not-yet-subtracted) inputs = ring capacity.
-        let trailing = self.period - 1;
-        let n = inputs.len();
-        output.reserve(n);
-        // Warm-up prologue: after `period - 1` appends the ring holds exactly
-        // `inputs[..period - 1]`, regardless of prior state.
-        let prologue = n.min(trailing);
-        let mut last = None;
-        for &input in &inputs[..prologue] {
-            last = self.append(input).map(&mut map);
-            output.push(last.unwrap_or(f64::NAN));
-        }
-        if n <= trailing {
-            return last;
-        }
-        // Steady loop: identical arithmetic to `append`, with the trailing
-        // element read from the input slice instead of the ring.
-        let period_f = self.period_f;
-        let mut sum = self.sum;
-        let mut sum_squares = self.sum_squares;
-        for i in trailing..n {
-            let input = inputs[i];
-            sum += input;
-            sum_squares += input * input;
-            let mean1 = sum / period_f;
-            let mean2 = sum_squares / period_f;
-            let mapped = map(mean2 - mean1 * mean1);
-            output.push(mapped);
-            last = Some(mapped);
-            let old = inputs[i - trailing];
-            sum -= old;
-            sum_squares -= old * old;
-        }
-        self.sum = sum;
-        self.sum_squares = sum_squares;
-        // Rebuild the ring so subsequent appends continue bit-identically.
-        self.window.clear();
-        for &input in &inputs[n - trailing..] {
-            self.window.push(input);
-        }
-        last
+    } else {
+        variance.sqrt() * nbdev
     }
 }
 
@@ -179,7 +55,7 @@ pub(crate) fn beta_return(current: f64, previous: f64) -> f64 {
 ///
 /// Both halves of a bar are always read and written together, so one
 /// interleaved buffer costs one cache line and one index computation per bar
-/// where two parallel [`Window`]s cost two of each.
+/// where two parallel `Window`s cost two of each.
 #[derive(Debug, Clone)]
 pub(crate) struct PairRing {
     /// `2 * capacity` slots, laid out `x0, y0, x1, y1, …`.
@@ -269,10 +145,10 @@ impl PairMoments {
 pub(crate) fn correl_of(sx: f64, sy: f64, sxx: f64, syy: f64, sxy: f64, period: f64) -> f64 {
     let numerator = sxy - ((sx * sy) / period);
     let denominator = (sxx - ((sx * sx) / period)) * (syy - ((sy * sy) / period));
-    if !(denominator < CORREL_DENOMINATOR_EPSILON) {
-        numerator / denominator.sqrt()
-    } else {
+    if denominator < CORREL_DENOMINATOR_EPSILON {
         0.0
+    } else {
+        numerator / denominator.sqrt()
     }
 }
 
@@ -293,7 +169,7 @@ pub(crate) fn correl_of(sx: f64, sy: f64, sxx: f64, syy: f64, sxy: f64, period: 
 /// Reseeding was measured and removed: it pushes our sums towards the true
 /// per-window value and therefore *away* from TA-Lib's own drifting
 /// accumulator, which is what the oracle gate compares against. Same
-/// reasoning as [`RollingMoments`], and dropping it also removes a
+/// reasoning as `RollingVariance`, and dropping it also removes a
 /// `period / 64` per-bar tax.
 ///
 /// Because the trailing pair is removed before the incoming one is added, the
@@ -655,7 +531,7 @@ mod tests {
 
     /// Literal transcription of TA-Lib's `TA_INT_VAR` accumulation loop.
     ///
-    /// This is the contract `RollingMoments` must reproduce **bit for bit**:
+    /// This is the contract `RollingVariance` must reproduce **bit for bit**:
     /// add the incoming bar, emit `mean2 - mean1²` with both means obtained by
     /// division, then subtract the trailing bar.
     fn talib_var_reference(input: &[f64], period: usize) -> Vec<f64> {
@@ -666,8 +542,7 @@ mod tests {
             total1 += value;
             total2 += value * value;
         }
-        let mut trailing = 0;
-        for i in (period - 1)..input.len() {
+        for (trailing, i) in ((period - 1)..input.len()).enumerate() {
             let value = input[i];
             total1 += value;
             total2 += value * value;
@@ -675,7 +550,6 @@ mod tests {
             let mean2 = total2 / period_f;
             output[i] = mean2 - mean1 * mean1;
             let old = input[trailing];
-            trailing += 1;
             total1 -= old;
             total2 -= old * old;
         }
@@ -759,7 +633,7 @@ mod tests {
     /// than a periodically reseeded (more accurate) one, because the oracle
     /// gate compares against TA-Lib, not against the true value: reseeding
     /// moves us towards truth and therefore *away* from the oracle. See
-    /// `RollingMoments`' docs.
+    /// `RollingVariance`' docs.
     ///
     /// So the invariant worth testing at scale is that the state never diverges
     /// from that recurrence — checked bitwise at every bar — while the residual
@@ -806,10 +680,10 @@ mod tests {
         let n = period as f64;
         let num = sxy - ((sx * sy) / n);
         let denom = (sxx - ((sx * sx) / n)) * (syy - ((sy * sy) / n));
-        if !(denom < CORREL_DENOMINATOR_EPSILON) {
-            num / denom.sqrt()
-        } else {
+        if denom < CORREL_DENOMINATOR_EPSILON {
             0.0
+        } else {
+            num / denom.sqrt()
         }
     }
 
@@ -838,10 +712,10 @@ mod tests {
         let mut trailing_y = y[trailing];
         trailing += 1;
         let temp = (sxx - ((sx * sx) / period_f)) * (syy - ((sy * sy) / period_f));
-        output[period - 1] = if !(temp < 0.00000000000001) {
-            (sxy - ((sx * sy) / period_f)) / temp.sqrt()
-        } else {
+        output[period - 1] = if temp < 0.00000000000001 {
             0.0
+        } else {
+            (sxy - ((sx * sy) / period_f)) / temp.sqrt()
         };
         for today in period..n {
             // Remove trailing values.
@@ -862,10 +736,10 @@ mod tests {
             trailing_y = y[trailing];
             trailing += 1;
             let temp = (sxx - ((sx * sx) / period_f)) * (syy - ((sy * sy) / period_f));
-            output[today] = if !(temp < 0.00000000000001) {
-                (sxy - ((sx * sy) / period_f)) / temp.sqrt()
-            } else {
+            output[today] = if temp < 0.00000000000001 {
                 0.0
+            } else {
+                (sxy - ((sx * sy) / period_f)) / temp.sqrt()
             };
         }
         output

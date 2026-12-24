@@ -27,9 +27,7 @@ impl ChaikinVolatility {
 
     /// Append one high/low bar and return percentage spread expansion.
     pub fn append(&mut self, high: f64, low: f64) -> Option<f64> {
-        let Some(smoothed) = self.spread_average.append(high - low) else {
-            return None;
-        };
+        let smoothed = self.spread_average.append(high - low)?;
         if self.smoothed_history.len() == self.roc_period + 1 {
             self.smoothed_history.pop_front();
         }

@@ -3,9 +3,6 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::AnnualizedVolatility as State, NanPolicy};
 
-fn value_error(error: impl ToString) -> PyErr {
-    PyValueError::new_err(error.to_string())
-}
 /// Native state backing `taflow.metrics.AnnualizedVolatility`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct AnnualizedVolatility {
@@ -27,14 +24,16 @@ impl AnnualizedVolatility {
         })
     }
 
-    fn from_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    #[pyo3(name = "from_returns")]
+    fn load_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let returns = returns.as_slice()?;
         py.allow_threads(|| self.inner.from_returns(returns))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
-    fn from_log_returns(
+    #[pyo3(name = "from_log_returns")]
+    fn load_log_returns(
         &mut self,
         py: Python<'_>,
         values: PyReadonlyArray1<'_, f64>,
@@ -45,14 +44,16 @@ impl AnnualizedVolatility {
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
-    fn from_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    #[pyo3(name = "from_equity")]
+    fn load_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.allow_threads(|| self.inner.from_equity(values))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
-    fn from_pnl(
+    #[pyo3(name = "from_pnl")]
+    fn load_pnl(
         &mut self,
         py: Python<'_>,
         values: PyReadonlyArray1<'_, f64>,

@@ -1,4 +1,3 @@
-use super::*;
 use crate::error::{TaError, TaResult};
 use crate::indicators::AverageTrueRange;
 use crate::stream::operator_states::*;

@@ -3,18 +3,6 @@
 //! SAREXT preserves TA-Lib's signed output, optional starting direction,
 //! reversal offset, and independent long/short acceleration schedules.
 
-/// Computes an aligned extended Parabolic SAR vector from high and low slices.
-///
-/// # Parameters
-///
-/// * `high`, `low` - Equal-length chronological price series.
-/// * Remaining arguments configure starting value, reversal offset, and acceleration schedules.
-///
-/// # Returns
-///
-/// An aligned vector of signed extended Parabolic SAR values.
-#[allow(clippy::too_many_arguments)]
-
 /// Incremental extended Parabolic SAR with a one-bar lookback.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `ParabolicSarExtended`.

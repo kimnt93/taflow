@@ -1,9 +1,7 @@
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
 
-use crate::stream::operator_states::*;
 use crate::stream::*;
-use std::collections::{HashMap, HashSet, VecDeque};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 /// Persistent Rust state or aligned output type for `SchaffTrendCycleValue`.
@@ -29,9 +27,6 @@ pub struct SchaffTrendCycleValue {
 /// The state consumes chronological inputs causally, preserves warm-up
 /// values, and exposes the current result through its public API.
 pub struct SchaffTrendCycle {
-    tclength: usize,
-    fast: usize,
-    slow: usize,
     pub(crate) factor: f64,
     pub(crate) fast_ema: ExponentialMovingAverage,
     pub(crate) slow_ema: ExponentialMovingAverage,
@@ -56,7 +51,7 @@ impl SchaffTrendCycle {
         validate_period(tclength)?;
         validate_period(fast)?;
         validate_period(slow)?;
-        if !(factor > 0.0) {
+        if factor.is_nan() || factor <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "factor",
                 value: factor.to_string(),
@@ -69,9 +64,6 @@ impl SchaffTrendCycle {
             (fast, slow)
         };
         Ok(Self {
-            tclength,
-            fast,
-            slow,
             factor,
             fast_ema: ExponentialMovingAverage::new(fast)?,
             slow_ema: ExponentialMovingAverage::new(slow)?,

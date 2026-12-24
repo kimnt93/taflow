@@ -187,7 +187,7 @@ fn rejects_invalid_domains_and_misalignment_transactionally() {
             })
             .is_err());
     }
-    for kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
+    for _kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
         assert!(UpDownCaptureRatio::new(252.0, NanPolicy::Omit)
             .and_then(|mut state| {
                 state.append(0.0, 0.0)?;

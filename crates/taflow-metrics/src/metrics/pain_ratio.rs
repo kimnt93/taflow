@@ -1,6 +1,6 @@
 use crate::{
     primitives::{CompoundedGrowth, DrawdownState},
-    MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy,
+    MetricError, MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Geometric annualized excess return divided by mean absolute drawdown.

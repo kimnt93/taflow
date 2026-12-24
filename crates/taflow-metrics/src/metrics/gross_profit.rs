@@ -1,7 +1,4 @@
-use crate::{
-    primitives::GainLossState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy};
 
 /// Sum of strictly positive raw period or closed-trade P&L observations.
 #[derive(Debug, Clone)]

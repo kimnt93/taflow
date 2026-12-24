@@ -1,7 +1,4 @@
-use crate::{
-    primitives::DrawdownState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy};
 
 /// Most negative peak-to-trough decline in compounded wealth.
 #[derive(Debug, Clone)]
@@ -32,11 +29,6 @@ impl MaximumDrawdown {
         self.input
             .extend(values, |simple_return| self.drawdown.append(simple_return))?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.input
-            .extend_normalized_returns(values, |value| self.drawdown.append(value))
     }
 
     /// Return the signed, non-positive maximum drawdown, or `None` when empty.

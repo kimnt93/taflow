@@ -1,3 +1,4 @@
+use crate::conversion::Columns3;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -50,14 +51,7 @@ impl SessionsOperator {
         Ok(())
     }
 
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
             PyArray1::from_vec(py, self.active.clone()),
             PyArray1::from_vec(py, self.session_high.clone()),

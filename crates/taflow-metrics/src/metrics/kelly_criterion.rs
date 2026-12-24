@@ -1,7 +1,4 @@
-use crate::{
-    primitives::GainLossState, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy};
 
 /// Historical binary Kelly fraction from win probability and payoff ratio.
 #[derive(Debug, Clone)]

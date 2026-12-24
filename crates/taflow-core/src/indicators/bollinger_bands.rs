@@ -151,7 +151,7 @@ enum BollingerBandsCore {
     Sma(SharedSmaCore),
     /// Any other matype: dispatched MA plus a separate deviation state.
     Dispatch {
-        middle: MovingAverageDispatcher,
+        middle: Box<MovingAverageDispatcher>,
         deviation: RollingStandardDeviation,
     },
 }
@@ -180,7 +180,7 @@ impl BollingerBands {
             BollingerBandsCore::Sma(SharedSmaCore::new(period)?)
         } else {
             BollingerBandsCore::Dispatch {
-                middle: MovingAverageDispatcher::new(period, ma_type)?,
+                middle: Box::new(MovingAverageDispatcher::new(period, ma_type)?),
                 deviation: RollingStandardDeviation::new(period, 1.0)?,
             }
         };

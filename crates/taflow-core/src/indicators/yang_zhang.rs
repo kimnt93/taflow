@@ -56,8 +56,8 @@ impl YangZhang {
         let capacity = self.window.len();
         if self.len == capacity {
             let evicted = self.window[self.head];
-            for component in 0..3 {
-                self.sums[component] -= evicted[component];
+            for (sum, value) in self.sums.iter_mut().zip(evicted) {
+                *sum -= value;
             }
             self.square_sums[0] -= evicted[0] * evicted[0];
             self.square_sums[1] -= evicted[1] * evicted[1];
@@ -74,8 +74,8 @@ impl YangZhang {
             self.window[tail] = sample;
             self.len += 1;
         }
-        for component in 0..3 {
-            self.sums[component] += sample[component];
+        for (sum, value) in self.sums.iter_mut().zip(sample) {
+            *sum += value;
         }
         self.square_sums[0] += sample[0] * sample[0];
         self.square_sums[1] += sample[1] * sample[1];

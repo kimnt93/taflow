@@ -58,6 +58,7 @@ impl OpeningRange {
         value
     }
 
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     pub fn extend_slice_into(
         &mut self,
         high: &[f64],

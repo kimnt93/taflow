@@ -40,7 +40,7 @@ impl KalmanHedgeRatio {
                 reason: "must be finite and in (0, 1)",
             });
         }
-        if !(observation_variance > 0.0) {
+        if observation_variance.is_nan() || observation_variance <= 0.0 {
             return Err(TaError::InvalidParameter {
                 name: "observation_variance",
                 value: observation_variance.to_string(),

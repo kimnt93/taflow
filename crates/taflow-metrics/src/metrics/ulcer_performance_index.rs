@@ -1,6 +1,6 @@
 use crate::{
     primitives::{CompoundedGrowth, DrawdownState},
-    MetricError, MetricInputKind, MetricInputState, MetricResult, NanPolicy,
+    MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Compounded whole-sample return divided by root-mean-square drawdown.

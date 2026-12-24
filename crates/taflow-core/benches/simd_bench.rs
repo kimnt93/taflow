@@ -1,8 +1,11 @@
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
-use taflow::simd;
-use taflow::stream::{
-    ExponentialMovingAverage, RollingStandardDeviation, SimpleMovingAverage, StreamingIndicator,
+use taflow::indicators::{
+    BollingerBands, ExponentialMovingAverage, RelativeStrengthIndex, RollingStandardDeviation,
+    SimpleMovingAverage,
 };
+use taflow::simd;
+use taflow::stream::StreamingIndicator;
+use taflow::MaType;
 
 fn bench_sum(c: &mut Criterion) {
     let mut group = c.benchmark_group("sum_f64");
@@ -117,7 +120,10 @@ fn bench_indicators(c: &mut Criterion) {
     });
     group.bench_function("BBANDS_20", |b| {
         b.iter(|| {
-            taflow::stream::bollinger_bands(black_box(&close), 20, 2.0, 2.0, taflow::MaType::Sma)
+            let mut state = BollingerBands::new(20, 2.0, 2.0, MaType::SimpleMovingAverage).unwrap();
+            let (mut upper, mut middle, mut lower) = (Vec::new(), Vec::new(), Vec::new());
+            state.extend_slices_into(black_box(&close), &mut upper, &mut middle, &mut lower);
+            (upper, middle, lower)
         });
     });
     group.bench_function("STDDEV_20", |b| {

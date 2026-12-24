@@ -79,7 +79,7 @@ impl Liquidity {
         let mut consider = |slot: PoolSlot, pool: &LiquidityPool| {
             let distance = (pool.level - level).abs();
             if distance <= range_percent * pool.level
-                && best.map_or(true, |(_, best_distance, best_seq)| {
+                && best.is_none_or(|(_, best_distance, best_seq)| {
                     distance < best_distance || (distance == best_distance && pool.seq < best_seq)
                 })
             {

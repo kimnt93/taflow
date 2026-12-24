@@ -1,5 +1,5 @@
 use super::ParametricExpectedShortfall;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 #[test]
 fn computes_gaussian_lower_tail_mean() {
     let mut m = ParametricExpectedShortfall::new(0.05, NanPolicy::Omit)

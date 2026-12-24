@@ -1,5 +1,5 @@
 use super::StabilityOfTimeSeries;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 
 #[test]
 fn computes_squared_correlation_of_cumulative_log_returns() {

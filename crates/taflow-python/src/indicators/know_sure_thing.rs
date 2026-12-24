@@ -14,6 +14,7 @@ pub struct KnowSureThingOperator {
 impl KnowSureThingOperator {
     #[new]
     #[pyo3(signature = (roc1=10, roc2=15, roc3=20, roc4=30, sma1=10, sma2=10, sma3=10, sma4=15, signal=9))]
+    #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     fn new(
         roc1: usize,
         roc2: usize,

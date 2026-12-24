@@ -29,7 +29,7 @@ const SCRATCH_BYTE_BUDGET: usize = 128 * 1024;
 fn tile_len(period: usize, bytes_per_element: usize) -> usize {
     debug_assert!(period >= 1);
     let budget = SCRATCH_BYTE_BUDGET / bytes_per_element;
-    if budget + 1 <= period {
+    if budget < period {
         return period;
     }
     let blocks = (budget + 1 - period) / period;
@@ -67,11 +67,13 @@ pub(crate) fn sliding_min_into(input: &[f64], period: usize, out: &mut [f64]) {
 /// Tie semantics: when several window elements share the maximum value the
 /// LARGEST index wins, matching TA-Lib's all-`>=` Aroon tracker and the
 /// newest-wins monotonic deque used by the streaming states.
+#[cfg(test)]
 pub(crate) fn sliding_argmax_latest_into(input: &[f64], period: usize, out: &mut [usize]) {
     sliding_arg_extremum_tiled(input, period, out, tile_len(period, 16), true);
 }
 
 /// Writes the latest-wins index of the window minimum into `out`.
+#[cfg(test)]
 pub(crate) fn sliding_argmin_latest_into(input: &[f64], period: usize, out: &mut [usize]) {
     sliding_arg_extremum_tiled(input, period, out, tile_len(period, 16), false);
 }
@@ -87,7 +89,7 @@ fn sliding_extremum_tiled(
     debug_assert!(period >= 1);
     debug_assert!(input.len() >= period);
     debug_assert_eq!(out.len(), input.len() - period + 1);
-    debug_assert!(tile >= period && tile % period == 0);
+    debug_assert!(tile >= period && tile.is_multiple_of(period));
     if period == 1 {
         out.copy_from_slice(input);
         return;
@@ -108,9 +110,7 @@ fn sliding_extremum_tiled(
         let mut prefix = sub[0];
         let mut position_in_block = 0usize;
         for (i, &value) in sub.iter().enumerate() {
-            if position_in_block == 0 {
-                prefix = value;
-            } else if replaces(value, prefix) {
+            if position_in_block == 0 || replaces(value, prefix) {
                 prefix = value;
             }
             position_in_block += 1;
@@ -133,6 +133,7 @@ fn sliding_extremum_tiled(
 /// drives the right-to-left suffix scan (keeping the rightmost index on ties)
 /// and the non-strict form resolves prefix-versus-suffix, where every prefix
 /// index is greater than every suffix index for the same window.
+#[cfg(test)]
 fn sliding_arg_extremum_tiled(
     input: &[f64],
     period: usize,
@@ -143,7 +144,7 @@ fn sliding_arg_extremum_tiled(
     debug_assert!(period >= 1);
     debug_assert!(input.len() >= period);
     debug_assert_eq!(out.len(), input.len() - period + 1);
-    debug_assert!(tile >= period && tile % period == 0);
+    debug_assert!(tile >= period && tile.is_multiple_of(period));
     if period == 1 {
         for (k, slot) in out.iter_mut().enumerate() {
             *slot = k;
@@ -236,6 +237,7 @@ fn fill_block_suffix(
 ///
 /// Uses a strict comparison so equal values keep the RIGHTMOST (latest)
 /// index seen so far in the scan direction.
+#[cfg(test)]
 #[inline]
 fn fill_block_suffix_indexed(
     input: &[f64],

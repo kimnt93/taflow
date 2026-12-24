@@ -1,6 +1,5 @@
 use crate::{
-    primitives::ExactOrderStatistics, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
+    primitives::ExactOrderStatistics, MetricError, MetricInputState, MetricResult, NanPolicy,
 };
 
 /// Signed lower-tail linear quantile of normalized simple returns.

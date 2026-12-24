@@ -145,7 +145,7 @@ fn rejects_invalid_configuration_misalignment_and_domains_transactionally() {
             })
             .is_err());
     }
-    for kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
+    for _kind in [MetricInputKind::RawPnl, MetricInputKind::Trades] {
         assert!(DownMarketCaptureRatio::new(252.0, NanPolicy::Omit)
             .and_then(|mut state| {
                 state.append(0.0, 0.0)?;

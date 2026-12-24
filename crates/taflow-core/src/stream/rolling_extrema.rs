@@ -4,8 +4,10 @@ use std::collections::VecDeque;
 
 use crate::error::TaResult;
 
-use super::{invalid_period, StreamingIndicator};
+use super::invalid_period;
 
+#[cfg(test)]
+use super::StreamingIndicator;
 #[cfg(test)]
 use crate::indicators::{RollingMinMax, RollingMinMaxIndex, RollingMinMaxIndexValue};
 
@@ -441,8 +443,7 @@ pub(crate) fn tracked_index_rescan_into<const MAXIMUM: bool>(
     }
     out[lookback] = best_index as f64;
 
-    let mut trailing = 1usize;
-    for today in period..len {
+    for (trailing, today) in (1_usize..).zip(period..len) {
         let value = input[today];
         if best_index < trailing {
             best = input[trailing];
@@ -458,7 +459,6 @@ pub(crate) fn tracked_index_rescan_into<const MAXIMUM: bool>(
             best_index = today;
         }
         out[today] = best_index as f64;
-        trailing += 1;
     }
     best_index
 }

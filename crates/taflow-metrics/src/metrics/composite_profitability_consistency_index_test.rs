@@ -1,5 +1,5 @@
 use super::CompositeProfitabilityConsistencyIndex;
-use crate::{MetricInputKind, NanPolicy};
+use crate::NanPolicy;
 #[test]
 fn computes_three_component_product() {
     let mut m = CompositeProfitabilityConsistencyIndex::new(NanPolicy::Omit)

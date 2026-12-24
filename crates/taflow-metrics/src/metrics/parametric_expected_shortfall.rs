@@ -1,7 +1,4 @@
-use crate::{
-    primitives::OnlineMoments, MetricError, MetricInputKind, MetricInputState, MetricResult,
-    NanPolicy,
-};
+use crate::{primitives::OnlineMoments, MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Signed lower-tail Gaussian expected shortfall estimated from sample moments.
 #[derive(Debug, Clone)]

@@ -69,12 +69,7 @@ impl SortinoRatio {
 
     /// Select period P&L and append it using positive starting capital.
     pub fn from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> MetricResult<&mut Self> {
-        self.bind_and_extend(
-            MetricInputKind::PeriodPnl {
-                initial_capital: initial_capital,
-            },
-            pnl,
-        )
+        self.bind_and_extend(MetricInputKind::PeriodPnl { initial_capital }, pnl)
     }
 
     fn bind_and_extend(
@@ -105,15 +100,6 @@ impl SortinoRatio {
             Ok(())
         })?;
         Ok(self.value())
-    }
-
-    pub(crate) fn extend_normalized(&mut self, values: &[f64]) -> MetricResult<()> {
-        let required = self.downside.required_return();
-        self.input.extend_normalized_returns(values, |value| {
-            self.excess_return_sum += value - required;
-            self.downside.append(value);
-            Ok(())
-        })
     }
 
     /// Return the Sortino ratio, or `None` before two returns or at zero downside.

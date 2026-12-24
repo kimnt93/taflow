@@ -1,3 +1,4 @@
+use crate::conversion::Columns5;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 use taflow::indicators::{PivotPoints as State, PivotPointsValue};
@@ -54,16 +55,7 @@ impl PivotPoints {
             .extend_slice_into(high, low, close, anchor, &mut self.levels)
             .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
-    fn compute<'py>(
-        &self,
-        py: Python<'py>,
-    ) -> (
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-        Bound<'py, PyArray1<f64>>,
-    ) {
+    fn compute<'py>(&self, py: Python<'py>) -> Columns5<'py> {
         (
             PyArray1::from_vec(py, self.levels[0].clone()),
             PyArray1::from_vec(py, self.levels[1].clone()),
