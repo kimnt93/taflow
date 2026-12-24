@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: "1.98.1"
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.21"
+          enable-cache: false
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny@0.20.2
+          fallback: none
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Dependency policy
+        run: cargo deny --locked check
+      - name: Clippy
+        run: make lint
+      - name: Tests
+        run: cargo test --locked -p taflow -p taflow-metrics
+
+  python:
+    name: Python 3.10 and 3.13
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.21"
+          enable-cache: false
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Install Python and the locked development dependencies
+        run: |
+          uv python install 3.10 3.13
+          for version in 3.10 3.13; do
+            UV_PROJECT_ENVIRONMENT=".venv-$version" \
+              uv sync --locked --no-install-project --python "$version"
+          done
+      # Without abi3 a wheel fits one Python version, so one build makes both.
+      - name: Build the wheels
+        run: |
+          .venv-3.13/bin/maturin build --release --locked --out dist \
+            --interpreter .venv-3.10/bin/python .venv-3.13/bin/python
+      - name: Install the wheels
+        run: |
+          uv pip install --python .venv-3.10 --no-deps dist/taflow-*-cp310-*.whl
+          uv pip install --python .venv-3.13 --no-deps dist/taflow-*-cp313-*.whl
+      - name: Test the wheel on Python 3.10
+        run: &test |
+          "$VENV/bin/python" - <<'PY'
+          import pathlib, sys, taflow
+          print(sys.version, taflow.__file__, sep="\n")
+          assert pathlib.Path(taflow.__file__).is_relative_to(sys.prefix), "not the installed wheel"
+          PY
+          "$VENV/bin/python" -m pytest -q
+        env:
+          VENV: .venv-3.10
+      - name: Test the wheel on Python 3.13
+        run: *test
+        env:
+          VENV: .venv-3.13
