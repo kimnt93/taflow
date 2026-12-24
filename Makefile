@@ -10,6 +10,8 @@
 
 PYTHON        ?= python3
 MANIFEST      := crates/taflow-python/Cargo.toml
+# The Python versions that pyo3 0.23 supports; clippy needs one to configure it.
+PYO3_PYTHONS  := >=3.9,<3.14
 # Local measurement only. Distributed wheels rely on multiversion runtime
 # dispatch instead, so target-cpu is never baked into a release build.
 NATIVE_FLAGS  := -C target-cpu=native
@@ -77,7 +79,8 @@ fmt: ## Format Rust sources
 	cargo fmt --all
 
 lint: ## Clippy across the workspace, warnings denied
-	cargo clippy --workspace --all-targets -- -D warnings
+	PYO3_PYTHON="$$(uv python find '$(PYO3_PYTHONS)')" \
+	  cargo clippy --locked --workspace --all-targets -- -D warnings
 
 clean: ## Remove build artifacts
 	cargo clean
