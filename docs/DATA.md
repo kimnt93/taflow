@@ -31,7 +31,8 @@ per call — after that every bar is processed in Rust.
 Polars and Arrow support come from optional extras:
 
 ```bash
-pip install "taflow[adapters]"     # pyarrow + polars
+# pyarrow + polars
+pip install "taflow[adapters] @ git+https://github.com/kimnt93/taflow"
 ```
 
 ### Dataframes

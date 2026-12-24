@@ -13,12 +13,12 @@ not yet published:
 pip install "git+https://github.com/kimnt93/taflow"
 ```
 
-From a checkout, `make install` builds a release wheel, while `make dev`
-installs an editable debug build. NumPy is required. Polars and Arrow adapters
-are optional:
+From a checkout, `make install` builds a release wheel and installs that file,
+while `make dev` installs an editable debug build. NumPy is required. Polars and
+Arrow adapters are optional:
 
 ```bash
-pip install "taflow[adapters]"
+pip install "taflow[adapters] @ git+https://github.com/kimnt93/taflow"
 ```
 
 ## Indicator lifecycle
