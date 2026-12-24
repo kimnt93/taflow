@@ -24,6 +24,7 @@ adapters = ["pyarrow>=12", "polars>=0.20"]
 [dependency-groups]
 dev = [
     "empyrical-reloaded==0.5.12",
+    "maturin>=1.0,<2.0",
     "pandas>=2",
     "pandas-ta-classic",
     "polars>=0.20",
