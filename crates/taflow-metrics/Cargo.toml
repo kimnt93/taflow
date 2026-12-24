@@ -9,6 +9,9 @@ readme = "../../README.md"
 keywords = ["finance", "metrics", "portfolio", "risk"]
 categories = ["science", "mathematics"]
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [dependencies]
 thiserror.workspace = true
 
