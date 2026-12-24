@@ -28,8 +28,13 @@ help: ## Show this help
 
 install: ## Build and install the release wheel into the active environment
 	$(PYTHON) -m pip install --upgrade pip maturin
-	maturin build --release --manifest-path $(MANIFEST) --out dist
-	$(PYTHON) -m pip install --force-reinstall --find-links dist taflow
+	@mkdir -p dist
+	@# A new directory holds only this build's wheel, whatever dist/ holds.
+	out=$$(mktemp -d dist/install.XXXXXX) && trap 'rm -rf "$$out"' EXIT && \
+	$(PYTHON) -m maturin build --release --interpreter $(PYTHON) \
+	  --manifest-path $(MANIFEST) --out "$$out" && \
+	wheel=$$(basename "$$out"/*.whl) && mv -f "$$out/$$wheel" dist/ && \
+	$(PYTHON) -m pip install --force-reinstall "dist/$$wheel"
 
 dev: ## Editable debug build plus development dependencies
 	$(PYTHON) -m pip install --upgrade pip maturin
