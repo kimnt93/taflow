@@ -24,11 +24,16 @@ use crate::indicators::{RollingMinMax, RollingMinMaxIndex, RollingMinMaxIndexVal
 /// pass over clean data. Infinities of both signs do the same to a sum, so each
 /// value is looked at before the answer is yes.
 #[inline]
+#[allow(
+    clippy::chunks_exact_to_as_chunks,
+    reason = "as_chunks needs Rust 1.88, and 1.87 is the lowest version"
+)]
 pub(crate) fn holds_nan(input: &[f64]) -> bool {
     const LANES: usize = 16;
     input.chunks(1024).any(|chunk| {
         let mut sums = [0.0_f64; LANES];
-        let (groups, rest) = chunk.as_chunks::<LANES>();
+        let groups = chunk.chunks_exact(LANES);
+        let rest = groups.remainder();
         for group in groups {
             for (sum, value) in sums.iter_mut().zip(group) {
                 *sum += value;
