@@ -11,6 +11,11 @@ changes. `250740e` is the commit of that version.
 | `intended_changes.json` | the classes whose outputs changed on purpose, as `{"ClassName": "<link of the issue>"}` |
 | `usage_0_1/` | the examples of the README and the documents of 0.1.2 |
 
+Every class runs with its default parameters, except two: `FracDiff` has a
+default window longer than the series, and `BreakOfStructureChangeOfCharacter`
+gives no signal in 0.1.2 with the default `swing_length` of 5, so it runs with 1.
+Every class gives a signal on the series, and a test keeps it so.
+
 ## After a change
 
 - **A test fails:** the change breaks callers of 0.1.2. Fix the code.
