@@ -41,12 +41,7 @@ def interface_of(source, **names):
     module = types.ModuleType("taflow_made_up")
     exec(source, vars(module))
     vars(module).update(names)
-    return {
-        "taflow_made_up": {
-            name: python_interface.describe(getattr(module, name))
-            for name in python_interface.public_names(module)
-        }
-    }
+    return {"taflow_made_up": python_interface.describe_names(module)}
 
 
 OLD = """
@@ -283,3 +278,70 @@ def test_the_generator_refuses_and_writes_nothing(tmp_path):
     assert done.returncode == 1
     assert "taflow.GoneAverage is gone" in done.stderr
     assert baseline.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        pytest.param(
+            ("enum.IntEnum", "enum.Enum"),
+            ["taflow_made_up.Mode: type was IntEnum, is Enum"],
+            id="base of an enum changed",
+        ),
+        pytest.param(
+            ('"Mode", "run"', '"Mode"'),
+            ["taflow_made_up.run is no longer in __all__"],
+            id="export gone",
+        ),
+    ],
+)
+def test_the_kind_of_an_enum_and_the_exports_are_guarded(change, expected):
+    source = (
+        "import enum\n"
+        '__all__ = ["Mode", "run"]\n'
+        "class Mode(enum.IntEnum):\n    SIMPLE = 0\n"
+        "def run(): ...\n"
+        "def helper(): ..."
+    )
+    old, new = interface_of(source), interface_of(source.replace(*change))
+    assert python_interface.compare_interfaces(old, new) == (expected, [])
+    more = interface_of(source.replace('"run"]', '"run", "helper"]'))
+    assert python_interface.compare_interfaces(old, more) == (
+        [],
+        ["taflow_made_up.helper is now in __all__"],
+    )
+
+
+def made_up_submodule(source):
+    module = types.ModuleType("taflow.made_up_submodule")
+    exec(source, vars(module))
+    return {"taflow": {"made_up": python_interface.describe(module)}}
+
+
+@pytest.mark.parametrize("exports", ["", "__all__ = ['flags', 'LIMIT']\n"])
+def test_the_names_of_a_public_submodule_are_guarded(exports):
+    """Without `__all__` an imported name is not one of the module."""
+    source = f"{exports}from json import dumps\nLIMIT = 3\ndef flags(ids): ..."
+    old = made_up_submodule(source)
+    names = {"flags", "LIMIT"} if exports else {"flags"}
+    assert set(old["taflow"]["made_up"]["members"]) == names
+    gone = made_up_submodule(source.replace("flags", "marks"))
+    breaks, _ = python_interface.compare_interfaces(old, gone)
+    assert breaks == ["taflow.made_up.flags is gone"]
+    renamed = made_up_submodule(source.replace("ids", "sessions"))
+    breaks, _ = python_interface.compare_interfaces(old, renamed)
+    assert "taflow.made_up.flags: parameter 'ids' is gone" in breaks
+
+
+def test_the_baseline_holds_the_names_of_the_submodules():
+    interface = python_interface.load_interface(regenerate.PYTHON_API)
+    for module, name in (
+        ("session", "session_flags"),
+        ("rolling_apply", "rolling_apply"),
+        ("execution", "Pipeline"),
+        ("ma_type", "MaType"),
+    ):
+        assert name in interface["taflow"][module]["members"]
+    for module in ("indicators", "metrics"):
+        names = interface[f"taflow.{module}"].values()
+        assert all(e["members"] for e in names if e["kind"] == "module")
