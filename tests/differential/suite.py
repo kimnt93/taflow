@@ -24,7 +24,7 @@ from scripts.verification.registry import build_registry
 # `test_completeness.py` tests what they have.
 NOT_A_SERIES = ("ActiveZoneList",)
 # Long series are there for what a short one never reaches, once per class.
-ONCE = ("long", "candles")
+ONCE = ("long", "candles", "after-nan", "after-infinity", "after-spike")
 # An equity has a value before its first return, and none after a total loss;
 # a missing equity takes two returns away. There the two inputs do not match.
 UNEQUAL = ("ruin", "nan", "nan-start", "infinity")

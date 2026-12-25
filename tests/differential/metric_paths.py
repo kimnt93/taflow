@@ -37,6 +37,9 @@ OTHER = {
 PIPELINE = "MetricPipeline"
 # This one takes a whole matrix at once, so there is nothing to split.
 WHOLE_ONLY = "from_weights_and_covariance"
+# The third return brings the equity back to its peak. Rounded twice, as from
+# the equity, it stays below by the last bit.
+RECOVERY = (0.15, -0.2, 0.25, -0.05, 0.25, 0.15, -0.15)
 Inputs = tuple[np.ndarray, ...]
 
 
@@ -48,8 +51,11 @@ def make_returns() -> dict[str, np.ndarray]:
     ruin[OBSERVATIONS // 2] = -1.0
     jump = returns.copy()
     jump[OBSERVATIONS // 3] = 1e6
+    recovery = np.zeros(OBSERVATIONS)
+    recovery[: len(RECOVERY)] = RECOVERY
     return {
         "random": returns,
+        "recovery": recovery,
         "ties": np.round(returns, 2),
         "flat": np.zeros(OBSERVATIONS),
         "gains": np.full(OBSERVATIONS, 0.01),
@@ -80,6 +86,16 @@ def make_series(method: str, paired: bool) -> dict[str, Inputs]:
         if paired:
             inputs.append(_to_domain(method, 0.5 * returns + benchmark))
         series[name] = tuple(inputs)
+    if paired:
+        # In whole 64ths, so that the excess has no rounding of its own.
+        steps = np.round(4.0 * generator("steps").random(OBSERVATIONS)) / 64.0
+        still = np.full(OBSERVATIONS, 0.01)
+        pairs = {
+            "still-benchmark": (make_returns()["random"], still),
+            "still-excess": (steps + 1.0 / 64.0, steps),
+        }
+        for name, pair in pairs.items():
+            series[name] = tuple(_to_domain(method, side) for side in pair)
     third = OBSERVATIONS // 3
     for name, value, places in (
         ("nan", np.nan, (third, third + 2)),

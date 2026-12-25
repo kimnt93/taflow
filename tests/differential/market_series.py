@@ -175,12 +175,16 @@ def with_value(
 
 
 def with_value_in_one(
-    market: Series, inputs: list[str], value: float
+    market: Series, inputs: list[str], value: float, last: int | None = None
 ) -> Series:
-    """Put one value on one input at a time, far from each other."""
+    """Put one value on one input at a time, spread over the first bars.
+
+    Those are the bars before `last`, or the whole series without it.
+    """
     changed = _changed(market, inputs)
     for number, values in enumerate(changed.values(), start=1):
-        values[number * values.size // (len(changed) + 1)] = value
+        bars = last or values.size
+        values[number * bars // (len(changed) + 1)] = value
     return market | changed
 
 

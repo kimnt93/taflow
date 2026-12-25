@@ -22,6 +22,14 @@ Parameters = dict[str, Any]
 CHECKS = ("chunks", "empty", "append", "value", "replay")
 VARIES = "varies"
 SPLITS = 2
+# The first chunk of two: one that ends in the warm-up of most classes, and
+# one after which a class can build its state again from the last bars only.
+FIRST_CHUNKS = (5, 200)
+CANDLE_INPUTS = ["open", "high", "low", "close"]
+# Nearly all of a long series comes after its bad bars, of which this is the
+# last one.
+BAD_BAR = 100
+AFTER_BARS = 1_000
 TOGETHER = (1, 2, 3, 5)
 APART = 3
 DRAWS = 100
@@ -51,6 +59,22 @@ def distinct(
     }
 
 
+def signal_at_cut(cls: type, candles: Series) -> Series | None:
+    """Return the candles around a late signal, with a bad bar before it.
+
+    The signal is on the last bar of the longer first chunk. So the `value`
+    that this chunk leaves must be the signal, not only the history.
+    """
+    prices = [candles[name] for name in CANDLE_INPUTS]
+    signals = as_outputs(cls().extend(*prices).compute())[0]
+    late = np.flatnonzero(signals[FIRST_CHUNKS[1] - 1 :])
+    if not late.size:
+        return None
+    around = slice(late[0], late[0] + BARS)
+    cut = {name: candles[name][around] for name in CANDLE_INPUTS}
+    return market_series.with_value(cut, CANDLE_INPUTS, (BAD_BAR,), np.nan)
+
+
 def make_series(cls: type, domain: str) -> dict[str, list[np.ndarray]]:
     """Return the inputs of a class by the name of the data."""
     rng = generator("market")
@@ -72,13 +96,33 @@ def make_series(cls: type, domain: str) -> dict[str, list[np.ndarray]]:
         ),
         "nan-start": on((0, 1, 2), np.nan),
         "infinity": on((third, third + 2, 2 * third), np.inf),
+        "infinity-one-input": market_series.with_value_in_one(
+            market, names, np.inf
+        ),
         "spike": on((4, third, 2 * third), 1e18),
-        "long": market_series.make_market(generator("long"), LONG_BARS),
+        "spike-one-input": market_series.with_value_in_one(
+            market, names, 1e18
+        ),
     }
-    if names == ["open", "high", "low", "close"]:
+    long = market_series.make_market(generator("long"), LONG_BARS)
+    series["long"] = long
+    # Most patterns are rare, but any other class answers on each bar.
+    after = {key: values[:AFTER_BARS] for key, values in long.items()}
+    if names == CANDLE_INPUTS:
         rng = generator("candles")
-        series["candles"] = candle_series.make_candles(rng, LONG_BARS)
+        after = candle_series.make_candles(rng, LONG_BARS)
+        series["candles"] = after
         series["harmonic"] = candle_series.make_harmonic_patterns()
+        around = signal_at_cut(cls, after)
+        if around:
+            series["signal-at-cut"] = around
+    for name, value in (("nan", np.nan), ("infinity", np.inf)):
+        series[f"after-{name}"] = market_series.with_value(
+            after, names, (BAD_BAR,), value
+        )
+    series["after-spike"] = market_series.with_value_in_one(
+        after, names, 1e18, last=BAD_BAR
+    )
     if "high" not in names:
         series["returns"] = market_series.with_returns(market)
     return distinct(series, names)
@@ -240,8 +284,15 @@ def run(
         or compare(_rows([whole.value], bulk), _rows([last], bulk))
     )
 
+    splits = [
+        [slice(0, first), slice(first, bars)]
+        for first in FIRST_CHUNKS
+        if first < bars
+    ]
     for number in range(SPLITS):
-        parts = list(split(bars, generator(f"split {number} {cls.__name__}")))
+        rng = generator(f"split {number} {cls.__name__}")
+        splits.append(list(split(bars, rng)))
+    for parts in splits:
         state = cls(**parameters)
         values = _chunks(state, inputs, parts)
         ends = [part.stop - 1 for part in parts]
