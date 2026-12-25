@@ -10,8 +10,9 @@ pub(crate) const LARGEST_TOTAL: usize = 1 << 27;
 
 /// The infinities that a float parameter takes.
 ///
-/// An infinity is taken when the outputs are of the same kind (finite, infinite,
-/// flag) as with 1e300, and not all NaN.
+/// An infinity is refused when, on moving prices, it gives a NaN that 1e300 does
+/// not give, or only NaN. An infinite output is a result, and a NaN from a window
+/// without movement (infinity times 0) is no reason to refuse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Infinities {
     Refused,

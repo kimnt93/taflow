@@ -101,10 +101,10 @@
     },
     {
       "id": "TAF06-R4",
-      "rule": "R4: a constructor returns or refuses; it never panics or aborts. The largest window is 2^24 bars: 16,777,216 is accepted, 16,777,217 is refused. NaN is refused in every parameter. An infinity that gives a defined result stays accepted, one that does not is refused. A size made of several windows is limited to 2^27 values in total.",
-      "source": "https://github.com/kimnt93/taflow/issues/16, Notes, and the decision in the comments",
-      "allowed": "SimpleMovingAverage(16,777,216), and RollingOmegaRatio(14, threshold = +inf)",
-      "refused": "SimpleMovingAverage(16,777,217), FracDiff(d = +inf), and VariablePeriodMovingAverage(1, 16,384), whose periods add up to 134,225,920",
+      "rule": "R4: a constructor returns or refuses; it never panics or aborts. The largest window is 2^24 bars: 16,777,216 is accepted, 16,777,217 is refused. NaN is refused in every parameter. An infinite parameter is refused only when, on moving prices on main, it gives a NaN that 1e300 does not give, or only NaN. A NaN from a window without any movement (infinity times 0) is no reason to refuse; it stays as on main. A size made of several windows is limited to 2^27 values in total.",
+      "source": "https://github.com/kimnt93/taflow/issues/16, Notes, and the decisions in the comments; the rule on infinite parameters is that of the last one",
+      "allowed": "SimpleMovingAverage(16,777,216), RollingOmegaRatio(14, threshold = +inf), and BollingerBands(5, deviations_up = +inf, deviations_down = 2, SMA), whose upper band is infinite",
+      "refused": "SimpleMovingAverage(16,777,217), FracDiff(d = +inf), ArnaudLegouxMovingAverage(10, 0.85, sigma = +inf), and VariablePeriodMovingAverage(1, 16,384), whose periods add up to 134,225,920",
       "tests": [
         "taf06_r4_every_size_has_the_limit",
         "taf06_r4_the_window_has_the_limit",

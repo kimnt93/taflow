@@ -46,7 +46,7 @@ impl RollingStandardDeviation {
             return Err(crate::stream::invalid_period("timeperiod", period, 2));
         }
         check_size("timeperiod", period)?;
-        check_float("nbdev", nbdev, Infinities::Refused)?;
+        check_float("nbdev", nbdev, Infinities::Both)?;
         Ok(Self {
             period,
             period_f: period as f64,

@@ -35,7 +35,7 @@ impl ParabolicMovingAverageStop {
             return Err(crate::indicators::invalid_period("length", period, 1));
         }
         check_size("length", period)?;
-        check_float("multiplier", multiplier, Infinities::Refused)?;
+        check_float("multiplier", multiplier, Infinities::Both)?;
         Ok(Self {
             period,
             multiplier,
