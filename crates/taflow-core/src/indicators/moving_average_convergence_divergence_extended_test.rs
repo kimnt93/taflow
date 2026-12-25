@@ -48,3 +48,35 @@ fn extended_macd_bulk_matches_scalar() {
         assert_eq!(actual.to_bits(), expected.to_bits());
     }
 }
+
+/// With equal periods and two average types, TA-Lib 0.7.1 leaves the order: the
+/// first average minus the second.
+#[test]
+fn equal_periods_are_not_swapped() {
+    let input = [1.0, 2.0, 4.0, 3.0, 6.0, 5.0, 9.0, 8.0];
+    let last = |fast, slow| {
+        let mut state = MovingAverageConvergenceDivergenceExtended::new(
+            3,
+            fast,
+            3,
+            slow,
+            2,
+            MaType::SimpleMovingAverage,
+        )
+        .unwrap();
+        let mut history = (Vec::new(), Vec::new(), Vec::new());
+        state.extend_slices_into(&input, &mut history.0, &mut history.1, &mut history.2);
+        let bulk = state.value().unwrap();
+        state.reset();
+        let ticked = input.map(|price| state.append(price))[7].unwrap();
+        assert_eq!(bulk, ticked);
+        assert_eq!(history.0[7], bulk.macd);
+        bulk.macd
+    };
+    let (simple, exponential) = (
+        MaType::SimpleMovingAverage,
+        MaType::ExponentialMovingAverage,
+    );
+    assert!((last(exponential, simple) - 1.0 / 12.0).abs() < 1e-12);
+    assert!((last(simple, exponential) + 1.0 / 12.0).abs() < 1e-12);
+}

@@ -28,3 +28,32 @@ fn scalar_bulk_and_reset_are_invariant() {
     bulk.reset();
     assert_eq!(bulk.value(), None);
 }
+
+/// TA-Lib 0.7.1 gives the largest weight to the shortest period, in any order.
+#[test]
+fn the_order_of_the_periods_does_not_matter() {
+    let close = [1.0, 2.0, 4.0, 3.0, 6.0, 5.0, 9.0, 8.0];
+    let high = close.map(|price| price + 1.0);
+    let low = close.map(|price| price - 1.0);
+    let wanted = [
+        66.23376623376623,
+        65.04329004329004,
+        71.48565719994292,
+        69.75405546834119,
+    ];
+    let history = |[first, second, third]: [usize; 3]| {
+        let mut output = Vec::new();
+        UltimateOscillator::new(first, second, third)
+            .unwrap()
+            .extend_slices_into(&high, &low, &close, &mut output)
+            .unwrap();
+        output[4..].to_vec()
+    };
+    let sorted = history([2, 3, 4]);
+    for (got, wanted) in sorted.iter().zip(wanted) {
+        assert!((got - wanted).abs() < 1e-12, "{got} and {wanted}");
+    }
+    for periods in [[2, 4, 3], [3, 2, 4], [3, 4, 2], [4, 2, 3], [4, 3, 2]] {
+        assert_eq!(history(periods), sorted, "{periods:?}");
+    }
+}

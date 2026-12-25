@@ -42,14 +42,7 @@ impl MinusDirectionalMovement {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, h: f64, l: f64) -> Option<f64> {
-        let Some((ph, pl)) = self.prev.replace((h, l)) else {
-            return if self.p == 1.0 {
-                self.v = Some(0.0);
-                self.v
-            } else {
-                None
-            };
-        };
+        let (ph, pl) = self.prev.replace((h, l))?;
         let up = h - ph;
         let down = pl - l;
         let dm = if down > up && down > 0.0 { down } else { 0.0 };

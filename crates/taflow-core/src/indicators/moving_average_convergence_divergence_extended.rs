@@ -49,7 +49,7 @@ impl MovingAverageConvergenceDivergenceExtended {
         check_size("fast_period", fastperiod)?;
         check_size("slow_period", slowperiod)?;
         check_size("signal_period", signalperiod)?;
-        let (fastperiod, fastmatype, slowperiod, slowmatype) = if fastperiod < slowperiod {
+        let (fastperiod, fastmatype, slowperiod, slowmatype) = if fastperiod <= slowperiod {
             (fastperiod, fastmatype, slowperiod, slowmatype)
         } else {
             (slowperiod, slowmatype, fastperiod, fastmatype)

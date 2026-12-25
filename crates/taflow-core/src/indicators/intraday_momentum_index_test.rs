@@ -16,3 +16,36 @@ fn reset_replay_matches() {
     }
     assert_eq!(state.value(), final_value);
 }
+
+/// Without any body in the window the index is 0 / 0: NaN in TA-Lib 0.7.1.
+#[test]
+fn a_window_without_any_move_gives_nan() {
+    let open = [1.0, 2.0, 3.0, 3.0, 3.0, 4.0];
+    let close = [2.0, 1.5, 3.0, 3.0, 3.0, 5.0];
+    let mut state = IntradayMomentumIndex::new(2).unwrap();
+    let mut history = Vec::new();
+    state
+        .extend_slice_into(&open, &close, &mut history)
+        .unwrap();
+    assert!((history[1] - 100.0 / 1.5).abs() < 1e-12);
+    assert_eq!([history[2], history[5]], [0.0, 100.0]);
+    assert!(history[3].is_nan() && history[4].is_nan());
+    state.reset();
+    for bar in 0..5 {
+        state.append(open[bar], close[bar]);
+    }
+    assert!(state.value().is_some_and(f64::is_nan));
+}
+
+/// 0.1 + 0.2 - 0.1 - 0.2 is not 0, so the sums of a still window are not 0 either.
+#[test]
+fn a_rounding_error_of_the_sums_is_not_a_move() {
+    let open = [0.0; 5];
+    let close = [0.1, 0.2, 0.0, 0.0, 0.0];
+    let mut history = Vec::new();
+    IntradayMomentumIndex::new(2)
+        .unwrap()
+        .extend_slice_into(&open, &close, &mut history)
+        .unwrap();
+    assert!(history[3].is_nan() && history[4].is_nan());
+}

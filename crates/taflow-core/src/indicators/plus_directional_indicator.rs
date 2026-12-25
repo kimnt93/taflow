@@ -30,7 +30,11 @@ impl PlusDirectionalIndicator {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
-        self.value = self.directional.append(high, low, close).map(|v| v.plus_di);
+        let scale = self.directional.indicator_scale();
+        self.value = self
+            .directional
+            .append(high, low, close)
+            .map(|v| DirectionalMovement::indicator(scale, v.plus_dm, v.true_range));
         self.value
     }
     /// Bulk kernel: once warm, advances the Wilder-smoothed TR/+DM/-DM
@@ -63,6 +67,7 @@ impl PlusDirectionalIndicator {
         }
 
         let pf = self.directional.period_f;
+        let scale = self.directional.indicator_scale();
         let (mut previous_high, mut previous_low, mut previous_close) = self
             .directional
             .previous
@@ -87,11 +92,7 @@ impl PlusDirectionalIndicator {
             smoothed_tr = smoothed_tr - smoothed_tr / pf + true_range;
             smoothed_pdm = smoothed_pdm - smoothed_pdm / pf + plus_dm;
             smoothed_mdm = smoothed_mdm - smoothed_mdm / pf + minus_dm;
-            last = if smoothed_tr > 0.0 {
-                100.0 * smoothed_pdm / smoothed_tr
-            } else {
-                0.0
-            };
+            last = DirectionalMovement::indicator(scale, smoothed_pdm, smoothed_tr);
             output.push(last);
         }
 

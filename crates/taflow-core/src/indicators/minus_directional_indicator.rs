@@ -30,10 +30,11 @@ impl MinusDirectionalIndicator {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
+        let scale = self.directional.indicator_scale();
         self.value = self
             .directional
             .append(high, low, close)
-            .map(|v| v.minus_di);
+            .map(|v| DirectionalMovement::indicator(scale, v.minus_dm, v.true_range));
         self.value
     }
 
@@ -64,6 +65,7 @@ impl MinusDirectionalIndicator {
         }
 
         let period = self.directional.period_f;
+        let scale = self.directional.indicator_scale();
         let (mut previous_high, mut previous_low, mut previous_close) = self
             .directional
             .previous
@@ -98,11 +100,8 @@ impl MinusDirectionalIndicator {
                 smoothed_plus_movement - smoothed_plus_movement / period + plus_movement;
             smoothed_minus_movement =
                 smoothed_minus_movement - smoothed_minus_movement / period + minus_movement;
-            latest = if smoothed_true_range > 0.0 {
-                100.0 * smoothed_minus_movement / smoothed_true_range
-            } else {
-                0.0
-            };
+            latest =
+                DirectionalMovement::indicator(scale, smoothed_minus_movement, smoothed_true_range);
             output.push(latest);
 
             previous_high = current_high;
