@@ -14,7 +14,7 @@ uv run pytest -q tests/differential
 | `talib_paths.py` | R5: the classes with a TA-Lib function equal it within `RTOL` and `ATOL` of `scripts/verification/correctness.py`, and refuse the same parameters. |
 | `test_completeness.py` | No class of the package is missing here. |
 | `test_references.py` | Each reference in the registry is an external library or a formula written in this repository, and says which. |
-| `test_faults.py` | The checks notice planted faults. |
+| `test_faults.py` | The checks notice planted faults, also a second fault of a class with a known one. |
 
 `ActiveZoneList` has no series and `from_weights_and_covariance` takes one
 matrix, so rule R1 says nothing about them. They have a test of their own.
@@ -24,19 +24,51 @@ matrix, so rule R1 says nothing about them. They have a test of their own.
 `known_failures.txt` has one line for each known difference:
 
 ```text
-class | checks | data | parameters | reason
+class | checks | data | parameters | pin | reason
 ```
 
-A line is a strict expected failure of exactly the cases that it names. All
-other cases of the class run and must pass. The suite fails when a line covers
-a case that passes, or names something that does not exist.
+A line is a strict expected failure of exactly the cases that it names, and of
+nothing but the difference it was written for. All other cases of the class run
+and must pass. The suite fails when a line covers a case that passes, names
+something that does not exist, or has another pin than the class gives now.
 
 - **You repaired a class:** delete its lines, or the names that now pass.
-- **A test shows a new difference:** its message has the form of a line. Repair
-  the class. Add a line only for a bug that stays for now, or for a convention
-  of TA-Lib that TAFlow does not follow, and give the reason.
+- **A test shows a new difference:** its message has the form of a line without
+  pin and reason. Repair the class. Add a line only for a bug that stays for
+  now, or for a convention of TA-Lib that TAFlow does not follow, and give the
+  reason. One line stands for one defect.
+- **A test shows another pin:** a class with a known failure now differs in
+  another way. See below.
 - `talib-refuses` and `taflow-refuses` mean that one side refuses parameters
   that the other one takes. `varies` means that no output ever changes.
+
+### The pin
+
+`3:ae56d4d64e` means that 3 values differ, and `ae56d4d64e` is a digest of all
+of them. It holds each case, the part that differs (length, history of one way
+to feed the class, or `value`), the output, the bars, and what both sides have
+there:
+
+- exactly: an integer such as a signal, NaN, `None`, an infinity, a zero, and a
+  number that is a copy of an input;
+- in steps of a ten-thousandth of its size: any other number. Its last bits are
+  not in the pin, so that every processor gives the same one. An error smaller
+  than that, on a bar that already differs, is therefore not noticed.
+
+When the pin is another one, the message has the new pin and the parts that
+differ now. **Put the new pin in only after you looked at the difference and
+know its cause, never to get a green run.** Run the same test on `main` too, to
+see what differed before:
+
+- a second bug: repair it, and the old pin is right again;
+- a repair of some of the bars: write the new pin, and check the reason;
+- a change of the series or the parameters in this folder: the same.
+
+No line has less than a full pin, also where only rounding decides which bars
+differ (still windows, values near zero, constant growth). All pins are the
+same on x86-64 with FMA and AVX2 and without them, in the package, numpy and the
+C library. They were not tried on another architecture, where TA-Lib may round
+in another way: a line whose reason is rounding can have another pin there.
 
 ## Another seed
 
@@ -47,7 +79,8 @@ differences on other series:
 TAFLOW_DIFFERENTIAL_SEED=7 uv run pytest -q tests/differential
 ```
 
-A line then stands for its class and check with any data and parameters. Every
+A line then stands for its class and check with any data and parameters, and its
+pin is not compared. Every
 difference that is left deserves a look: find the cause, and make a small series
 that shows it with the fixed seed before you add its line.
 

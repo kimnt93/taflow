@@ -15,7 +15,7 @@ import market_series
 import numpy as np
 import seeds
 import talib
-from bit_comparison import as_outputs, compare
+from bit_comparison import Part, as_outputs, compare
 from indicator_paths import Parameters, distinct
 from market_series import BARS, LONG_BARS
 from seeds import generator
@@ -146,20 +146,22 @@ def _enlarged(
 
 def run(
     spec: Spec, parameters: Parameters, inputs: list[np.ndarray]
-) -> dict[str, str | None]:
-    """Return for every check how the class differs from TA-Lib, or None."""
-    found: dict[str, str | None] = dict.fromkeys(CHECKS)
+) -> dict[str, list[Part]]:
+    """Return for every check all that differs from TA-Lib."""
+    found: dict[str, list[Part]] = {check: [] for check in CHECKS}
     expected = _reference(spec, parameters, inputs)
     state = _state(spec, parameters)
     if expected is None and state is not None:
-        found["talib-refuses"] = "TA-Lib refuses the parameters, TAFlow not"
+        text = "TA-Lib refuses the parameters, TAFlow not"
+        found["talib-refuses"] = [Part("", text)]
     elif expected is not None and state is None:
-        found["taflow-refuses"] = "TAFlow refuses the parameters, TA-Lib not"
+        text = "TAFlow refuses the parameters, TA-Lib not"
+        found["taflow-refuses"] = [Part("", text)]
     elif expected is not None and state is not None:
         actual = as_outputs(state.extend(*inputs).compute())
         if np.nanmax(np.abs(inputs[0])) < 1.0:
             actual, expected = (
                 _enlarged(arrays, expected) for arrays in (actual, expected)
             )
-        found["talib"] = compare(actual, expected, (RTOL, ATOL))
+        found["talib"] = compare(actual, expected, (RTOL, ATOL), inputs)
     return found

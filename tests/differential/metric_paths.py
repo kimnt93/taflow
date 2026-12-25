@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import taflow.metrics
+from bit_comparison import INTEGER, NONE, REFUSED, Part, to_codes
 from indicator_paths import Parameters, split
 from seeds import generator
 
@@ -167,25 +168,56 @@ def _bits(value: Any) -> Any:
     return (type(value).__name__, value)
 
 
-def _place(left: Any, right: Any) -> str:
-    """Say what differs; a pipeline returns one value for each metric."""
+def _to_codes(values: list[Any]) -> np.ndarray:
+    codes = []
+    for value in values:
+        if value is None:
+            codes.append((NONE, 0))
+        elif value is ValueError:
+            codes.append((REFUSED, 0))
+        elif isinstance(value, float):
+            codes.extend(to_codes(np.array([value]), ()).tolist())
+        elif isinstance(value, dict):
+            # A pipeline that takes what the other side refuses.
+            codes.append((INTEGER, len(value)))
+        else:
+            codes.append((INTEGER, int(value)))
+    return np.array(codes, dtype=np.int64)
+
+
+def _by_name(left: Any, right: Any) -> list[tuple[str, Any, Any]]:
+    """Return the pairs of values; a pipeline has one for each metric."""
     if isinstance(left, dict) and isinstance(right, dict):
-        for name in sorted(left.keys() | right.keys()):
-            pair = left.get(name), right.get(name)
-            if _bits(pair[0]) != _bits(pair[1]):
-                return f"{name}: {pair[0]!r} and {pair[1]!r}"
-    return f"{left!r} and {right!r}"
+        names = sorted(left.keys() | right.keys())
+        return [(name, left.get(name), right.get(name)) for name in names]
+    return [("", left, right)]
 
 
 def _differs(
     found: list[Any], expected: list[Any], bars: list[int]
-) -> str | None:
-    for bar, left, right in zip(bars, found, expected):
-        if _bits(left) != _bits(right):
-            return f"after {bar} observations: {_place(left, right)}"
+) -> list[Part]:
+    """Return a part for each metric that differs, with all its bars."""
+    differing: dict[str, list[tuple[int, Any, Any]]] = {}
+    for bar, *pair in zip(bars, found, expected):
+        for name, left, right in _by_name(*pair):
+            if _bits(left) != _bits(right):
+                differing.setdefault(name, []).append((bar, left, right))
+    parts = []
+    for name, rows in differing.items():
+        places, left, right = zip(*rows)
+        parts.append(
+            Part(
+                name,
+                f"after {places[0]} observations: "
+                f"{left[0]!r} and {right[0]!r}",
+                np.array(places, dtype=np.int64).reshape(-1, 1),
+                _to_codes(left),
+                _to_codes(right),
+            )
+        )
     if len(found) != len(expected):
-        return f"{len(found)} and {len(expected)} steps"
-    return None
+        parts.append(Part("", f"{len(found)} and {len(expected)} steps"))
+    return parts
 
 
 def _refused(feed: Callable[[], Any]) -> bool:
@@ -222,13 +254,13 @@ def _reference(
 
 def run(
     make: Callable[[], Any], method: str, inputs: Inputs
-) -> dict[str, str | None]:
-    """Return for every check how the metric differs, or None.
+) -> dict[str, list[Part]]:
+    """Return for every check all that differs.
 
     An observation that is refused, such as an infinite return, must be
     refused on every way; the comparison ends there.
     """
-    found: dict[str, str | None] = dict.fromkeys(CHECKS)
+    found: dict[str, list[Part]] = {check: [] for check in CHECKS}
     nothing = tuple(array[:0] for array in inputs)
     rows = _reference(make, method, inputs)
     bars = len(rows)
@@ -271,12 +303,13 @@ def run(
 
 def compare_equity(
     make: Callable[[], Any], equity: Inputs, returns: Inputs
-) -> str | None:
+) -> list[Part]:
     """Return how the metric of an equity differs from that of its returns."""
     left = start(make(), "from_equity", equity).compute()
     right = start(make(), "from_returns", returns).compute()
     if not isinstance(left, dict):
         left, right = {"value": left}, {"value": right}
+    parts = []
     for name, value in left.items():
         other = right[name]
         if value is None or other is None:
@@ -284,5 +317,8 @@ def compare_equity(
         else:
             same = bool(np.isclose(value, other, *EQUITY_TOLERANCE))
         if not same:
-            return f"{name}: {value!r} from equity, {other!r} from returns"
-    return None
+            text = f"{value!r} from equity, {other!r} from returns"
+            bars = np.array([[len(returns[0])]])
+            pair = _to_codes([value]), _to_codes([other])
+            parts.append(Part(name, text, bars, *pair))
+    return parts

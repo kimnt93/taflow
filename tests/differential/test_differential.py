@@ -61,9 +61,23 @@ def expect_known(known: Known, outcomes: Outcomes) -> None:
         pytest.fail(
             "the line covers cases that pass:\n" + "\n".join(equal[:SHOWN])
         )
-    if failing:
-        case, found = next(iter(failing.items()))
-        raise Difference(f"{' | '.join(case)}: {found}")
+    if not failing:
+        return
+    parts = [
+        f"{' | '.join(case)}: {part}"
+        for case, found in failing.items()
+        for part in found
+    ]
+    pin = suite.pin_of(failing)
+    if seeds.ACTIVE == seeds.SEED and pin != known.pin:
+        pytest.fail(
+            "the class differs in another way than when this line was "
+            f"written. Its pin is {known.pin}, now it would be {pin}. Find "
+            "the cause before you write the new one: README.md says how. "
+            f"All {len(parts)} parts that differ now:\n"
+            + "\n".join(parts[:SHOWN])
+        )
+    raise Difference(parts[0])
 
 
 @pytest.mark.parametrize(

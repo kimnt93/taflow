@@ -14,7 +14,7 @@ from typing import Any
 import candle_series
 import market_series
 import numpy as np
-from bit_comparison import as_outputs, compare
+from bit_comparison import NONE, Part, as_outputs, compare, to_codes
 from market_series import BARS, LONG_BARS, Series
 from seeds import generator
 
@@ -191,21 +191,25 @@ def accepted(cls: type, parameters: Parameters) -> bool:
 
 def varies(
     cls: type, choices: list[Parameters], series: dict[str, list[np.ndarray]]
-) -> str | None:
-    """Return None when some output changes on some series.
+) -> list[Part]:
+    """Return nothing when some output changes on some series.
 
     A class that answers every bar with the same number, or with none, is the
     same on every way without a meaning.
     """
+    constants = []
     for parameters in choices:
         for inputs in series.values():
             result = cls(**parameters).extend(*inputs).compute()
-            if any(
-                len(np.unique(output[np.isfinite(output)])) > 1
-                for output in as_outputs(result)
-            ):
-                return None
-    return "every output has one value or none"
+            for output in as_outputs(result):
+                found = np.unique(output[np.isfinite(output)])
+                if len(found) > 1:
+                    return []
+                constants.append(found[0] if len(found) else np.nan)
+    still = np.array(constants, dtype=np.float64)
+    text = "every output has one value or none"
+    places = np.arange(len(still)).reshape(-1, 1)
+    return [Part("", text, places, to_codes(still, ()))]
 
 
 def split(bars: int, rng: np.random.Generator) -> Iterator[slice]:
@@ -248,8 +252,26 @@ def _as_float(outputs: tuple[np.ndarray, ...]) -> tuple[np.ndarray, ...]:
     return tuple(array.astype(np.float64) for array in outputs)
 
 
-def _sized(state: Any, bars: int) -> str | None:
-    return None if len(state) == bars else f"length {len(state)} of {bars}"
+def _compare_values(
+    values: list,
+    rows: tuple[np.ndarray, ...],
+    bulk: tuple[np.ndarray, ...],
+    inputs: list[np.ndarray],
+    where: str,
+) -> list[Part]:
+    """Compare the values of some bars with the rows of these bars."""
+    parts = compare(_rows(values, bulk), rows, None, inputs, where)
+    absent = np.array([value is None for value in values])
+    for part in parts:
+        # The arrays hold NaN for it, but None is another value.
+        part.left[absent[part.bars[:, 0]]] = (NONE, 0)
+    return parts
+
+
+def _sized(state: Any, bars: int, where: str) -> list[Part]:
+    if len(state) == bars:
+        return []
+    return [Part(where, f"length {len(state)} of {bars}")]
 
 
 def _chunks(
@@ -267,21 +289,23 @@ def _chunks(
 
 def run(
     cls: type, parameters: Parameters, inputs: list[np.ndarray]
-) -> dict[str, str | None]:
-    """Return for every check how the class differs, or None."""
+) -> dict[str, list[Part]]:
+    """Return for every check all that differs."""
     bars = len(inputs[0])
     whole = cls(**parameters)
     whole.extend(*inputs)
     bulk = as_outputs(whole.compute())
     rows = _as_float(bulk)
-    found: dict[str, str | None] = dict.fromkeys(CHECKS)
+    found: dict[str, list[Part]] = {check: [] for check in CHECKS}
 
-    last = whole.value
+    def history(state: Any, where: str = "") -> list[Part]:
+        parts = compare(as_outputs(state.compute()), bulk, None, inputs, where)
+        return _sized(state, bars, where) + parts
+
+    last = _rows([whole.value], bulk)
     whole.extend(*[array[:0] for array in inputs])
-    found["empty"] = (
-        _sized(whole, bars)
-        or compare(as_outputs(whole.compute()), bulk)
-        or compare(_rows([whole.value], bulk), _rows([last], bulk))
+    found["empty"] = history(whole) + _compare_values(
+        [whole.value], last, bulk, inputs, "value"
     )
 
     splits = [
@@ -292,17 +316,18 @@ def run(
     for number in range(SPLITS):
         rng = generator(f"split {number} {cls.__name__}")
         splits.append(list(split(bars, rng)))
-    for parts in splits:
+    chunk_values = []
+    for number, parts in enumerate(splits):
         state = cls(**parameters)
         values = _chunks(state, inputs, parts)
         ends = [part.stop - 1 for part in parts]
-        found["chunks"] = (
-            found["chunks"]
-            or _sized(state, bars)
-            or compare(as_outputs(state.compute()), bulk)
-        )
-        found["value"] = found["value"] or compare(
-            _rows(values, bulk), tuple(row[ends] for row in rows)
+        found["chunks"] += history(state, f"split {number}")
+        chunk_values += _compare_values(
+            values,
+            tuple(row[ends] for row in rows),
+            bulk,
+            inputs,
+            f"split {number}",
         )
 
     ticked = cls(**parameters)
@@ -310,16 +335,12 @@ def run(
     for bar in zip(*(array.tolist() for array in inputs)):
         ticked.append(*bar)
         values.append(ticked.value)
-    found["append"] = _sized(ticked, bars) or compare(
-        as_outputs(ticked.compute()), bulk
-    )
-    found["value"] = compare(_rows(values, bulk), rows) or found["value"]
+    found["append"] = history(ticked)
+    ticks = _compare_values(values, rows, bulk, inputs, "append")
+    found["value"] = ticks + chunk_values
 
-    for state in (whole, ticked):
+    for state, where in ((whole, "after extend"), (ticked, "after append")):
         state.reset()
-        found["replay"] = (
-            found["replay"]
-            or _sized(state, 0)
-            or compare(as_outputs(state.extend(*inputs).compute()), bulk)
-        )
+        found["replay"] += _sized(state, 0, where)
+        found["replay"] += history(state.extend(*inputs), where)
     return found
