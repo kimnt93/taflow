@@ -7,7 +7,9 @@ needs only the standard library, a pinned nightly toolchain and a pinned
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +26,11 @@ UNSTABLE_TRAITS = (
     "core::marker::Freeze",
     "core::marker::Move",
     "core::marker::UnsafeUnpin",
+)
+TYPES = {"struct", "enum", "union", "trait", "type_alias"}
+RUST_PATH = re.compile(r"\b[a-z_]\w*(?:::\w+)+")
+DECLARATION = re.compile(
+    r"\bpub (?:struct|enum|union|trait|type) (\w+(?:::\w+)+)"
 )
 INSTALL = (
     f"rustup toolchain install {NIGHTLY} --profile minimal && "
@@ -99,22 +106,106 @@ def clean_items(items: list[str]) -> list[str]:
     return list(kept)
 
 
-def public_items(package: str, source: Path = ROOT) -> list[str]:
-    return list_items(describe_crate(package, source))
+def public_paths(description: Path) -> dict[str, str]:
+    """Map every public path of a type or trait to one path of that item.
+
+    The numbers that rustdoc gives to items decide what is one item, so two
+    types that only share a name stay two. A `pub use ...::*` is not followed:
+    a path that exists only through it is compared by its spelling.
+    """
+    crate = json.loads(description.read_text(encoding="utf-8"))
+    index = crate["index"]
+    found: dict[int, list[str]] = {}
+
+    def visit(module: int, path: str, parents: tuple[int, ...]) -> None:
+        for number in index[str(module)]["inner"]["module"]["items"]:
+            item = index.get(str(number))
+            name = item and (item["name"] or item["inner"]["use"]["name"])
+            while item and "use" in item["inner"]:
+                use = item["inner"]["use"]
+                number = None if use["is_glob"] else use["id"]
+                item = index.get(str(number))
+            kind = next(iter(item["inner"])) if item else None
+            if kind == "module" and number not in parents:
+                visit(number, f"{path}::{name}", (*parents, number))
+            elif kind in TYPES:
+                found.setdefault(number, []).append(f"{path}::{name}")
+
+    root = crate["root"]
+    visit(root, index[str(root)]["name"], (root,))
+    first = {
+        number: min(paths, key=lambda path: (path.count("::"), path))
+        for number, paths in found.items()
+    }
+    return {p: first[number] for number in found for p in found[number]}
+
+
+def respell(item: str, paths: dict[str, str]) -> str:
+    """Write every type of a listed item by the one path chosen for it."""
+
+    def chosen(match: re.Match) -> str:
+        parts = match[0].split("::")
+        for end in range(len(parts), 1, -1):
+            path = paths.get("::".join(parts[:end]))
+            if path:
+                return "::".join([path, *parts[end:]])
+        return match[0]
+
+    return RUST_PATH.sub(chosen, item)
+
+
+def public_items(
+    package: str, source: Path = ROOT
+) -> tuple[list[str], dict[str, str]]:
+    """Return the listing of a crate and its public paths.
+
+    The tool lists the methods of a type at one of its paths only. The lines
+    `pub use A as B` that follow say which other paths lead to the same type.
+    """
+    description = describe_crate(package, source)
+    paths = public_paths(description)
+    others = [
+        f"pub use {chosen} as {path}"
+        for path, chosen in sorted(paths.items())
+        if path != chosen
+    ]
+    return list_items(description) + others, paths
 
 
 def compare_items(
-    old: list[str], new: list[str]
+    old: list[str], new: list[str], paths: dict[str, str]
 ) -> tuple[list[str], list[str]]:
-    """Return what breaks a user of `old`, and what `new` only adds."""
-    old_items, new_items = set(old), set(new)
-    added = [item for item in new if item not in old_items]
+    """Return what breaks a user of `old`, and what `new` only adds.
+
+    `paths` are the public paths of `new`: the tool may name a type by another
+    of its paths than before. That is no change while the old path leads there.
+    """
+    known = {respell(item, paths) for item in old}
+    current = {respell(item, paths) for item in new}
+    declared = {match[1] for match in map(DECLARATION.search, old) if match}
+
+    def is_new_path(item: str) -> bool:
+        match = DECLARATION.search(item)
+        return bool(match and match[1] in paths and match[1] not in declared)
+
+    # A new path of a type has its own declaration beside the `pub use` line.
+    added = [
+        item
+        for item in new
+        if not item.startswith("pub use ")
+        and (respell(item, paths) not in known or is_new_path(item))
+    ]
     breaks = []
     for item in old:
-        if item in new_items:
+        spelled = respell(item, paths)
+        if spelled in current:
             continue
-        name = item.partition("(")[0]
-        changed = [other for other in added if other.partition("(")[0] == name]
+        name = spelled.partition("(")[0]
+        changed = [
+            other
+            for other in added
+            if respell(other, paths).partition("(")[0] == name
+        ]
         if "(" in item and changed:
             breaks.append(f"{item}\n    is now {changed[0]}")
             added.remove(changed[0])
@@ -133,7 +224,7 @@ def load_items(package: str) -> list[str]:
 
 def check_package(package: str) -> tuple[list[str], list[str]]:
     """Compare one crate of the working tree with its baseline."""
-    return compare_items(load_items(package), public_items(package))
+    return compare_items(load_items(package), *public_items(package))
 
 
 def advice(package: str, additions: list[str]) -> str:

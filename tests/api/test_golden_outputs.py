@@ -9,6 +9,8 @@ import python_interface
 import regenerate
 from golden_outputs import compare_outputs, judge
 
+import taflow.indicators
+
 MANIFEST, ARRAYS = golden_outputs.load_archive()
 INTENDED = golden_outputs.load_intended_changes()
 
@@ -134,19 +136,41 @@ def test_the_generator_refuses_a_changed_output():
     key = "output/SimpleMovingAverage/0"
     arrays[key] = arrays[key] + 1.0
     with pytest.raises(regenerate.Refused, match="SimpleMovingAverage"):
-        regenerate.updated_archive(MANIFEST, arrays)
+        regenerate.updated_archive(MANIFEST, arrays, set())
 
 
-def test_the_generator_adds_a_class_and_keeps_the_rest():
+class NewAverage(taflow.indicators.SimpleMovingAverage):
+    """A class that a later version adds, with an input of its own."""
+
+    def extend(self, funding_rate):
+        return super().extend(funding_rate)
+
+
+@pytest.mark.parametrize("added", [False, True], ids=["same", "new class"])
+def test_the_generator_adds_a_class_and_keeps_the_rest(monkeypatch, added):
+    if added:
+        monkeypatch.setattr(
+            taflow.indicators, "NewAverage", NewAverage, raising=False
+        )
     name = "SimpleMovingAverage"
     manifest = {
         "classes": {k: v for k, v in MANIFEST["classes"].items() if k != name},
         "talib": [k for k in MANIFEST["talib"] if k != name],
     }
     arrays = {k: v for k, v in ARRAYS.items() if f"/{name}/" not in k}
-    new_manifest, new_arrays = regenerate.updated_archive(manifest, arrays)
+    new_manifest, new_arrays = regenerate.updated_archive(
+        manifest, arrays, set(MANIFEST["classes"])
+    )
     assert new_manifest["talib"] == MANIFEST["talib"]
     assert new_manifest["classes"] == MANIFEST["classes"]
     assert set(new_arrays) == set(ARRAYS)
     for key, values in new_arrays.items():
         assert compare_outputs({key: ARRAYS[key]}, {key: values}, None) == []
+
+
+def test_a_class_with_an_unknown_input_is_refused_by_name(monkeypatch):
+    monkeypatch.setattr(
+        taflow.indicators, "NewAverage", NewAverage, raising=False
+    )
+    with pytest.raises(regenerate.Refused, match="NewAverage.*funding_rate"):
+        regenerate.updated_archive(MANIFEST, ARRAYS, {"NewAverage"})

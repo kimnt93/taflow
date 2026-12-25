@@ -1,5 +1,6 @@
 """The public Rust interface keeps everything that 0.1.2 has."""
 
+import json
 import os
 import warnings
 
@@ -78,9 +79,9 @@ def test_the_baseline_is_not_empty(package):
 )
 def test_a_break_is_named_and_cannot_be_regenerated(change, expected):
     new = [item.replace(*change) for item in OLD]
-    assert expected in "\n".join(rust_interface.compare_items(OLD, new)[0])
+    assert expected in "\n".join(rust_interface.compare_items(OLD, new, {})[0])
     with pytest.raises(regenerate.Refused):
-        regenerate.updated_items(OLD, new)
+        regenerate.updated_items(OLD, new, {})
 
 
 def test_private_fields_are_not_part_of_the_interface():
@@ -95,11 +96,128 @@ def test_private_fields_are_not_part_of_the_interface():
     assert rust_interface.clean_items(items) == [send, generic]
 
 
+def described(tmp_path, tree):
+    """Return the paths of a made-up crate from a description like rustdoc's.
+
+    In `tree` a dict is a module, a number declares a type, and a number in a
+    list is a re-export of that type.
+    """
+    index = {}
+
+    def add(number, name, inner):
+        index[str(number)] = {"name": name, "inner": inner}
+        return number
+
+    def add_module(name, tree):
+        items = []
+        for key, value in tree.items():
+            number = 100 + len(index)
+            if isinstance(value, dict):
+                number = add_module(key, value)
+            elif isinstance(value, list):
+                use = {"name": key, "id": value[0], "is_glob": False}
+                add(number, None, {"use": use})
+                index.setdefault(
+                    str(value[0]), {"name": key, "inner": {"enum": {}}}
+                )
+            else:
+                number = add(value, key, {"enum": {}})
+            items.append(number)
+        return add(100 + len(index), name, {"module": {"items": items}})
+
+    root = add_module("made_up", tree)
+    path = tmp_path / "made_up.json"
+    path.write_text(json.dumps({"root": root, "index": index}))
+    return rust_interface.public_paths(path)
+
+
+# `Mode` is declared in `mode` and exported from the root as well.
+TWO_PATHS = [
+    "pub enum made_up::mode::Mode",
+    "pub made_up::mode::Mode::Fast",
+    "pub fn made_up::mode::Mode::code(self) -> i32",
+    "pub enum made_up::Mode",
+    "pub made_up::Mode::Fast",
+    "impl core::clone::Clone for made_up::mode::Mode",
+    "pub fn made_up::run(mode: made_up::mode::Mode)",
+    "pub use made_up::Mode as made_up::mode::Mode",
+]
+
+
+def moved(items, new, *declared):
+    """The tool now names the type by the path `new`, wherever it says it."""
+    old = "made_up::mode::Mode"
+    return [
+        *(item for item in items if item.startswith(("pub enum", "pub use"))),
+        *(
+            item.replace(old, new)
+            for item in items
+            if not item.startswith(("pub enum", "pub use"))
+        ),
+        *declared,
+    ]
+
+
+def test_another_path_of_the_same_item_is_no_break(tmp_path):
+    """A shorter re-export, and a definition that moved to a private module."""
+    paths = described(tmp_path, {"Mode": [1], "mode": {"Mode": [1]}})
+    new = moved(TWO_PATHS, "made_up::Mode")
+    assert rust_interface.compare_items(TWO_PATHS, new, paths) == ([], [])
+    assert regenerate.updated_items(TWO_PATHS, new, paths) == new
+
+
+def test_a_new_path_of_an_old_item_is_an_addition(tmp_path):
+    tree = {"Mode": [1], "a": {"Mode": 1}, "mode": {"Mode": [1]}}
+    declared = "pub enum made_up::a::Mode"
+    new = moved(TWO_PATHS, "made_up::a::Mode", declared)
+    found = rust_interface.compare_items(
+        TWO_PATHS, new, described(tmp_path, tree)
+    )
+    assert found == ([], [declared])
+
+
+def test_an_old_path_that_is_gone_is_a_break(tmp_path):
+    paths = described(tmp_path, {"Mode": 1})
+    new = [
+        item
+        for item in moved(TWO_PATHS, "made_up::Mode")
+        if "made_up::mode" not in item
+    ]
+    breaks, _ = rust_interface.compare_items(TWO_PATHS, new, paths)
+    assert "pub enum made_up::mode::Mode\n    is gone" in breaks
+
+
+@pytest.mark.parametrize(
+    "tree",
+    [{"Mode": 2, "mode": {"Mode": 1}}, {"Mode": 1, "mode": {"Mode": 2}}],
+    ids=["shorter path", "longer path"],
+)
+def test_an_old_path_that_leads_to_another_type_is_a_break(tmp_path, tree):
+    """Both types have the same name and members; only the items tell."""
+    new = [item for item in TWO_PATHS if not item.startswith("pub use")]
+    paths = described(tmp_path, tree)
+    breaks, _ = rust_interface.compare_items(TWO_PATHS, new, paths)
+    assert breaks == [f"{TWO_PATHS[-1]}\n    is gone"]
+
+
+def test_a_type_of_the_same_name_does_not_stand_in(tmp_path):
+    """`run` takes the other `Mode` now; both old paths still lead to one."""
+    tree = {"Mode": [1], "mode": {"Mode": 1}, "other": {"Mode": 2}}
+    new = [
+        *TWO_PATHS[:-2],
+        "pub fn made_up::run(mode: made_up::other::Mode)",
+        TWO_PATHS[-1],
+    ]
+    paths = described(tmp_path, tree)
+    (broken,) = rust_interface.compare_items(TWO_PATHS, new, paths)[0]
+    assert broken.startswith("pub fn made_up::run")
+
+
 def test_an_addition_only_asks_to_regenerate():
     added = "pub fn made_up::Average::reset(&mut self)"
     new = [added, *OLD]
-    assert rust_interface.compare_items(OLD, new) == ([], [added])
-    assert regenerate.updated_items(OLD, new) == new
+    assert rust_interface.compare_items(OLD, new, {}) == ([], [added])
+    assert regenerate.updated_items(OLD, new, {}) == new
     assert "regenerate.py rust" in rust_interface.advice("taflow", [added])
 
 
