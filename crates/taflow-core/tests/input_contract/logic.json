@@ -1,0 +1,216 @@
+{
+  "covered": [
+    "../../src/indicators/input_contract.rs",
+    "../../src/indicators/average_directional_index.rs",
+    "../../src/indicators/average_directional_index_rating.rs",
+    "../../src/indicators/plus_directional_indicator.rs",
+    "../../src/indicators/parabolic_sar.rs",
+    "../../src/indicators/parabolic_sar_extended.rs",
+    "../../src/indicators/signed_power.rs",
+    "../../src/indicators/opening_range.rs",
+    "../../src/indicators/frac_diff.rs",
+    "../../src/indicators/rolling_cointegration.rs",
+    "../../src/indicators/rolling_granger_causality.rs",
+    "../../src/indicators/rolling_lead_lag_cross_correlation.rs",
+    "../../src/indicators/variable_period_moving_average.rs",
+    "../../src/indicators/inverse_fisher_transform.rs",
+    "../../src/stream/window.rs",
+    "../../src/stream/pattern.rs"
+  ],
+  "compile": [
+    [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "taflow",
+      "--lib",
+      "--test",
+      "input_contract",
+      "--no-run"
+    ]
+  ],
+  "tests": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "taflow",
+        "--no-fail-fast",
+        "--test",
+        "input_contract",
+        "--"
+      ],
+      "results": "cargo",
+      "only": [
+        "{test}"
+      ],
+      "files": [
+        "main.rs",
+        "lengths.rs",
+        "parameters.rs",
+        "draw.rs",
+        "source.rs",
+        "states.rs",
+        "constructors.rs",
+        "refusals.txt"
+      ],
+      "timeout": 1200
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "taflow",
+        "--no-fail-fast",
+        "--lib",
+        "--"
+      ],
+      "results": "cargo",
+      "only": [
+        "{test}"
+      ],
+      "files": [
+        "../../src/indicators/input_contract_test.rs",
+        "../../src/indicators/frac_diff_test.rs"
+      ],
+      "timeout": 1200
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF06-R3",
+      "rule": "R3: inputs of different length are refused before any state changes.",
+      "source": "https://github.com/kimnt93/taflow/issues/16, Notes",
+      "allowed": "AverageDirectionalIndex(14) with 100/100/100 values gives 100 outputs",
+      "refused": "the same state with 100/60/100 values: TaError::LengthMismatch, and value, the output and everything a later append returns are as if the call never came",
+      "tests": [
+        "taf06_r3_the_example_of_the_rule",
+        "taf06_r3_each_input_short_long_or_empty",
+        "taf06_r3_drawn_lengths"
+      ]
+    },
+    {
+      "id": "TAF06-R4",
+      "rule": "R4: a constructor returns or refuses; it never panics or aborts. The largest window is 2^24 bars: 16,777,216 is accepted, 16,777,217 is refused. NaN is refused in every parameter. An infinity that gives a defined result stays accepted, one that does not is refused. A size made of several windows is limited to 2^27 values in total.",
+      "source": "https://github.com/kimnt93/taflow/issues/16, Notes, and the decision in the comments",
+      "allowed": "SimpleMovingAverage(16,777,216), and RollingOmegaRatio(14, threshold = +inf)",
+      "refused": "SimpleMovingAverage(16,777,217), FracDiff(d = +inf), and VariablePeriodMovingAverage(1, 16,384), whose periods add up to 134,225,920",
+      "tests": [
+        "taf06_r4_every_size_has_the_limit",
+        "taf06_r4_the_window_has_the_limit",
+        "taf06_r4_nan_and_infinities",
+        "taf06_r4_drawn_parameters",
+        "a_total_has_a_limit_of_two_to_the_27"
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF06-F1",
+      "file": "../../src/indicators/parabolic_sar.rs",
+      "find": "        check_lengths(len, [low.len()])?;\n        let output_start = output.len();\n        output.resize(output_start + len, f64::NAN);\n",
+      "replace": "        let output_start = output.len();\n        output.resize(output_start + len, f64::NAN);\n        check_lengths(len, [low.len()])?;\n",
+      "noticed_by": [
+        "TAF06-R3"
+      ]
+    },
+    {
+      "id": "TAF06-F2",
+      "file": "../../src/indicators/average_directional_index.rs",
+      "find": "        check_lengths(len, [low.len(), close.len()])?;\n",
+      "replace": "        self.value = None;\n        check_lengths(len, [low.len(), close.len()])?;\n",
+      "noticed_by": [
+        "TAF06-R3"
+      ]
+    },
+    {
+      "id": "TAF06-F3",
+      "file": "../../src/indicators/average_directional_index_rating.rs",
+      "find": "        let len = high.len();\n        check_lengths(len, [low.len(), close.len()])?;\n",
+      "replace": "        let len = high.len().min(low.len()).min(close.len());\n        check_lengths(len, [len, len])?;\n",
+      "noticed_by": [
+        "TAF06-R3"
+      ]
+    },
+    {
+      "id": "TAF06-F4",
+      "file": "../../src/indicators/input_contract.rs",
+      "find": "others.into_iter().find(",
+      "replace": "others.into_iter().take(1).find(",
+      "noticed_by": [
+        "TAF06-R3"
+      ]
+    },
+    {
+      "id": "TAF06-F5",
+      "file": "../../src/indicators/input_contract.rs",
+      "find": "Some(size) if size <= largest",
+      "replace": "Some(size) if size < largest",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    },
+    {
+      "id": "TAF06-F6",
+      "file": "../../src/stream/window.rs",
+      "find": "check_size(\"capacity\", capacity)?;",
+      "replace": "check_size(\"capacity\", capacity - 1)?;",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    },
+    {
+      "id": "TAF06-F7",
+      "file": "../../src/indicators/input_contract.rs",
+      "find": "LARGEST_TOTAL: usize = 1 << 27;",
+      "replace": "LARGEST_TOTAL: usize = (1 << 27) + 1;",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    },
+    {
+      "id": "TAF06-F8",
+      "file": "../../src/indicators/rolling_lead_lag_cross_correlation.rs",
+      "find": "        check_size(\"max_lag\", max_lag)?;\n        let capacity = check_computed_size(\n            \"window/max_lag\",\n            format_args!(\"{window}/{max_lag}\"),\n            \"window + 2 * max_lag must be <= 16777216\",\n            max_lag\n                .checked_mul(2)\n                .and_then(|lags| window.checked_add(lags)),\n",
+      "replace": "        let capacity = check_computed_size(\n            \"window/max_lag\",\n            format_args!(\"{window}/{max_lag}\"),\n            \"window + 2 * max_lag must be <= 16777216\",\n            Some(window.wrapping_add(max_lag.wrapping_mul(2))),\n",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    },
+    {
+      "id": "TAF06-F9",
+      "file": "../../src/indicators/input_contract.rs",
+      "find": "Infinities::Both => (!value.is_nan(),",
+      "replace": "Infinities::Both => (true,",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    },
+    {
+      "id": "TAF06-F10",
+      "file": "../../src/indicators/input_contract.rs",
+      "find": "Infinities::Refused => (value.is_finite(),",
+      "replace": "Infinities::Refused => (!value.is_nan(),",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    },
+    {
+      "id": "TAF06-F11",
+      "file": "../../src/indicators/inverse_fisher_transform.rs",
+      "find": "Infinities::Both",
+      "replace": "Infinities::Positive",
+      "noticed_by": [
+        "TAF06-R4"
+      ]
+    }
+  ]
+}
