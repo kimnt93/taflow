@@ -10,7 +10,7 @@ import io
 import json
 import platform
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 
@@ -18,6 +18,7 @@ import taflow.indicators
 
 ARCHIVE = Path(__file__).with_name("golden_250740e.npz")
 INTENDED_CHANGES = Path(__file__).with_name("intended_changes.json")
+INTENDED_ARCHIVE = Path(__file__).with_name("intended_outputs.npz")
 MANIFEST = "manifest"
 # The relative and the absolute difference that is allowed; None: no bit.
 Tolerance = Optional[tuple[float, float]]
@@ -148,35 +149,69 @@ def compare_outputs(
     return found
 
 
+def run_case(
+    name: str, case: dict, arrays: dict[str, np.ndarray]
+) -> tuple[str, dict[str, np.ndarray]]:
+    """Run one class with the parameters and inputs of its archived case."""
+    inputs = [arrays[f"input/{key}"] for key in case["inputs"]]
+    return run_class(name, case["parameters"], inputs)
+
+
 def check_class(
     name: str, manifest: dict, arrays: dict[str, np.ndarray]
 ) -> list[str]:
-    """Run one class of the archive on this build and compare it."""
+    """Run one class of an archive on this build and compare it."""
     case = manifest["classes"][name]
-    returns, outputs = run_class(
-        name,
-        case["parameters"],
-        [arrays[f"input/{key}"] for key in case["inputs"]],
-    )
+    returns, outputs = run_case(name, case, arrays)
     if returns != case["returns"]:
         return [f"compute() returned {case['returns']}, returns {returns}"]
     old = {key: arrays[f"output/{name}/{key}"] for key in case["outputs"]}
     return compare_outputs(old, outputs, tolerance_of(name))
 
 
-def load_intended_changes(path: Path = INTENDED_CHANGES) -> dict[str, str]:
-    """Return the classes that changed on purpose, each with its issue."""
-    return json.loads(path.read_text(encoding="utf-8"))
+class Intended(NamedTuple):
+    """The classes that changed on purpose since 0.1.2.
 
-
-def judge(name: str, differences: list[str], intended: dict) -> str | None:
-    """Return why this class fails, or None.
-
-    An entry in the list of intended changes must stay true: one that has no
-    difference to excuse would hide the next change.
+    `manifest` and `arrays` hold their outputs after the change, in the form
+    of the archive of 0.1.2, and with each class the issue it was stored for.
     """
-    if name not in intended:
+
+    issues: dict[str, str]
+    manifest: dict
+    arrays: dict[str, np.ndarray]
+
+
+def load_intended() -> Intended:
+    issues = json.loads(INTENDED_CHANGES.read_text(encoding="utf-8"))
+    if not INTENDED_ARCHIVE.exists():
+        return Intended(issues, {"classes": {}}, {})
+    return Intended(issues, *load_archive(INTENDED_ARCHIVE))
+
+
+def judge(
+    name: str,
+    manifest: dict,
+    arrays: dict[str, np.ndarray],
+    intended: Intended,
+) -> str | None:
+    """Return why this class of the archive fails on this build, or None.
+
+    A class that changed on purpose must still differ from 0.1.2, and must
+    give the outputs that were stored for its issue.
+    """
+    differences = check_class(name, manifest, arrays)
+    issue = intended.issues.get(name)
+    if issue is None:
         return "\n".join(differences) or None
-    if differences:
+    if not differences:
+        return f"listed for {issue}, but its outputs no longer differ"
+    stored = intended.manifest["classes"].get(name)
+    if stored is None or stored["issue"] != issue:
+        return (
+            f"its outputs for {issue} are not stored; add them with: "
+            "uv run python tests/api/regenerate.py golden"
+        )
+    later = check_class(name, intended.manifest, arrays | intended.arrays)
+    if not later:
         return None
-    return f"listed for {intended[name]}, but its outputs no longer differ"
+    return "\n".join([f"changed again since {issue}:", *later])

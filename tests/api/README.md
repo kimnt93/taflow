@@ -9,6 +9,7 @@ changes. `250740e` is the commit of that version.
 | `rust_api/*.txt` | the `cargo public-api` listing of the published crates; a line `pub use A as B` says that both paths lead to one type |
 | `golden_250740e.npz` | the outputs of every indicator class on one series, and that series |
 | `intended_changes.json` | the classes whose outputs changed on purpose, as `{"ClassName": "<link of the issue>"}` |
+| `intended_outputs.npz` | the outputs of those classes after the change; it exists once a class is listed |
 | `usage_0_1/` | the examples of the README and the documents of 0.1.2 |
 
 Every class runs with its default parameters, except two: `FracDiff` has a
@@ -29,7 +30,12 @@ Every class gives a signal on the series, and a test keeps it so.
   The command only adds. It refuses, and writes nothing, when the build drops
   or changes an old entry.
 - **An output changes on purpose:** add the class and its issue to
-  `intended_changes.json`. The entry fails as soon as nothing differs.
+  `intended_changes.json`, then run `regenerate.py golden` with a build of your
+  change. It stores the new outputs in `intended_outputs.npz`; the archive of
+  0.1.2 stays. From then on the class must give the stored outputs. A second
+  change on purpose needs its own issue: replace the link and run the command
+  again. The entry fails as soon as the outputs are those of 0.1.2 again:
+  remove it and run the command.
 
 The Rust listing needs a nightly toolchain and `cargo public-api`; without them
 the test says so and gives the commands to install both. CI compares it in the

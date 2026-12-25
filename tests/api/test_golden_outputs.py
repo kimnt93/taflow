@@ -12,13 +12,14 @@ from golden_outputs import compare_outputs, judge
 import taflow.indicators
 
 MANIFEST, ARRAYS = golden_outputs.load_archive()
-INTENDED = golden_outputs.load_intended_changes()
+INTENDED = golden_outputs.load_intended()
+# The tests below need a class that did not change on purpose.
+EXAMPLE = next(n for n in MANIFEST["talib"] if n not in INTENDED.issues)
 
 
 @pytest.mark.parametrize("name", sorted(MANIFEST["classes"]))
 def test_the_outputs_are_those_of_0_1_2(name):
-    differences = golden_outputs.check_class(name, MANIFEST, ARRAYS)
-    reason = judge(name, differences, INTENDED)
+    reason = judge(name, MANIFEST, ARRAYS, INTENDED)
     assert reason is None, f"{name}: {reason}"
 
 
@@ -59,8 +60,8 @@ def test_the_talib_classes_are_in_the_archive():
 
 
 def test_every_intended_change_names_a_class_and_its_issue():
-    assert set(INTENDED) <= set(MANIFEST["classes"])
-    for issue in INTENDED.values():
+    assert set(INTENDED.issues) <= set(MANIFEST["classes"])
+    for issue in INTENDED.issues.values():
         assert issue.startswith("https://github.com/kimnt93/taflow/issues/")
 
 
@@ -169,20 +170,100 @@ def test_the_tolerance_forgives_rounding_only():
     assert compare_outputs(flags, {"0": np.array([0, 99])}, TOLERANCE)
 
 
-def test_an_intended_change_must_stay_one():
-    listed = {"Average": "issue 1"}
-    assert judge("Average", ["output 0: ..."], listed) is None
-    assert judge("Average", ["output 0: ..."], {}) == "output 0: ..."
-    assert judge("Average", [], {}) is None
-    assert "no longer differ" in judge("Average", [], listed)
+ISSUE = "https://github.com/kimnt93/taflow/issues/1"
+CLOSE = np.arange(1.0, 9.0)
+MADE_UP = (
+    {
+        "classes": {
+            "Average": {
+                "parameters": {},
+                "inputs": ["close"],
+                "returns": "ndarray",
+                "outputs": ["0"],
+            }
+        },
+        "talib": [],
+    },
+    {"input/close": CLOSE, "output/Average/0": CLOSE},
+)
+
+
+@pytest.fixture
+def average(monkeypatch):
+    """A class whose outputs in 0.1.2 are those of `factor = 1`."""
+
+    class Average:
+        factor = 1.0
+
+        def extend(self, close):
+            self.outputs = close * self.factor
+            return self
+
+        def compute(self):
+            return self.outputs
+
+    monkeypatch.setattr(taflow.indicators, "Average", Average, raising=False)
+    return Average
+
+
+def listed(issue, stored=None):
+    """List the class for an issue, over what is stored so far."""
+    _, *archive = stored or ({}, {"classes": {}}, {})
+    return golden_outputs.Intended({"Average": issue}, *archive)
+
+
+def refused(intended):
+    """Return why the generator refuses the made-up class, or None."""
+    try:
+        regenerate.updated_archive(*MADE_UP, set(), intended)
+    except regenerate.Refused as error:
+        return str(error)
+    return None
+
+
+def test_a_change_must_be_listed_and_stored(average):
+    unlisted = golden_outputs.Intended({}, {"classes": {}}, {})
+    assert judge("Average", *MADE_UP, unlisted) is None
+    average.factor = 1.5
+    assert "8 of 8 values differ" in judge("Average", *MADE_UP, unlisted)
+    assert "are not stored" in judge("Average", *MADE_UP, listed(ISSUE))
+    stored = regenerate.updated_intended(*MADE_UP, listed(ISSUE))
+    assert judge("Average", *MADE_UP, stored) is None
+    assert refused(stored) is None
+
+
+def test_a_listed_class_is_still_checked(average):
+    average.factor = 1.5
+    stored = regenerate.updated_intended(*MADE_UP, listed(ISSUE))
+    average.factor = 1.6
+    assert "changed again" in judge("Average", *MADE_UP, stored)
+    again = regenerate.updated_intended(*MADE_UP, listed(ISSUE, stored))
+    assert "changed again" in refused(again)
+    # Another change on purpose has another issue.
+    second = regenerate.updated_intended(*MADE_UP, listed(f"{ISSUE}2", stored))
+    assert judge("Average", *MADE_UP, second) is None
+
+
+def test_a_change_that_is_taken_back_leaves_the_list(average):
+    average.factor = 1.5
+    stored = regenerate.updated_intended(*MADE_UP, listed(ISSUE))
+    average.factor = 1.0
+    assert "no longer differ" in judge("Average", *MADE_UP, stored)
+    assert "no longer differ" in refused(stored)
+    emptied = regenerate.updated_intended(*MADE_UP, stored._replace(issues={}))
+    assert emptied == ({}, {"classes": {}}, {})
+
+
+def test_the_intended_outputs_are_those_of_the_list():
+    assert set(INTENDED.manifest["classes"]) == set(INTENDED.issues)
 
 
 def test_the_generator_refuses_a_changed_output():
     arrays = dict(ARRAYS)
-    key = "output/SimpleMovingAverage/0"
+    key = f"output/{EXAMPLE}/0"
     arrays[key] = arrays[key] + 1.0
-    with pytest.raises(regenerate.Refused, match="SimpleMovingAverage"):
-        regenerate.updated_archive(MANIFEST, arrays, set())
+    with pytest.raises(regenerate.Refused, match=EXAMPLE):
+        regenerate.updated_archive(MANIFEST, arrays, set(), INTENDED)
 
 
 class NewAverage(taflow.indicators.SimpleMovingAverage):
@@ -198,14 +279,14 @@ def test_the_generator_adds_a_class_and_keeps_the_rest(monkeypatch, added):
         monkeypatch.setattr(
             taflow.indicators, "NewAverage", NewAverage, raising=False
         )
-    name = "SimpleMovingAverage"
+    name = EXAMPLE
     manifest = {
         "classes": {k: v for k, v in MANIFEST["classes"].items() if k != name},
         "talib": [k for k in MANIFEST["talib"] if k != name],
     }
     arrays = {k: v for k, v in ARRAYS.items() if f"/{name}/" not in k}
     new_manifest, new_arrays = regenerate.updated_archive(
-        manifest, arrays, set(MANIFEST["classes"])
+        manifest, arrays, set(MANIFEST["classes"]), INTENDED
     )
     assert new_manifest["talib"] == MANIFEST["talib"]
     assert new_manifest["classes"] == MANIFEST["classes"]
@@ -219,4 +300,4 @@ def test_a_class_with_an_unknown_input_is_refused_by_name(monkeypatch):
         taflow.indicators, "NewAverage", NewAverage, raising=False
     )
     with pytest.raises(regenerate.Refused, match="NewAverage.*funding_rate"):
-        regenerate.updated_archive(MANIFEST, ARRAYS, {"NewAverage"})
+        regenerate.updated_archive(MANIFEST, ARRAYS, {"NewAverage"}, INTENDED)
