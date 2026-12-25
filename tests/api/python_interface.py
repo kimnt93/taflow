@@ -73,7 +73,12 @@ def describe_member(cls: type, name: str, value: object) -> dict:
 
 def describe_class(cls: type) -> dict:
     described = {"kind": "class"}
-    if not issubclass(cls, enum.Enum):
+    if issubclass(cls, enum.Enum):
+        # An IntEnum is a number, a plain Enum is not.
+        described["type"] = next(
+            base.__name__ for base in cls.__mro__ if base.__module__ == "enum"
+        )
+    else:
         described["parameters"] = describe_parameters(cls)
     members = {}
     for owner in reversed(cls.__mro__):
@@ -90,9 +95,25 @@ def describe_class(cls: type) -> dict:
     return described
 
 
+def own_names(module: object) -> list[str]:
+    """Return the names that a submodule gives: `__all__`, else its own."""
+    return getattr(module, "__all__", None) or [
+        name
+        for name, value in vars(module).items()
+        if not name.startswith("_")
+        and (inspect.isclass(value) or inspect.isfunction(value))
+        and value.__module__ == module.__name__
+    ]
+
+
 def describe(value: object) -> dict:
     if inspect.ismodule(value):
-        return {"kind": "module"}
+        if value.__name__ in MODULES:
+            return {"kind": "module"}
+        members = {
+            name: describe(getattr(value, name)) for name in own_names(value)
+        }
+        return {"kind": "module", "members": members}
     if inspect.isclass(value):
         return describe_class(value)
     if inspect.isroutine(value):
@@ -119,16 +140,23 @@ def public_names(module: object) -> set[str]:
     return names
 
 
+def describe_names(module: object) -> dict:
+    """Describe the public names; mark those that `import *` does not give."""
+    names = public_names(module)
+    exported = getattr(
+        module, "__all__", [name for name in names if name[0] != "_"]
+    )
+    described = {name: describe(getattr(module, name)) for name in names}
+    for name in names.difference(exported):
+        described[name]["exported"] = False
+    return described
+
+
 def dump_interface() -> dict:
     """Describe the public interface of the installed taflow."""
-    interface = {}
-    for module_name in MODULES:
-        module = importlib.import_module(module_name)
-        interface[module_name] = {
-            name: describe(getattr(module, name))
-            for name in public_names(module)
-        }
-    return interface
+    return {
+        name: describe_names(importlib.import_module(name)) for name in MODULES
+    }
 
 
 def _compare_parameters(
@@ -207,6 +235,11 @@ def _compare_entry(
     breaks, additions = _compare_parameters(
         path, old.get("parameters", []), new.get("parameters", [])
     )
+    exported = old.get("exported", True), new.get("exported", True)
+    if exported == (True, False):
+        breaks.append(f"{path} is no longer in __all__")
+    elif exported == (False, True):
+        additions.append(f"{path} is now in __all__")
     members = _compare_names(
         path, old.get("members", {}), new.get("members", {})
     )
@@ -229,7 +262,10 @@ def _render(value: object, pad: str = "\n") -> str:
         not isinstance(value, dict)
         or not value
         or "same_as" in value
-        or (isinstance(value.get("kind"), str) and "members" not in value)
+        or (
+            isinstance(value.get("kind"), str)
+            and all("same_as" in m for m in value.get("members", {}).values())
+        )
     ):
         return json.dumps(value)
     inner = pad + " "
@@ -254,17 +290,29 @@ def interface_to_text(interface: dict) -> str:
             written.setdefault(name, (module, entry))
             entry = dict(entry)
             if "members" in entry:
-                entry["members"] = dict(sorted(entry["members"].items()))
+                members = {}
+                for member, item in sorted(entry["members"].items()):
+                    earlier, same = written.get(member, ("", None))
+                    members[member] = (
+                        {"same_as": earlier} if item == same else item
+                    )
+                entry["members"] = members
             folded[module][name] = entry
     return _render(folded) + "\n"
 
 
 def interface_from_text(text: str) -> dict:
     interface = json.loads(text)
-    for names in interface.values():
+
+    def unfold(names: dict) -> None:
         for name, entry in names.items():
             if "same_as" in entry:
                 names[name] = interface[entry["same_as"]][name]
+            else:
+                unfold(entry.get("members", {}))
+
+    for names in interface.values():
+        unfold(names)
     return interface
 
 

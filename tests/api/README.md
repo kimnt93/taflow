@@ -5,7 +5,7 @@ changes. `250740e` is the commit of that version.
 
 | File | Holds |
 |---|---|
-| `python_api.json` | every name of `taflow`, `taflow.indicators`, `taflow.metrics`, `taflow.op` and `taflow.executions`, with its parameters, defaults and methods |
+| `python_api.json` | every name of `taflow`, `taflow.indicators`, `taflow.metrics`, `taflow.op` and `taflow.executions`, with its parameters, defaults and methods; the base of an enum; `"exported": false` for a name that `__all__` leaves out; the names that each other public submodule defines |
 | `rust_api/*.txt` | the `cargo public-api` listing of the published crates; a line `pub use A as B` says that both paths lead to one type |
 | `golden_250740e.npz` | the outputs of every indicator class on one series, and that series |
 | `intended_changes.json` | the classes whose outputs changed on purpose, as `{"ClassName": "<link of the issue>"}` |
