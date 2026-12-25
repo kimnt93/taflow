@@ -42,7 +42,7 @@ impl StreamingIndicator for RollingLinearRegression {
 
     fn extend_slice_into(&mut self, inputs: &[f64], output: &mut Vec<f64>) {
         let period = self.core.period;
-        self.value = self.core.extend_map_into(inputs, output, |v| {
+        self.value = self.core.extend_map_into(inputs, output, self.value, |v| {
             v.intercept + v.slope * (period - 1) as f64
         });
     }

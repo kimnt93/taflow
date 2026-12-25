@@ -68,17 +68,19 @@ impl RegressionCore {
         self.seeded = false;
     }
 
+    /// Appends a slice and returns the latest result. `last` is the one before
+    /// it, which an empty slice leaves as it is.
     pub(crate) fn extend_map_into(
         &mut self,
         inputs: &[f64],
         output: &mut Vec<f64>,
+        mut last: Option<f64>,
         mut map: impl FnMut(RegressionValue) -> f64,
     ) -> Option<f64> {
         let period = self.period;
         let n = inputs.len();
         output.reserve(n);
         let prologue = n.min(period - 1);
-        let mut last = None;
         for &input in &inputs[..prologue] {
             last = self.append(input).map(&mut map);
             output.push(last.unwrap_or(f64::NAN));

@@ -50,6 +50,6 @@ impl StreamingIndicator for MovingAverage {
 
     fn extend_slice_into(&mut self, inputs: &[f64], output: &mut Vec<f64>) {
         self.inner.extend_slice_into(inputs, output);
-        self.value = output.last().copied().filter(|value| !value.is_nan());
+        self.value = self.inner.value();
     }
 }
