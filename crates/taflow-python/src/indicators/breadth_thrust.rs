@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::BreadthThrust as State;
 #[pyclass]
@@ -24,8 +25,8 @@ impl BreadthThrust {
     fn extend(
         &mut self,
         py: Python<'_>,
-        advancers: PyReadonlyArray1<f64>,
-        decliners: PyReadonlyArray1<f64>,
+        advancers: AlignedArray1<f64>,
+        decliners: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (advancers, decliners) = (advancers.as_slice()?, decliners.as_slice()?);
         if advancers.len() != decliners.len() {

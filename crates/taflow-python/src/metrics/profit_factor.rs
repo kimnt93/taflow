@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::ProfitFactor as State, NanPolicy};
@@ -24,7 +24,7 @@ impl ProfitFactor {
     }
 
     #[pyo3(name = "from_returns")]
-    fn load_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_returns(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_returns(values))
             .map(|_| ())
@@ -32,7 +32,7 @@ impl ProfitFactor {
     }
 
     #[pyo3(name = "from_pnl")]
-    fn load_pnl(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_pnl(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_pnl(values))
             .map(|_| ())
@@ -40,7 +40,7 @@ impl ProfitFactor {
     }
 
     #[pyo3(name = "from_trades")]
-    fn load_trades(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_trades(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_trades(values))
             .map(|_| ())
@@ -51,7 +51,7 @@ impl ProfitFactor {
         self.inner.append(value).map_err(value_error)
     }
 
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.extend(values))
             .map(|_| ())

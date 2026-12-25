@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::TwiggsMoneyFlow as State;
 #[pyclass]
@@ -24,10 +25,10 @@ impl TwiggsMoneyFlow {
     fn extend(
         &mut self,
         py: Python<'_>,
-        h: PyReadonlyArray1<f64>,
-        l: PyReadonlyArray1<f64>,
-        c: PyReadonlyArray1<f64>,
-        v: PyReadonlyArray1<f64>,
+        h: AlignedArray1<f64>,
+        l: AlignedArray1<f64>,
+        c: AlignedArray1<f64>,
+        v: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (h, l, c, v) = (h.as_slice()?, l.as_slice()?, c.as_slice()?, v.as_slice()?);
         if [h.len(), l.len(), c.len(), v.len()]

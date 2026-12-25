@@ -1,5 +1,6 @@
+use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{SessionVolumeLevels as State, SessionVolumeLevelsValue};
 
@@ -44,11 +45,11 @@ impl SessionVolumeLevels {
     }
     fn extend(
         &mut self,
-        high: PyReadonlyArray1<f64>,
-        low: PyReadonlyArray1<f64>,
-        close: PyReadonlyArray1<f64>,
-        volume: PyReadonlyArray1<f64>,
-        anchor: PyReadonlyArray1<bool>,
+        high: AlignedArray1<f64>,
+        low: AlignedArray1<f64>,
+        close: AlignedArray1<f64>,
+        volume: AlignedArray1<f64>,
+        anchor: AlignedArray1<bool>,
     ) -> PyResult<()> {
         let (high, low, close, volume, anchor) = (
             high.as_slice()?,

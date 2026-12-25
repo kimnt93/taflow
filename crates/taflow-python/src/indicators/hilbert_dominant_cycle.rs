@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::HilbertDominantCycle as State;
 #[pyclass]
@@ -21,7 +22,7 @@ impl HilbertDominantCycle {
         self.output.push(x.unwrap_or(f64::NAN));
         x
     }
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| {
             for &x in values {

@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::AnnualizedReturn as State, NanPolicy};
@@ -25,7 +25,7 @@ impl AnnualizedReturn {
     }
 
     #[pyo3(name = "from_returns")]
-    fn load_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_returns(&mut self, py: Python<'_>, returns: AlignedArray1<'_, f64>) -> PyResult<()> {
         let returns = returns.as_slice()?;
         py.detach(|| self.inner.from_returns(returns))
             .map(|_| ())
@@ -33,11 +33,7 @@ impl AnnualizedReturn {
     }
 
     #[pyo3(name = "from_log_returns")]
-    fn load_log_returns(
-        &mut self,
-        py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
-    ) -> PyResult<()> {
+    fn load_log_returns(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_log_returns(values))
             .map(|_| ())
@@ -45,7 +41,7 @@ impl AnnualizedReturn {
     }
 
     #[pyo3(name = "from_equity")]
-    fn load_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_equity(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_equity(values))
             .map(|_| ())
@@ -56,7 +52,7 @@ impl AnnualizedReturn {
     fn load_pnl(
         &mut self,
         py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
+        values: AlignedArray1<'_, f64>,
         initial_capital: f64,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
@@ -71,11 +67,7 @@ impl AnnualizedReturn {
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
-    fn extend(
-        &mut self,
-        py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
-    ) -> PyResult<Option<f64>> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<Option<f64>> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.extend(values))
             .map_err(|error| PyValueError::new_err(error.to_string()))

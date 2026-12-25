@@ -1,5 +1,6 @@
+use crate::conversion::AlignedArray1;
 use crate::state_api::py_value_error;
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::stream::Crossunder;
 
@@ -26,8 +27,8 @@ impl CrossunderOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        left: PyReadonlyArray1<f64>,
-        right: PyReadonlyArray1<f64>,
+        left: AlignedArray1<f64>,
+        right: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (left, right) = (left.as_slice()?, right.as_slice()?);
         py.detach(|| {

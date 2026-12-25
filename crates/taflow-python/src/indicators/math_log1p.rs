@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::MathLog1p as State;
 #[pyclass]
@@ -20,7 +21,7 @@ impl MathLog1p {
         self.output.push(v);
         v
     }
-    fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let i = input.as_slice()?;
         py.detach(|| self.inner.extend_slice_into(i, &mut self.output));
         Ok(())

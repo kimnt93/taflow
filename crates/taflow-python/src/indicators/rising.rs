@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::stream::Rising;
 
@@ -23,7 +24,7 @@ impl RisingOperator {
         self.outputs.push(value.unwrap_or(f64::NAN));
         value
     }
-    fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
         py.detach(|| self.inner.extend_slice_into(input, &mut self.outputs));
         Ok(())

@@ -1,5 +1,6 @@
+use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{StandardErrorBands as State, StandardErrorBandsValue};
 
@@ -35,7 +36,7 @@ impl StandardErrorBands {
         self.lower.push(value.lower);
         result.map(|value| (value.upper, value.middle, value.lower))
     }
-    fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
         py.detach(|| {
             for &value in input {

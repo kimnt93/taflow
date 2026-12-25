@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::DeflatedSharpeRatio as State, NanPolicy};
@@ -36,7 +36,7 @@ impl DeflatedSharpeRatio {
     }
 
     #[pyo3(name = "from_returns")]
-    fn load_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_returns(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_returns(values))
             .map(|_| ())
@@ -44,11 +44,7 @@ impl DeflatedSharpeRatio {
     }
 
     #[pyo3(name = "from_log_returns")]
-    fn load_log_returns(
-        &mut self,
-        py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
-    ) -> PyResult<()> {
+    fn load_log_returns(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_log_returns(values))
             .map(|_| ())
@@ -56,7 +52,7 @@ impl DeflatedSharpeRatio {
     }
 
     #[pyo3(name = "from_equity")]
-    fn load_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_equity(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_equity(values))
             .map(|_| ())
@@ -67,7 +63,7 @@ impl DeflatedSharpeRatio {
     fn load_pnl(
         &mut self,
         py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
+        values: AlignedArray1<'_, f64>,
         initial_capital: f64,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
@@ -79,7 +75,7 @@ impl DeflatedSharpeRatio {
     fn append(&mut self, value: f64) -> PyResult<Option<f64>> {
         self.inner.append(value).map_err(value_error)
     }
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.extend(values))
             .map(|_| ())

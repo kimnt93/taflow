@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::RollingGrangerCausality as State;
@@ -24,8 +25,8 @@ impl RollingGrangerCausality {
     fn extend(
         &mut self,
         py: Python<'_>,
-        a: PyReadonlyArray1<f64>,
-        b: PyReadonlyArray1<f64>,
+        a: AlignedArray1<f64>,
+        b: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (a, b) = (a.as_slice()?, b.as_slice()?);
         if a.len() != b.len() {

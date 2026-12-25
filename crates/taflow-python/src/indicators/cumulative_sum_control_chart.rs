@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::CumulativeSumControlChart;
@@ -27,7 +28,7 @@ impl CumulativeSumControlChartOperator {
         value
     }
 
-    fn extend(&mut self, py: Python<'_>, change: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, change: AlignedArray1<f64>) -> PyResult<()> {
         let change = change.as_slice()?;
         py.detach(|| {
             for &change in change {

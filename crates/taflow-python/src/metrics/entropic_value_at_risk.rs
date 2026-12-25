@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::EntropicValueAtRisk as State, NanPolicy};
@@ -27,7 +27,7 @@ impl EntropicValueAtRisk {
     }
 
     #[pyo3(name = "from_returns")]
-    fn load_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_returns(&mut self, py: Python<'_>, returns: AlignedArray1<'_, f64>) -> PyResult<()> {
         let returns = returns.as_slice()?;
         py.detach(|| self.inner.from_returns(returns))
             .map(|_| ())
@@ -35,11 +35,7 @@ impl EntropicValueAtRisk {
     }
 
     #[pyo3(name = "from_log_returns")]
-    fn load_log_returns(
-        &mut self,
-        py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
-    ) -> PyResult<()> {
+    fn load_log_returns(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_log_returns(values))
             .map(|_| ())
@@ -47,7 +43,7 @@ impl EntropicValueAtRisk {
     }
 
     #[pyo3(name = "from_equity")]
-    fn load_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_equity(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_equity(values))
             .map(|_| ())
@@ -58,7 +54,7 @@ impl EntropicValueAtRisk {
     fn load_pnl(
         &mut self,
         py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
+        values: AlignedArray1<'_, f64>,
         initial_capital: f64,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
@@ -71,7 +67,7 @@ impl EntropicValueAtRisk {
         self.inner.append(value).map_err(value_error)
     }
 
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.extend(values)).map_err(value_error)
     }

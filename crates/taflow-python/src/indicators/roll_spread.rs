@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::RollSpread;
@@ -27,7 +28,7 @@ impl RollSpreadOperator {
         value
     }
 
-    fn extend(&mut self, py: Python<'_>, price: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, price: AlignedArray1<f64>) -> PyResult<()> {
         let price = price.as_slice()?;
         py.detach(|| {
             for &price in price {

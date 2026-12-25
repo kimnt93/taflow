@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::MarketFacilitationIndex as State;
 #[pyclass]
@@ -23,9 +24,9 @@ impl MarketFacilitationIndex {
     fn extend(
         &mut self,
         py: Python<'_>,
-        h: PyReadonlyArray1<f64>,
-        l: PyReadonlyArray1<f64>,
-        v: PyReadonlyArray1<f64>,
+        h: AlignedArray1<f64>,
+        l: AlignedArray1<f64>,
+        v: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (h, l, v) = (h.as_slice()?, l.as_slice()?, v.as_slice()?);
         if [h.len(), l.len(), v.len()].windows(2).any(|x| x[0] != x[1]) {

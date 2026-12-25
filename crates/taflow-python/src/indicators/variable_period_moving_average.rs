@@ -1,6 +1,7 @@
 use crate::conversion::to_py_array;
+use crate::conversion::AlignedArray1;
 use crate::state_api::{push_option, py_value_error};
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::VariablePeriodMovingAverage as State;
@@ -31,8 +32,8 @@ impl VariablePeriodMovingAverage {
     fn extend(
         &mut self,
         py: Python<'_>,
-        input: PyReadonlyArray1<f64>,
-        periods: PyReadonlyArray1<f64>,
+        input: AlignedArray1<f64>,
+        periods: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let input = input.as_slice()?;
         let periods = periods.as_slice()?;

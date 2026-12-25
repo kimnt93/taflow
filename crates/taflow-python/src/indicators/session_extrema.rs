@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::SessionExtrema;
@@ -31,9 +32,9 @@ impl SessionExtremaOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        new_session: PyReadonlyArray1<bool>,
-        high: PyReadonlyArray1<f64>,
-        low: PyReadonlyArray1<f64>,
+        new_session: AlignedArray1<bool>,
+        high: AlignedArray1<f64>,
+        low: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (new_session, high, low) = (new_session.as_slice()?, high.as_slice()?, low.as_slice()?);
         if new_session.len() != high.len() || high.len() != low.len() {

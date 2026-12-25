@@ -1,7 +1,8 @@
 //! Python lifecycle for the Ultimate Oscillator (ULTOSC).
 
 use crate::conversion::to_py_array;
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::UltimateOscillator as NativeUltimateOscillator;
@@ -30,9 +31,9 @@ impl UltimateOscillator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        high: PyReadonlyArray1<f64>,
-        low: PyReadonlyArray1<f64>,
-        close: PyReadonlyArray1<f64>,
+        high: AlignedArray1<f64>,
+        low: AlignedArray1<f64>,
+        close: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let high = high.as_slice()?;
         let low = low.as_slice()?;

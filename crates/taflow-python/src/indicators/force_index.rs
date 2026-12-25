@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::ForceIndex;
@@ -27,8 +28,8 @@ impl ForceIndexOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        close: PyReadonlyArray1<f64>,
-        volume: PyReadonlyArray1<f64>,
+        close: AlignedArray1<f64>,
+        volume: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (c, v) = (close.as_slice()?, volume.as_slice()?);
         if c.len() != v.len() {

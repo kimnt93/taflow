@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::HedgeRatio;
@@ -29,8 +30,8 @@ impl HedgeRatioOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        x: PyReadonlyArray1<f64>,
-        y: PyReadonlyArray1<f64>,
+        x: AlignedArray1<f64>,
+        y: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (x, y) = (x.as_slice()?, y.as_slice()?);
         if x.len() != y.len() {

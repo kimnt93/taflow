@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::PlusDirectionalMovement as NativePlusDirectionalMovement;
 #[pyclass]
@@ -26,8 +27,8 @@ impl PlusDirectionalMovement {
     fn extend(
         &mut self,
         py: Python<'_>,
-        h: PyReadonlyArray1<f64>,
-        l: PyReadonlyArray1<f64>,
+        h: AlignedArray1<f64>,
+        l: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let h = h.as_slice()?;
         let l = l.as_slice()?;

@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{
     HilbertTransformPhasor as NativeHilbertTransformPhasor, HilbertTransformPhasorValue,
@@ -31,7 +32,7 @@ impl HilbertTransformPhasor {
         self.quadrature.push(quadrature);
         value.map(|v| (v.inphase, v.quadrature))
     }
-    fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
         let inner = &mut self.inner;
         let inphase = &mut self.inphase;

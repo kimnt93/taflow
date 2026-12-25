@@ -1,4 +1,5 @@
-use numpy::{PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
+use crate::conversion::{AlignedArray1, AlignedArray2};
+use numpy::PyUntypedArrayMethods;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::EffectiveNumberOfBets as State, NanPolicy};
@@ -28,8 +29,8 @@ impl EffectiveNumberOfBets {
     #[pyo3(name = "from_weights_and_covariance")]
     fn load_weights_and_covariance(
         &mut self,
-        weights: PyReadonlyArray1<'_, f64>,
-        covariance: PyReadonlyArray2<'_, f64>,
+        weights: AlignedArray1<'_, f64>,
+        covariance: AlignedArray2<'_, f64>,
     ) -> PyResult<()> {
         let weights = weights.as_slice()?;
         let covariance_shape = covariance.shape();
@@ -49,7 +50,7 @@ impl EffectiveNumberOfBets {
     fn load_risk_contributions(
         &mut self,
         py: Python<'_>,
-        values: PyReadonlyArray1<'_, f64>,
+        values: AlignedArray1<'_, f64>,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_risk_contributions(values))
@@ -61,7 +62,7 @@ impl EffectiveNumberOfBets {
         self.inner.append(contribution).map_err(value_error)
     }
 
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.extend(values))
             .map(|_| ())

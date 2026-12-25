@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::LowestSince;
 
@@ -25,8 +26,8 @@ impl LowestSinceOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        condition: PyReadonlyArray1<bool>,
-        input: PyReadonlyArray1<f64>,
+        condition: AlignedArray1<bool>,
+        input: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (condition, input) = (condition.as_slice()?, input.as_slice()?);
         if condition.len() != input.len() {

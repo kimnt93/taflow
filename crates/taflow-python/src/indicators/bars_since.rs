@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::BarsSince;
 
@@ -22,7 +23,7 @@ impl BarsSinceOperator {
         self.outputs.push(value.unwrap_or(f64::NAN));
         value
     }
-    fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<bool>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, input: AlignedArray1<bool>) -> PyResult<()> {
         let input = input.as_slice()?;
         py.detach(|| {
             input.iter().for_each(|&value| {
