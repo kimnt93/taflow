@@ -5,12 +5,18 @@ Each class below is a moving sum with one fault. The first one has none.
 
 from __future__ import annotations
 
+import dataclasses
+import functools
+from collections.abc import Callable
+from typing import Any
+
 import indicator_paths
 import numpy as np
 import pytest
 import suite
 import taflow
-from bit_comparison import Difference
+import taflow.indicators
+from bit_comparison import Difference, Part
 from suite import Case, Known
 from test_differential import expect_known
 
@@ -114,15 +120,16 @@ class KeepsStateOnReset(Right):
 def test_a_fault_is_noticed(cls: type, checks: set[str], message: str) -> None:
     inputs = indicator_paths.make_series(cls, "prices")["random"]
     found = indicator_paths.run(cls, {}, inputs)
-    differences = {check: text for check, text in found.items() if text}
+    differences = {check: parts for check, parts in found.items() if parts}
     assert differences.keys() == checks
-    assert all(message in text for text in differences.values())
+    assert all(message in str(parts[0]) for parts in differences.values())
 
 
-LINE = Known("Any", ("append",), ("nan",), ("*",), "a reason")
-EQUAL = {Case("append", "random", "default"): None}
-DIFFERS = {Case("append", "nan", "default"): "values differ"}
-PASSES = {Case("append", "nan", "short"): None}
+EQUAL = {Case("append", "random", "default"): []}
+DIFFERS = {Case("append", "nan", "default"): [Part("", "values differ")]}
+PASSES = {Case("append", "nan", "short"): []}
+PIN = suite.pin_of(DIFFERS)
+LINE = Known("Any", ("append",), ("nan",), ("*",), PIN, "a reason")
 
 
 def test_a_right_line_raises_the_accepted_error() -> None:
@@ -138,6 +145,7 @@ def test_a_right_line_raises_the_accepted_error() -> None:
         (LINE._replace(data=("nan", "ties")), DIFFERS, "does not have"),
         (LINE._replace(checks=("append", "x")), DIFFERS, "does not have"),
         (LINE, DIFFERS | PASSES, "cases that pass"),
+        (LINE._replace(pin="1:0123456789"), DIFFERS, "another way"),
     ],
 )
 def test_a_wrong_line_raises_another_error(
@@ -154,3 +162,174 @@ def test_a_wrong_line_raises_another_error(
 def test_a_repaired_class_ends_without_an_error() -> None:
     """A strict expected failure then fails, so the line has to go."""
     expect_known(LINE, PASSES)
+
+
+class Doubled(MovedNaN):
+    """The fault of a line: append gives twice the sum on every tenth bar."""
+
+    def compute(self) -> tuple[np.ndarray, ...]:
+        rows, other = Right.compute(self)
+        if self._ticked:
+            rows[10::10] *= 2.0
+            self.change(rows, other)
+        return rows, other
+
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        """Do nothing; the classes below have a second fault here."""
+
+
+class AnotherValue(Doubled):
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        rows[20:21] *= 1.001
+
+
+class AnotherNaN(Doubled):
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        rows[20:21] = np.nan
+
+
+class AnotherSign(Doubled):
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        rows[20:21] *= -1.0
+
+
+class AnotherBar(Doubled):
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        rows[21:22] = np.nextafter(rows[21:22], np.inf)
+
+
+class OneBarLess(Doubled):
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        rows[20:21] /= 2.0
+
+
+class AnotherOutput(Doubled):
+    def change(self, rows: np.ndarray, other: np.ndarray) -> None:
+        other[20:21] = np.nan
+
+
+class AnotherPart(Doubled):
+    def __len__(self) -> int:
+        return super().__len__() + self._ticked
+
+
+def _append_of(cls: type) -> suite.Outcomes:
+    inputs = indicator_paths.make_series(Right, "prices")["random"]
+    found = indicator_paths.run(cls, {}, inputs)
+    return {Case("append", "random", "default"): found["append"]}
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        AnotherValue,
+        AnotherNaN,
+        AnotherSign,
+        AnotherBar,
+        OneBarLess,
+        AnotherOutput,
+        AnotherPart,
+    ],
+)
+def test_a_second_fault_in_a_covered_case_is_noticed(
+    cls: type, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("seeds.ACTIVE", suite.seeds.SEED)
+    pin = suite.pin_of(_append_of(Doubled))
+    line = LINE._replace(data=("random",), pin=pin)
+    with pytest.raises(Difference):
+        expect_known(line, _append_of(Doubled))
+    with pytest.raises(pytest.fail.Exception, match="another way"):
+        expect_known(line, _append_of(cls))
+
+
+def test_a_fault_in_one_split_is_noticed() -> None:
+    """Every split is in the pin, not only the first one that differs."""
+
+    class SecondSplit(OneBitInAChunk):
+        def compute(self) -> tuple[np.ndarray, ...]:
+            rows, other = super().compute()
+            if self._calls > 2 and len(rows) > 9:
+                other[9] = np.nan
+            return rows, other
+
+    inputs = indicator_paths.make_series(Right, "prices")["random"]
+    one, two = (
+        indicator_paths.run(cls, {}, inputs)["chunks"]
+        for cls in (OneBitInAChunk, SecondSplit)
+    )
+    assert str(one[0]) == str(two[0])
+    case = Case("chunks", "random", "default")
+    assert suite.pin_of({case: one}) != suite.pin_of({case: two})
+
+
+def _turned(cls: type) -> dict[str, Any]:
+    return {"compute": lambda self: -cls.compute(self)}
+
+
+def _one_signal_lost(cls: type) -> dict[str, Any]:
+    def compute(self: Any) -> np.ndarray:
+        signals = cls.compute(self).copy()
+        signals[np.flatnonzero(signals)[-1:]] = 0
+        return signals
+
+    return {"compute": compute}
+
+
+def _history_lost(cls: type) -> dict[str, Any]:
+    @functools.wraps(cls.extend)
+    def extend(self: Any, *inputs: np.ndarray) -> Any:
+        return cls.extend(self, *inputs) if len(inputs[0]) else self.reset()
+
+    return {"extend": extend}
+
+
+def _value_doubled(cls: type) -> dict[str, Any]:
+    def value(self: Any) -> Any:
+        right = cls.value.fget(self)
+        if isinstance(right, tuple):
+            return tuple(2 * number for number in right)
+        return None if right is None else 2 * right
+
+    return {"value": property(value)}
+
+
+# The faults for the lines of one check, and the series that they need.
+PLANTED = (
+    ("talib", "candles", _turned, suite.talib_outcomes),
+    ("talib", "candles", _one_signal_lost, suite.talib_outcomes),
+    ("empty", suite.EVERY, _history_lost, suite.indicator_outcomes),
+    ("value", "random", _value_doubled, suite.indicator_outcomes),
+)
+
+
+@pytest.mark.skipif(
+    suite.seeds.ACTIVE != suite.seeds.SEED, reason="another seed has no pins"
+)
+@pytest.mark.parametrize(
+    ("known", "fault", "outcomes"),
+    [
+        pytest.param(
+            known, fault, outcomes, id=f"{known.subject}{fault.__name__}"
+        )
+        for check, data, fault, outcomes in PLANTED
+        for known in suite.KNOWN
+        if known.checks == (check,) and data in known.data
+    ],
+)
+def test_a_second_fault_of_a_known_class_is_noticed(
+    known: Known,
+    fault: Callable[[type], dict[str, Any]],
+    outcomes: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The line alone has to: for some classes no other case shows it."""
+    cls = getattr(taflow.indicators, known.subject)
+    faulty = type(known.subject, (cls,), fault(cls))
+    monkeypatch.setattr(taflow.indicators, known.subject, faulty)
+    spec = dataclasses.replace(suite.SPECS[known.subject], cls=faulty)
+    monkeypatch.setitem(suite.SPECS, known.subject, spec)
+    # A lost signal can be one that TA-Lib does not have either.
+    noticed = "another way|cases that pass"
+    with pytest.raises(pytest.fail.Exception, match=noticed):
+        expect_known(known, outcomes.__wrapped__(known.subject))

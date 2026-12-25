@@ -7,6 +7,7 @@ is one check of a subject on one series with one choice of parameters.
 
 from __future__ import annotations
 
+import hashlib
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
@@ -17,6 +18,7 @@ import seeds
 import taflow.indicators
 import taflow.metrics
 import talib_paths
+from bit_comparison import Part
 
 from scripts.verification.registry import build_registry
 
@@ -46,6 +48,7 @@ class Known(NamedTuple):
     checks: tuple[str, ...]
     data: tuple[str, ...]
     parameters: tuple[str, ...]
+    pin: str
     reason: str
 
     def covers(self, case: Case) -> bool:
@@ -63,23 +66,45 @@ class Known(NamedTuple):
         )
 
 
-Outcomes = dict[Case, "str | None"]
+# All that differs in each case: nothing, when the class is right.
+Outcomes = dict[Case, list[Part]]
 # How many cases each subject had, for the last line of the pytest output.
 COMPARED: dict[tuple[str, str], int] = {}
 
 
 def read_known() -> list[Known]:
-    """Read the lines `class | checks | data | parameters | reason`."""
+    """Read the lines `class | checks | data | parameters | pin | reason`."""
     known = []
     for line in KNOWN_FAILURES.read_text("utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
-            subject, *names, reason = (p.strip() for p in line.split("|"))
+            subject, *names, pin, reason = (
+                part.strip() for part in line.split("|")
+            )
             checks, data, parameters = (tuple(n.split()) for n in names)
-            known.append(Known(subject, checks, data, parameters, reason))
+            known.append(Known(subject, checks, data, parameters, pin, reason))
     return known
 
 
 KNOWN = read_known()
+
+
+def pin_of(outcomes: Outcomes) -> str:
+    """Return the pin of some cases: how many values differ, and a digest.
+
+    The digest is made of each case, each part that differs, its bars and what
+    both sides have there.
+    """
+    digest, values = hashlib.sha256(), 0
+    for case in sorted(case for case, found in outcomes.items() if found):
+        for part in outcomes[case]:
+            # A part without bars, such as a length, is all in its text.
+            text = "" if len(part.bars) else part.text
+            head = (*case, part.place, text, str(part.bars.shape))
+            digest.update("|".join(head).encode())
+            for table in (part.bars, part.left, part.right):
+                digest.update(table.astype("<i8").tobytes())
+            values += max(1, len(part.bars))
+    return f"{values}:{digest.hexdigest()[:10]}"
 
 
 def indicator_subjects() -> list[str]:
@@ -196,7 +221,7 @@ def new_differences(name: str, outcomes: Outcomes) -> list[str]:
     """Return the differences of a subject that no line stands for."""
     lines = [known for known in KNOWN if known.subject == name]
     return [
-        f"{name} | {case.check} | {case.data} | {case.parameters}: {found}"
+        f"{name} | {case.check} | {case.data} | {case.parameters}: {found[0]}"
         for case, found in outcomes.items()
         if found and not any(known.covers(case) for known in lines)
     ]

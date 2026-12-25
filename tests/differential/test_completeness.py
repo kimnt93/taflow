@@ -123,7 +123,7 @@ def test_active_zone_list_replays() -> None:
     assert any(taken.any() for _added, taken, _size in first)
     assert len(zones.reset()) == 0
     for left, right in zip(play(zones), first, strict=True):
-        assert compare(left, right) is None
+        assert not compare(left, right)
 
 
 def test_effective_number_of_bets_replays_a_matrix() -> None:
