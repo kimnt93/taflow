@@ -1909,3 +1909,9 @@ pub fn taflow_metrics::PipelineMetric::len(&self) -> usize
 pub fn taflow_metrics::PipelineMetric::reset(&mut self)
 pub fn taflow_metrics::PipelineMetric::supports(&self, input_kind: taflow_metrics::MetricPipelineInputKind) -> bool
 pub type taflow_metrics::MetricResult<T> = core::result::Result<T, taflow_metrics::error::MetricError>
+pub use taflow_metrics::MetricError as taflow_metrics::error::MetricError
+pub use taflow_metrics::MetricResult as taflow_metrics::error::MetricResult
+pub use taflow_metrics::MetricInputKind as taflow_metrics::input::MetricInputKind
+pub use taflow_metrics::MetricInputState as taflow_metrics::input::MetricInputState
+pub use taflow_metrics::NanPolicy as taflow_metrics::input::NanPolicy
+pub use taflow_metrics::PairedMetricInputState as taflow_metrics::input::PairedMetricInputState

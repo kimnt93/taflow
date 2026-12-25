@@ -40,9 +40,11 @@ def updated_interface(old: dict, new: dict) -> dict:
     return new
 
 
-def updated_items(old: list[str], new: list[str]) -> list[str]:
+def updated_items(
+    old: list[str], new: list[str], paths: dict[str, str]
+) -> list[str]:
     """Return `new` when it keeps all of `old`, else refuse."""
-    refuse(rust_interface.compare_items(old, new)[0])
+    refuse(rust_interface.compare_items(old, new, paths)[0])
     return new
 
 
@@ -58,8 +60,10 @@ def talib_classes() -> set[str]:
     }
 
 
-def updated_archive(manifest: dict, arrays: dict) -> tuple[dict, dict]:
-    """Return the archive with the classes that it does not have yet."""
+def updated_archive(
+    manifest: dict, arrays: dict, names: set[str]
+) -> tuple[dict, dict]:
+    """Return the archive with those of the classes `names` that it lacks."""
     intended = golden_outputs.load_intended_changes()
     breaks = []
     for name in manifest["classes"]:
@@ -74,12 +78,15 @@ def updated_archive(manifest: dict, arrays: dict) -> tuple[dict, dict]:
     drawn = golden_series.make_series()
     arrays = {f"input/{key}": item for key, item in drawn.items()} | arrays
     classes = dict(manifest["classes"])
-    names = python_interface.indicator_classes(
-        python_interface.dump_interface()
-    )
     added = sorted(names - set(classes))
     for name in added:
         inputs = golden_series.series_names(getattr(taflow.indicators, name))
+        unknown = [key for key in inputs if f"input/{key}" not in arrays]
+        if unknown:
+            raise Refused(
+                f"{name}: golden_series.py has no series for {unknown}; "
+                "add it to `make_series` or to `ARGUMENTS`"
+            )
         parameters = golden_series.PARAMETERS.get(name, {})
         returns, outputs = golden_outputs.run_class(
             name, parameters, [arrays[f"input/{key}"] for key in inputs]
@@ -108,7 +115,10 @@ def golden_part(create: bool, source: Path) -> dict[Path, bytes]:
     old = {"classes": {}, "talib": []}, {}
     if may_read(golden_outputs.ARCHIVE, create):
         old = golden_outputs.load_archive()
-    new = golden_outputs.archive_to_bytes(*updated_archive(*old))
+    names = python_interface.indicator_classes(
+        python_interface.dump_interface()
+    )
+    new = golden_outputs.archive_to_bytes(*updated_archive(*old, names))
     return {golden_outputs.ARCHIVE: new}
 
 
@@ -120,7 +130,7 @@ def rust_part(create: bool, source: Path) -> dict[Path, bytes]:
         old = []
         if may_read(path, create):
             old = rust_interface.load_items(package)
-        new = updated_items(old, rust_interface.public_items(package, source))
+        new = updated_items(old, *rust_interface.public_items(package, source))
         files[path] = ("\n".join(new) + "\n").encode()
     return files
 

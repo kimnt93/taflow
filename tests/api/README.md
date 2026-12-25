@@ -6,7 +6,7 @@ changes. `250740e` is the commit of that version.
 | File | Holds |
 |---|---|
 | `python_api.json` | every name of `taflow`, `taflow.indicators`, `taflow.metrics`, `taflow.op` and `taflow.executions`, with its parameters, defaults and methods |
-| `rust_api/*.txt` | the `cargo public-api` listing of the published crates |
+| `rust_api/*.txt` | the `cargo public-api` listing of the published crates; a line `pub use A as B` says that both paths lead to one type |
 | `golden_250740e.npz` | the outputs of every indicator class on one series, and that series |
 | `intended_changes.json` | the classes whose outputs changed on purpose, as `{"ClassName": "<link of the issue>"}` |
 | `usage_0_1/` | the examples of the README and the documents of 0.1.2 |
@@ -28,7 +28,9 @@ changes. `250740e` is the commit of that version.
 
 The Rust listing needs a nightly toolchain and `cargo public-api`; without them
 the test says so and gives the commands to install both. CI compares it in the
-job `Rust`.
+job `Rust`. The listing does not show a removed cargo feature, a removed default
+body of a trait method, or a private field added to a struct that had only
+public ones: look for these by hand.
 
 ## How the baselines were made
 
