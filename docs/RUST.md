@@ -185,27 +185,33 @@ of the parameter as Python spells it, its value and the reason.
   most that, `RollingCointegration` takes at most 11,584 lags, and
   `RollingGrangerCausality` a lag of at most 5,792.
 - **NaN** is refused in every parameter.
-- **An infinity** stays when its outputs are of the same kind (finite, infinite,
-  flag) as with 1e300 and they are not all NaN. These parameters take one, and
-  all others refuse it:
+- **An infinity** is refused when, on moving prices, it gives a NaN that `1e300`
+  does not give, or only NaN. An infinite output is a result, and a NaN from a
+  window without movement (infinity times 0) is no reason to refuse: with
+  `deviations_up` at infinity, the upper band of `BollingerBands` is infinite, and
+  NaN where the prices stand still. These parameters take an infinity, and all
+  others refuse it:
 
 | Class | `f64::INFINITY` | `f64::NEG_INFINITY` |
 |---|---|---|
+| `BollingerBands` | `deviations_up`, `deviations_down` | `deviations_up`, `deviations_down` |
 | `CumulativeSumControlChart`, `FracDiff`, `OrderBlock` | `threshold` | |
 | `InverseFisherTransform` | `scale` | `scale` |
 | `JurikMovingAverage` | `phase` | `phase` |
 | `KalmanHedgeRatio` | `observation_variance` | |
-| `ParabolicSar` | `acceleration`, `maximum` | |
-| `ParabolicSarExtended` | `start_value` and the six accelerations | |
+| `KeltnerChannels`, `ParabolicMovingAverageStop` | `multiplier` | `multiplier` |
+| `ParabolicSar` | `acceleration`, `maximum` | `acceleration`, `maximum` |
+| `ParabolicSarExtended` | all eight | all eight |
 | `RollingOmegaRatio` | `threshold` | `threshold` |
-| `RollingVariance` | `nbdev` | `nbdev` |
+| `RollingStandardDeviation`, `RollingVariance` | `nbdev` | `nbdev` |
 | `SignedPower` | `exponent` | `exponent` |
 | `Squeeze` | `bb_std`, `kc_scalar` | |
 | `SqueezePro` | `bb_std`, `kc_scalar_wide` | |
+| `Supertrend` | `multiplier` | |
 
-Where an infinity is refused, a large finite number such as `1e300` is accepted
-if the parameter has no smaller range. For `KalmanHedgeRatio` a finite number only
-comes near the outputs of an infinite `observation_variance`.
+A huge finite number does not replace a refused infinity: `1e300` as `sigma` of
+`ArnaudLegouxMovingAverage` or as `volume_factor` of `TripleExponentialAverage` is
+accepted, and every output is NaN.
 
 ### Methods and constructors that refuse
 

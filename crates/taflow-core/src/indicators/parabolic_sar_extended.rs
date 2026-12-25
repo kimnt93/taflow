@@ -36,8 +36,7 @@ pub struct ParabolicSarExtended {
 impl ParabolicSarExtended {
     /// Creates an extended SAR state with TA-Lib's complete parameter surface.
     ///
-    /// Returns an error for NaN, for negative infinity and for an infinite
-    /// `offset_on_reverse`.
+    /// Returns an error for NaN.
     #[allow(clippy::too_many_arguments)]
     pub fn try_new(
         start_value: f64,
@@ -49,33 +48,29 @@ impl ParabolicSarExtended {
         acceleration_short: f64,
         acceleration_max_short: f64,
     ) -> TaResult<Self> {
-        check_float("start_value", start_value, Infinities::Positive)?;
-        check_float("offset_on_reverse", offset_on_reverse, Infinities::Refused)?;
+        check_float("start_value", start_value, Infinities::Both)?;
+        check_float("offset_on_reverse", offset_on_reverse, Infinities::Both)?;
         check_float(
             "acceleration_init_long",
             acceleration_init_long,
-            Infinities::Positive,
+            Infinities::Both,
         )?;
-        check_float("acceleration_long", acceleration_long, Infinities::Positive)?;
+        check_float("acceleration_long", acceleration_long, Infinities::Both)?;
         check_float(
             "acceleration_max_long",
             acceleration_max_long,
-            Infinities::Positive,
+            Infinities::Both,
         )?;
         check_float(
             "acceleration_init_short",
             acceleration_init_short,
-            Infinities::Positive,
+            Infinities::Both,
         )?;
-        check_float(
-            "acceleration_short",
-            acceleration_short,
-            Infinities::Positive,
-        )?;
+        check_float("acceleration_short", acceleration_short, Infinities::Both)?;
         check_float(
             "acceleration_max_short",
             acceleration_max_short,
-            Infinities::Positive,
+            Infinities::Both,
         )?;
         Ok(Self::with_parameters(
             start_value,
@@ -90,10 +85,7 @@ impl ParabolicSarExtended {
     }
 
     /// Creates a SAREXT state with TA-Lib's complete parameter surface.
-    #[deprecated(
-        since = "0.2.0",
-        note = "use `try_new`, which refuses NaN and an infinity without a defined result"
-    )]
+    #[deprecated(since = "0.2.0", note = "use `try_new`, which refuses NaN")]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         start_value: f64,

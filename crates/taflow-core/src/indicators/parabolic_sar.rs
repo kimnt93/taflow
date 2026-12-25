@@ -29,18 +29,15 @@ pub struct ParabolicSar {
 impl ParabolicSar {
     /// Creates a SAR state with an acceleration step and maximum.
     ///
-    /// Returns an error for NaN and for negative infinity.
+    /// Returns an error for NaN.
     pub fn try_new(acceleration: f64, maximum: f64) -> TaResult<Self> {
-        check_float("acceleration", acceleration, Infinities::Positive)?;
-        check_float("maximum", maximum, Infinities::Positive)?;
+        check_float("acceleration", acceleration, Infinities::Both)?;
+        check_float("maximum", maximum, Infinities::Both)?;
         Ok(Self::with_parameters(acceleration, maximum))
     }
 
     /// Creates a SAR state with the supplied acceleration step and maximum.
-    #[deprecated(
-        since = "0.2.0",
-        note = "use `try_new`, which refuses NaN and negative infinity"
-    )]
+    #[deprecated(since = "0.2.0", note = "use `try_new`, which refuses NaN")]
     pub fn new(acceleration: f64, maximum: f64) -> Self {
         Self::with_parameters(acceleration, maximum)
     }

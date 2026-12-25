@@ -1,8 +1,9 @@
 """What every indicator class does with input that it cannot use.
 
 - R3: series of different length are refused before any state changes.
-- R4: a constructor returns or refuses. A size has a limit of 2**24, NaN is
-  refused, and an infinity is accepted only where it gives a defined result.
+- R4: a constructor returns or refuses. A size has a limit of 2**24 and NaN is
+  refused. An infinity is refused where, on moving prices, it gives a NaN that
+  1e300 does not give, or only NaN.
 
 The classes and their parameters come from the package and the signatures, so a
 new class is tested without a change here. A new parameter that takes an infinity
@@ -25,31 +26,49 @@ from tests.differential.market_series import input_names, make_market
 LARGEST = 2**24
 INFINITY = math.inf
 
-# The infinities that a parameter takes: their outputs are of the same kind
-# (finite, infinite, flag) as with 1e300, and not all NaN.
+BOTH = (INFINITY, -INFINITY)
+
+# The infinities that a parameter takes. On moving prices they give no NaN that
+# 1e300 does not give, and not only NaN. An infinite output is a result.
 ACCEPTED_INFINITIES = {
+    "BollingerBands": {"deviations_up": BOTH, "deviations_down": BOTH},
     "CumulativeSumControlChart": {"threshold": (INFINITY,)},
     "FracDiff": {"threshold": (INFINITY,)},
-    "InverseFisherTransform": {"scale": (INFINITY, -INFINITY)},
-    "JurikMovingAverage": {"phase": (INFINITY, -INFINITY)},
+    "InverseFisherTransform": {"scale": BOTH},
+    "JurikMovingAverage": {"phase": BOTH},
     "KalmanHedgeRatio": {"observation_variance": (INFINITY,)},
+    "KeltnerChannels": {"multiplier": BOTH},
     "OrderBlock": {"threshold": (INFINITY,)},
-    "ParabolicSar": {"acceleration": (INFINITY,), "maximum": (INFINITY,)},
+    "ParabolicMovingAverageStop": {"multiplier": BOTH},
+    "ParabolicSar": {"acceleration": BOTH, "maximum": BOTH},
     "ParabolicSarExtended": {
-        "start_value": (INFINITY,),
-        "acceleration_init_long": (INFINITY,),
-        "acceleration_long": (INFINITY,),
-        "acceleration_max_long": (INFINITY,),
-        "acceleration_init_short": (INFINITY,),
-        "acceleration_short": (INFINITY,),
-        "acceleration_max_short": (INFINITY,),
+        "start_value": BOTH,
+        "offset_on_reverse": BOTH,
+        "acceleration_init_long": BOTH,
+        "acceleration_long": BOTH,
+        "acceleration_max_long": BOTH,
+        "acceleration_init_short": BOTH,
+        "acceleration_short": BOTH,
+        "acceleration_max_short": BOTH,
     },
-    "RollingOmegaRatio": {"threshold": (INFINITY, -INFINITY)},
-    "RollingVariance": {"nbdev": (INFINITY, -INFINITY)},
-    "SignedPower": {"exponent": (INFINITY, -INFINITY)},
+    "RollingOmegaRatio": {"threshold": BOTH},
+    "RollingStandardDeviation": {"nbdev": BOTH},
+    "RollingVariance": {"nbdev": BOTH},
+    "SignedPower": {"exponent": BOTH},
     "Squeeze": {"bb_std": (INFINITY,), "kc_scalar": (INFINITY,)},
     "SqueezePro": {"bb_std": (INFINITY,), "kc_scalar_wide": (INFINITY,)},
+    "Supertrend": {"multiplier": (INFINITY,)},
 }
+
+# The infinities that 0.1.2 took and that the rule refuses. With `d`, 0.1.2 did
+# not return; the others gave a NaN that 1e300 does not give, or only NaN.
+NEWLY_REFUSED_INFINITIES = [
+    ("ArnaudLegouxMovingAverage", "sigma", INFINITY),
+    ("FracDiff", "d", INFINITY),
+    ("SchaffTrendCycle", "factor", INFINITY),
+    ("TripleExponentialAverage", "volume_factor", INFINITY),
+    ("TripleExponentialAverage", "volume_factor", -INFINITY),
+]
 
 CLASSES = [getattr(taflow.indicators, name) for name in taflow.indicators.__all__]
 # These numbers choose something, and size nothing.
@@ -156,9 +175,24 @@ def test_nan_is_refused_and_an_infinity_only_where_it_is_taken(cls, name, market
         got = outputs(cls(**{name: value}).extend(*series))
         near = outputs(cls(**{name: math.copysign(1e300, value)}).extend(*series))
         for left, right in zip(got, near, strict=True):
-            np.testing.assert_array_equal(np.isnan(left), np.isnan(right))
-            np.testing.assert_array_equal(np.isinf(left), np.isinf(right))
+            assert not (np.isnan(left) & ~np.isnan(right)).any()
         assert not all(np.isnan(output).all() for output in got)
+
+
+@pytest.mark.parametrize(("cls", "name", "value"), NEWLY_REFUSED_INFINITIES)
+def test_an_infinity_without_a_defined_result_is_refused(cls, name, value):
+    with pytest.raises(ValueError, match=rf"{name} = {value} \(must be finite\)"):
+        getattr(taflow.indicators, cls)(**{name: value})
+
+
+def test_a_window_without_movement_does_not_refuse_an_infinity():
+    close = np.r_[np.arange(100.0, 110.0), np.full(10, 110.0)]
+    bands = taflow.indicators.BollingerBands(5, deviations_up=INFINITY)
+    upper, middle, _ = outputs(bands.extend(close))
+    assert np.isposinf(upper[4:14]).all()
+    # Infinity times a deviation of 0, as in 0.1.2.
+    assert np.isnan(upper[14:]).all()
+    assert np.isfinite(middle[4:]).all()
 
 
 def test_the_table_of_infinities_names_parameters():

@@ -178,8 +178,8 @@ impl BollingerBands {
         ma_type: MaType,
     ) -> TaResult<Self> {
         check_size("period", period)?;
-        check_float("deviations_up", deviations_up, Infinities::Refused)?;
-        check_float("deviations_down", deviations_down, Infinities::Refused)?;
+        check_float("deviations_up", deviations_up, Infinities::Both)?;
+        check_float("deviations_down", deviations_down, Infinities::Both)?;
         let core = if matches!(ma_type, MaType::SimpleMovingAverage) {
             BollingerBandsCore::Sma(SharedSmaCore::new(period)?)
         } else {

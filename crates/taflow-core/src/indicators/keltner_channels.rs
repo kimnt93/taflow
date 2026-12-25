@@ -38,7 +38,7 @@ impl KeltnerChannels {
     pub fn new(period: usize, multiplier: f64) -> TaResult<Self> {
         validate_period(period)?;
         check_size("timeperiod", period)?;
-        check_float("multiplier", multiplier, Infinities::Refused)?;
+        check_float("multiplier", multiplier, Infinities::Both)?;
         Ok(Self {
             period,
             multiplier,

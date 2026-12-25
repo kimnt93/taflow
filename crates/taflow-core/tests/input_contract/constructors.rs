@@ -136,7 +136,7 @@ pub fn constructors() -> Vec<Constructor> {
         AverageTrueRangeBands::new(period: size = 14, multiplier: float = 3.0);
         AwesomeOscillator::new(fast: size = 5, slow: size = 34);
         BetterVolume::new(period: size = 20);
-        BollingerBands::new(period: size = 5, deviations_up: float = 2.0, deviations_down: float = 2.0, moving_average_type: average = 0);
+        BollingerBands::new(period: size = 5, deviations_up: float_or_infinities = 2.0, deviations_down: float_or_infinities = 2.0, moving_average_type: average = 0);
         BreadthThrust::new(period: size = 10);
         BreakOfStructureChangeOfCharacter::new(swing_length: size = 5);
         CenterOfGravity::new(period: size = 10);
@@ -189,7 +189,7 @@ pub fn constructors() -> Vec<Constructor> {
         JurikMovingAverage::new(length: size = 7, phase: float_or_infinities = 0.0);
         KalmanHedgeRatio::new(delta: float = 0.0001, observation_variance: float_or_infinity = 0.001);
         KaufmanAdaptiveMovingAverage::new(timeperiod: size = 30);
-        KeltnerChannels::new(timeperiod: size = 20, multiplier: float = 2.0);
+        KeltnerChannels::new(timeperiod: size = 20, multiplier: float_or_infinities = 2.0);
         KlingerVolumeOscillator::new(fast: size = 34, slow: size = 55, signal: size = 13);
         KnowSureThing::new(roc1: size = 10, roc2: size = 15, roc3: size = 20, roc4: size = 30, sma1: size = 10, sma2: size = 10, sma3: size = 10, sma4: size = 15, signal: size = 9);
         Lag::new(timeperiod: size = 1);
@@ -216,9 +216,9 @@ pub fn constructors() -> Vec<Constructor> {
         OrnsteinUhlenbeckHalfLife::new(timeperiod: size = 20);
         OvernightGap::new(utc_offset_minutes: minutes = 0);
         OvernightIntradayReturn::new(utc_offset_minutes: minutes = 0);
-        ParabolicMovingAverageStop::new(length: size = 10, multiplier: float = 3.0);
-        ParabolicSar::try_new(acceleration: float_or_infinity = 0.02, maximum: float_or_infinity = 0.2);
-        ParabolicSarExtended::try_new(start_value: float_or_infinity = 0.0, offset_on_reverse: float = 0.0, acceleration_init_long: float_or_infinity = 0.02, acceleration_long: float_or_infinity = 0.02, acceleration_max_long: float_or_infinity = 0.2, acceleration_init_short: float_or_infinity = 0.02, acceleration_short: float_or_infinity = 0.02, acceleration_max_short: float_or_infinity = 0.2);
+        ParabolicMovingAverageStop::new(length: size = 10, multiplier: float_or_infinities = 3.0);
+        ParabolicSar::try_new(acceleration: float_or_infinities = 0.02, maximum: float_or_infinities = 0.2);
+        ParabolicSarExtended::try_new(start_value: float_or_infinities = 0.0, offset_on_reverse: float_or_infinities = 0.0, acceleration_init_long: float_or_infinities = 0.02, acceleration_long: float_or_infinities = 0.02, acceleration_max_long: float_or_infinities = 0.2, acceleration_init_short: float_or_infinities = 0.02, acceleration_short: float_or_infinities = 0.02, acceleration_max_short: float_or_infinities = 0.2);
         Parkinson::new(timeperiod: size = 20);
         PercentagePriceOscillator::new(fastperiod: size = 12, slowperiod: size = 26, moving_average_type: average = 0);
         PlusDirectionalIndicator::new(timeperiod: size = 14);
@@ -285,7 +285,7 @@ pub fn constructors() -> Vec<Constructor> {
         RollingSkew::new(timeperiod: size = 14);
         RollingSortino::new(timeperiod: size = 14);
         RollingSpearmanCorrelation::new(period: size = 20);
-        RollingStandardDeviation::new(timeperiod: size = 14, nbdev: float = 1.0);
+        RollingStandardDeviation::new(timeperiod: size = 14, nbdev: float_or_infinities = 1.0);
         RollingStandardError::new(period: size = 20);
         RollingSum::new(timeperiod: size = 30);
         RollingTimeSeriesForecast::new(timeperiod: size = 20);
@@ -312,7 +312,7 @@ pub fn constructors() -> Vec<Constructor> {
         StochasticOscillator::new(fast_k_period: size = 5, slow_k_period: size = 3, slow_k_average_type: average = 0, slow_d_period: size = 3, slow_d_average_type: average = 0);
         StochasticRelativeStrengthIndex::new(time_period: size = 14, fast_k_period: size = 5, fast_d_period: size = 3, fast_d_average_type: average = 0);
         SuperSmoother::new(period: size = 10);
-        Supertrend::new(timeperiod: size = 7, multiplier: float = 3.0);
+        Supertrend::new(timeperiod: size = 7, multiplier: float_or_infinity = 3.0);
         SwingHighLow::new(swing_length: size = 5);
         TimeOfDayReturnProfile::new(buckets: size = 24, utc_offset_minutes: minutes = 0);
         TimeSegmentedVolume::new(period: size = 18);
