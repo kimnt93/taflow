@@ -53,7 +53,11 @@ class KlingerVolumeOscillator:
 
     @property
     def value(self) -> tuple[float, float] | None:
-        """Return the latest pair, or ``None`` while signal warm-up runs."""
+        """Return the latest pair, or ``None`` while the oscillator warms up.
+
+        The signal is ``NaN`` until its own warm-up is complete, as in the
+        history.
+        """
         return self._state.value
 
     def reset(self) -> "KlingerVolumeOscillator":

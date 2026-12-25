@@ -98,13 +98,11 @@ impl KlingerVolumeOscillator {
                 .append(self.oscillator_output)
                 .unwrap_or(f64::NAN)
         };
-        self.value = self
-            .signal_output
-            .is_finite()
-            .then_some(KlingerVolumeOscillatorValue {
-                oscillator: self.oscillator_output,
-                signal: self.signal_output,
-            });
+        // The signal line never has a result without the oscillator.
+        self.value = (!self.oscillator_output.is_nan()).then_some(KlingerVolumeOscillatorValue {
+            oscillator: self.oscillator_output,
+            signal: self.signal_output,
+        });
         self.value
     }
 
@@ -133,7 +131,8 @@ impl KlingerVolumeOscillator {
         Ok(())
     }
 
-    /// Return both lines once the signal EMA has warmed.
+    /// Return the latest outputs, or `None` while the oscillator has no result.
+    /// The signal is NaN until its own EMA has warmed.
     pub fn value(&self) -> Option<KlingerVolumeOscillatorValue> {
         self.value
     }

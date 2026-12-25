@@ -21,6 +21,7 @@ impl RollingKellyCriterion {
     /// Appends one return and returns the latest warm Kelly estimate.
     pub fn append(&mut self, input: f64) -> Option<f64> {
         if !input.is_finite() {
+            self.value = None;
             return None;
         }
         self.values.push(input);
@@ -50,7 +51,8 @@ impl RollingKellyCriterion {
         });
         self.value
     }
-    /// Returns the latest Kelly fraction, or `None` during warm-up.
+    /// Returns the latest Kelly fraction, or `None` during warm-up and after an
+    /// observation that is not finite, for which the history has NaN.
     pub fn value(&self) -> Option<f64> {
         self.value
     }

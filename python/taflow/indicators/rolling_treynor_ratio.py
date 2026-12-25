@@ -54,7 +54,10 @@ class RollingTreynorRatio:
 
     @property
     def value(self) -> float | None:
-        """Return the latest ratio, or ``None`` during warm-up."""
+        """Return the latest ratio, or ``None`` where the history has ``NaN``.
+
+        That is during warm-up, and after an observation that is not finite.
+        """
         return self._state.value
 
     def compute(self) -> np.ndarray:
