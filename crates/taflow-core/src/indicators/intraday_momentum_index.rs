@@ -11,6 +11,8 @@ pub struct IntradayMomentumIndex {
     losses: Window,
     gain_sum: f64,
     loss_sum: f64,
+    /// The bars of the window with a body.
+    moves: usize,
     value: Option<f64>,
 }
 
@@ -25,6 +27,7 @@ impl IntradayMomentumIndex {
             losses: Window::new(period)?,
             gain_sum: 0.0,
             loss_sum: 0.0,
+            moves: 0,
             value: None,
         })
     }
@@ -38,16 +41,21 @@ impl IntradayMomentumIndex {
         };
         if let Some(expired) = self.gains.push(gain) {
             self.gain_sum -= expired;
+            self.moves -= usize::from(expired != 0.0);
         }
         if let Some(expired) = self.losses.push(loss) {
             self.loss_sum -= expired;
+            self.moves -= usize::from(expired != 0.0);
         }
         self.gain_sum += gain;
         self.loss_sum += loss;
+        self.moves += usize::from(movement != 0.0);
         self.value = self.gains.is_full().then(|| {
             let total = self.gain_sum + self.loss_sum;
-            if total == 0.0 {
-                50.0
+            // 0 / 0. The sums can keep a rounding error after the last move has
+            // left, so the moves are counted.
+            if self.moves == 0 || total == 0.0 {
+                f64::NAN
             } else {
                 100.0 * self.gain_sum / total
             }
@@ -76,6 +84,7 @@ impl IntradayMomentumIndex {
         self.losses.clear();
         self.gain_sum = 0.0;
         self.loss_sum = 0.0;
+        self.moves = 0;
         self.value = None;
     }
 }

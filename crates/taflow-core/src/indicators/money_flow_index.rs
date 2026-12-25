@@ -103,9 +103,12 @@ impl MoneyFlowIndex {
         *negative_sum = (*negative_sum + negative_evicted) - negative_flow;
     }
 
+    /// The index of the two sums; 0 when the flow of the window is below 1.
     #[inline]
     fn output(positive_sum: f64, negative_sum: f64) -> f64 {
-        if negative_sum > 0.0 {
+        if positive_sum + negative_sum < 1.0 {
+            0.0
+        } else if negative_sum > 0.0 {
             100.0 - 100.0 / (1.0 + positive_sum / negative_sum)
         } else {
             100.0

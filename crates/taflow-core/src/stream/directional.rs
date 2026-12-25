@@ -96,6 +96,27 @@ impl DirectionalMovement {
         })
     }
 
+    /// What a directional indicator multiplies its ratio by: 100, but 1 for a
+    /// period of 1, for which TA-Lib gives the plain ratio.
+    #[inline]
+    pub(crate) fn indicator_scale(&self) -> f64 {
+        if self.period == 1 {
+            1.0
+        } else {
+            100.0
+        }
+    }
+
+    /// The indicator of one direction; 0 without any range.
+    #[inline(always)]
+    pub(crate) fn indicator(scale: f64, movement: f64, true_range: f64) -> f64 {
+        if true_range > 0.0 {
+            scale * movement / true_range
+        } else {
+            0.0
+        }
+    }
+
     pub(crate) fn reset(&mut self) {
         self.index = 0;
         self.previous = None;

@@ -88,7 +88,10 @@ impl UltimateOscillator {
         check_size("timeperiod1", timeperiod1)?;
         check_size("timeperiod2", timeperiod2)?;
         check_size("timeperiod3", timeperiod3)?;
-        let max_period = timeperiod1.max(timeperiod2).max(timeperiod3);
+        // The weights 4, 2 and 1 belong to the shortest, middle and longest period.
+        let mut periods = [timeperiod1, timeperiod2, timeperiod3];
+        periods.sort_unstable();
+        let [shortest, middle, max_period] = periods;
         let sums = |period| FlowSums {
             period,
             bp_sum: 0.0,
@@ -100,9 +103,9 @@ impl UltimateOscillator {
             seen: 0,
             bp: Window::new(max_period)?,
             tr: Window::new(max_period)?,
-            first: sums(timeperiod1),
-            second: sums(timeperiod2),
-            third: sums(timeperiod3),
+            first: sums(shortest),
+            second: sums(middle),
+            third: sums(max_period),
             value: None,
         })
     }
