@@ -32,7 +32,7 @@ impl MathAdd {
         if l.len() != r.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| self.inner.extend_slices_into(l, r, &mut self.output))
+        py.detach(|| self.inner.extend_slices_into(l, r, &mut self.output))
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {

@@ -48,7 +48,7 @@ impl HurstChannel {
                 "high, low, and close inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for index in 0..high.len() {
                 self.append(high[index], low[index], close[index]);
             }

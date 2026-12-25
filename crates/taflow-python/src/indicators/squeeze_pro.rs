@@ -80,7 +80,7 @@ impl SqueezeProOperator {
         if high.len() != low.len() || high.len() != close.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for ((&high, &low), &close) in high.iter().zip(low).zip(close) {
                 self.append(high, low, close);
             }

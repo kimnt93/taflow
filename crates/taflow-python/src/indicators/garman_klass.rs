@@ -44,7 +44,7 @@ impl GarmanKlassOperator {
         if open.len() != high.len() || high.len() != low.len() || low.len() != close.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (((&open, &high), &low), &close) in open.iter().zip(high).zip(low).zip(close) {
                 self.append(open, high, low, close);
             }

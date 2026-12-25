@@ -31,7 +31,7 @@ impl RollingCovariance {
         if left.len() != right.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&left, &right) in left.iter().zip(right) {
                 self.append(left, right);
             }

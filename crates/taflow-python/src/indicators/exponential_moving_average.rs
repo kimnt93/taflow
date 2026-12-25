@@ -41,7 +41,7 @@ impl ExponentialMovingAverage {
         let input = input.as_slice()?;
         let outputs = &mut self.outputs;
         let inner = &mut self.inner;
-        py.allow_threads(|| {
+        py.detach(|| {
             inner.extend_slice_into(input, outputs);
         });
         Ok(())

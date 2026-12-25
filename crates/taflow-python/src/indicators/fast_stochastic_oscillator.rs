@@ -54,7 +54,7 @@ impl FastStochasticOscillator {
                 "high, low, and close must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, &mut self.fastk, &mut self.fastd)
                 .map_err(|e| PyValueError::new_err(e.to_string()))

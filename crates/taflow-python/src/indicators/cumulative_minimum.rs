@@ -28,7 +28,7 @@ impl CumulativeMinimum {
 
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.allow_threads(|| self.inner.extend_slice_into(input, &mut self.outputs));
+        py.detach(|| self.inner.extend_slice_into(input, &mut self.outputs));
         Ok(())
     }
 

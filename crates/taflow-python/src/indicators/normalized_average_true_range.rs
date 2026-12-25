@@ -38,7 +38,7 @@ impl NormalizedAverageTrueRange {
         {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, &mut self.outputs)
         })

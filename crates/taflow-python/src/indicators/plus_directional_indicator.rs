@@ -39,7 +39,7 @@ impl PlusDirectionalIndicator {
         }
         let outputs = &mut self.outputs;
         let inner = &mut self.inner;
-        py.allow_threads(|| inner.extend_slices_into(h, l, c, outputs));
+        py.detach(|| inner.extend_slices_into(h, l, c, outputs));
         Ok(())
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {

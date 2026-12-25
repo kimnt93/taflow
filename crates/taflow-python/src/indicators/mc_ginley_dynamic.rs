@@ -25,7 +25,7 @@ impl McGinleyDynamicOperator {
     }
     fn extend(&mut self, py: Python<'_>, close: PyReadonlyArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &v in close {
                 self.append(v);
             }

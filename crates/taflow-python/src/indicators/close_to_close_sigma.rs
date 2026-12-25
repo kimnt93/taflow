@@ -29,7 +29,7 @@ impl CloseToCloseSigmaOperator {
 
     fn extend(&mut self, py: Python<'_>, close: PyReadonlyArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &close in close {
                 self.append(close);
             }

@@ -31,7 +31,7 @@ impl RollingVarianceRatio {
         if a.len() != b.len() {
             return Err(PyValueError::new_err("a and b must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&x, &y) in a.iter().zip(b) {
                 self.append(x, y);
             }

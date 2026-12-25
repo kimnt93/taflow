@@ -66,7 +66,7 @@ impl AnchoredVolumeWeightedAveragePrice {
         let average = &mut self.average;
         let upper = &mut self.upper;
         let lower = &mut self.lower;
-        py.allow_threads(|| {
+        py.detach(|| {
             inner.extend_slices_into(high, low, close, volume, anchor, average, upper, lower)
         })
         .map_err(|error| PyValueError::new_err(error.to_string()))

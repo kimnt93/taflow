@@ -30,7 +30,7 @@ impl CrossoverOperator {
         right: PyReadonlyArray1<f64>,
     ) -> PyResult<()> {
         let (left, right) = (left.as_slice()?, right.as_slice()?);
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(left, right, &mut self.outputs)
         })

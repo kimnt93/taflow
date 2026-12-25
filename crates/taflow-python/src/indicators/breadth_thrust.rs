@@ -33,7 +33,7 @@ impl BreadthThrust {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for i in 0..advancers.len() {
                 self.append(advancers[i], decliners[i]);
             }

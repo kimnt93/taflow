@@ -33,7 +33,7 @@ impl RollingBetaNeutralSpread {
                 "x and y must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&a, &b) in x.iter().zip(y) {
                 self.append(a, b);
             }

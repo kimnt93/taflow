@@ -43,7 +43,7 @@ impl SessionsOperator {
         if new_session.len() != high.len() || high.len() != low.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for ((&new_session, &high), &low) in new_session.iter().zip(high).zip(low) {
                 self.append(new_session, high, low);
             }

@@ -47,7 +47,7 @@ impl BollingerBands {
 
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(input, &mut self.upper, &mut self.middle, &mut self.lower)
         });

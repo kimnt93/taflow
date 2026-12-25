@@ -37,7 +37,7 @@ impl AveragePrice {
             low.as_slice()?,
             close.as_slice()?,
         );
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(open, high, low, close, &mut self.outputs)
         })

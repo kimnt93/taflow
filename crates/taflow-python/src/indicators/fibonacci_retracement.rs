@@ -69,7 +69,7 @@ impl FibonacciRetracement {
         let level_sixty_one_point_eight = &mut self.level_sixty_one_point_eight;
         let level_seventy_eight_point_six = &mut self.level_seventy_eight_point_six;
         let level_one_hundred = &mut self.level_one_hundred;
-        py.allow_threads(|| {
+        py.detach(|| {
             inner.extend_slice_into(
                 close,
                 level_zero,

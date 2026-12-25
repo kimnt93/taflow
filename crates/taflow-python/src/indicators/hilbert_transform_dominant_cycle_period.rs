@@ -27,7 +27,7 @@ impl HilbertTransformDominantCyclePeriod {
         let input = input.as_slice()?;
         let outputs = &mut self.outputs;
         let inner = &mut self.inner;
-        py.allow_threads(|| inner.extend_slice_into(input, outputs));
+        py.detach(|| inner.extend_slice_into(input, outputs));
         Ok(())
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {

@@ -55,7 +55,7 @@ impl AccelerationBands {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
         let (uppers, middles, lowers) = (&mut self.uppers, &mut self.middles, &mut self.lowers);
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, uppers, middles, lowers)
                 .expect("lengths validated above")

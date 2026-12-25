@@ -34,7 +34,7 @@ impl BullishPercentIndex {
                 "breadth inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for i in 0..on_buy_signal_count.len() {
                 self.append(on_buy_signal_count[i], universe_size[i]);
             }

@@ -61,7 +61,7 @@ impl FibonacciProjection {
                 "high and low inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for index in 0..high.len() {
                 self.append(high[index], low[index]);
             }

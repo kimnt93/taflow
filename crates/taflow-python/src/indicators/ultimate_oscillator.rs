@@ -38,7 +38,7 @@ impl UltimateOscillator {
         let low = low.as_slice()?;
         let close = close.as_slice()?;
         let outputs = &mut self.outputs;
-        py.allow_threads(|| self.inner.extend_slices_into(high, low, close, outputs))
+        py.detach(|| self.inner.extend_slices_into(high, low, close, outputs))
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         Ok(())
     }

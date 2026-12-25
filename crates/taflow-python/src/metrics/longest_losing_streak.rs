@@ -23,7 +23,7 @@ impl LongestLosingStreak {
     #[pyo3(name = "from_returns")]
     fn load_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_returns(values))
+        py.detach(|| self.inner.from_returns(values))
             .map(|_| ())
             .map_err(err)
     }
@@ -31,7 +31,7 @@ impl LongestLosingStreak {
     #[pyo3(name = "from_pnl")]
     fn load_pnl(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_pnl(values))
+        py.detach(|| self.inner.from_pnl(values))
             .map(|_| ())
             .map_err(err)
     }
@@ -39,7 +39,7 @@ impl LongestLosingStreak {
     #[pyo3(name = "from_trades")]
     fn load_trades(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_trades(values))
+        py.detach(|| self.inner.from_trades(values))
             .map(|_| ())
             .map_err(err)
     }
@@ -49,9 +49,7 @@ impl LongestLosingStreak {
     }
     fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let v = values.as_slice()?;
-        py.allow_threads(|| self.inner.extend(v))
-            .map(|_| ())
-            .map_err(err)
+        py.detach(|| self.inner.extend(v)).map(|_| ()).map_err(err)
     }
     #[getter]
     fn value(&self) -> Option<usize> {

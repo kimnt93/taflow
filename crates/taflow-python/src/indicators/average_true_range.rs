@@ -32,7 +32,7 @@ impl AverageTrueRange {
         close: PyReadonlyArray1<f64>,
     ) -> PyResult<()> {
         let (high, low, close) = (high.as_slice()?, low.as_slice()?, close.as_slice()?);
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, &mut self.outputs)
         })

@@ -34,7 +34,7 @@ impl UpDownVolumeRatio {
                 "breadth inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for i in 0..advancing_volume.len() {
                 self.append(advancing_volume[i], declining_volume[i]);
             }

@@ -48,7 +48,7 @@ impl SwingHighLowOperator {
                 "high and low must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&high, &low) in high.iter().zip(low) {
                 self.append(high, low);
             }

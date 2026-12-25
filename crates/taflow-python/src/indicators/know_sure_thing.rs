@@ -46,7 +46,7 @@ impl KnowSureThingOperator {
         let inner = &mut self.inner;
         let kst = &mut self.kst;
         let signal = &mut self.signal;
-        py.allow_threads(|| inner.extend_slices_into(close, kst, signal));
+        py.detach(|| inner.extend_slices_into(close, kst, signal));
         Ok(())
     }
 

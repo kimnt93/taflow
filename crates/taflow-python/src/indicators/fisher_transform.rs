@@ -33,7 +33,7 @@ impl FisherTransform {
         if high.len() != low.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&h, &l) in high.iter().zip(low) {
                 self.append(h, l);
             }

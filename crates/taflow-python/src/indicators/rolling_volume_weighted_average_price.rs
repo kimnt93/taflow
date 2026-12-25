@@ -41,7 +41,7 @@ impl RollingVolumeWeightedAveragePriceOperator {
         if h.len() != l.len() || h.len() != c.len() || h.len() != v.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (((&h, &l), &c), &v) in h.iter().zip(l).zip(c).zip(v) {
                 self.append(h, l, c, v);
             }

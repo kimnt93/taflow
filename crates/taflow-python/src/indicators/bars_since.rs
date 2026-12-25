@@ -24,7 +24,7 @@ impl BarsSinceOperator {
     }
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<bool>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             input.iter().for_each(|&value| {
                 self.append(value);
             })

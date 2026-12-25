@@ -34,7 +34,7 @@ impl ForceIndexOperator {
         if c.len() != v.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&c, &v) in c.iter().zip(v) {
                 self.append(c, v);
             }

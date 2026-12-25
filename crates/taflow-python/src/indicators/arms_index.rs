@@ -38,7 +38,7 @@ impl ArmsIndex {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for i in 0..a.len() {
                 self.append(a[i], b[i], c[i], d[i]);
             }

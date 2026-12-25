@@ -33,7 +33,7 @@ impl WilliamsAccumulationDistribution {
                 "high, low, and close must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for ((&a, &b), &d) in h.iter().zip(l).zip(c) {
                 self.append(a, b, d);
             }

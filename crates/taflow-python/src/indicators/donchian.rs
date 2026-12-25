@@ -53,7 +53,7 @@ impl DonchianOperator {
         let upper = &mut self.upper;
         let lower = &mut self.lower;
         let middle = &mut self.middle;
-        py.allow_threads(|| inner.extend_slices_into(high, low, upper, lower, middle))
+        py.detach(|| inner.extend_slices_into(high, low, upper, lower, middle))
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {

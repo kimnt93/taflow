@@ -30,7 +30,7 @@ impl RollingMidprice {
         low: PyReadonlyArray1<f64>,
     ) -> PyResult<()> {
         let (high, low) = (high.as_slice()?, low.as_slice()?);
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, &mut self.output)
                 .map_err(|e| PyValueError::new_err(e.to_string()))

@@ -42,7 +42,7 @@ impl AverageDirectionalIndexRating {
             ));
         }
         let outputs = &mut self.outputs;
-        py.allow_threads(|| self.inner.extend_slices_into(high, low, close, outputs));
+        py.detach(|| self.inner.extend_slices_into(high, low, close, outputs));
         Ok(())
     }
 

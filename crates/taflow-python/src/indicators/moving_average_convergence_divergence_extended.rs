@@ -63,7 +63,7 @@ impl MovingAverageConvergenceDivergenceExtended {
         let input = input.as_slice()?;
         let (macds, signals, histograms) =
             (&mut self.macds, &mut self.signals, &mut self.histograms);
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(input, macds, signals, histograms)
         });

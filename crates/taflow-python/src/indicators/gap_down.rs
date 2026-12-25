@@ -32,7 +32,7 @@ impl GapDownOperator {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             high.iter().zip(low).for_each(|(&h, &l)| {
                 self.append(h, l);
             })

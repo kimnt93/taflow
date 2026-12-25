@@ -33,7 +33,7 @@ impl VolumeWeightedMovingAverage {
         if price.len() != volume.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&p, &v) in price.iter().zip(volume) {
                 self.append(p, v);
             }

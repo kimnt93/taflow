@@ -26,7 +26,7 @@ impl PayoffRatio {
     #[pyo3(name = "from_returns")]
     fn load_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_returns(values))
+        py.detach(|| self.inner.from_returns(values))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -34,7 +34,7 @@ impl PayoffRatio {
     #[pyo3(name = "from_pnl")]
     fn load_pnl(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_pnl(values))
+        py.detach(|| self.inner.from_pnl(values))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -42,7 +42,7 @@ impl PayoffRatio {
     #[pyo3(name = "from_trades")]
     fn load_trades(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_trades(values))
+        py.detach(|| self.inner.from_trades(values))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -53,7 +53,7 @@ impl PayoffRatio {
 
     fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.extend(values))
+        py.detach(|| self.inner.extend(values))
             .map(|_| ())
             .map_err(value_error)
     }

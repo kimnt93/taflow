@@ -32,7 +32,7 @@ impl PositiveVolumeIndexOperator {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&c, &v) in close.iter().zip(volume) {
                 self.append(c, v);
             }

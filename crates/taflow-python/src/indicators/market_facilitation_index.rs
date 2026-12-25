@@ -33,7 +33,7 @@ impl MarketFacilitationIndex {
                 "high, low, and volume must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for ((&a, &b), &d) in h.iter().zip(l).zip(v) {
                 self.append(a, b, d);
             }

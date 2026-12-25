@@ -43,7 +43,7 @@ impl VariablePeriodMovingAverage {
         }
         let inner = &mut self.inner;
         let outputs = &mut self.outputs;
-        py.allow_threads(|| inner.extend_slices_into(input, periods, outputs))
+        py.detach(|| inner.extend_slices_into(input, periods, outputs))
             .map_err(py_value_error)?;
         Ok(())
     }

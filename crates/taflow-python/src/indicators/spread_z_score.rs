@@ -37,7 +37,7 @@ impl SpreadZScoreOperator {
         if x.len() != y.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&x, &y) in x.iter().zip(y) {
                 self.append(x, y);
             }

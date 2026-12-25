@@ -38,7 +38,7 @@ impl TwiggsMoneyFlow {
                 "OHLCV inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (((a, b), d), e) in h.iter().zip(l).zip(c).zip(v) {
                 self.append(*a, *b, *d, *e);
             }

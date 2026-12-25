@@ -32,7 +32,7 @@ impl MedianPrice {
     ) -> PyResult<()> {
         let high = high.as_slice()?;
         let low = low.as_slice()?;
-        py.allow_threads(|| self.inner.extend_slices_into(high, low, &mut self.outputs))
+        py.detach(|| self.inner.extend_slices_into(high, low, &mut self.outputs))
             .map_err(py_value_error)
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {

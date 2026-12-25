@@ -35,7 +35,7 @@ impl EaseOfMovementOperator {
         if h.len() != l.len() || h.len() != v.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for ((&h, &l), &v) in h.iter().zip(l).zip(v) {
                 self.append(h, l, v);
             }

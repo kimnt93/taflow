@@ -23,7 +23,7 @@ impl RollingCalmar {
     }
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &v in input {
                 self.append(v);
             }

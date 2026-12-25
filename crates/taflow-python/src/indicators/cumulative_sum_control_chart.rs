@@ -29,7 +29,7 @@ impl CumulativeSumControlChartOperator {
 
     fn extend(&mut self, py: Python<'_>, change: PyReadonlyArray1<f64>) -> PyResult<()> {
         let change = change.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &change in change {
                 self.append(change);
             }

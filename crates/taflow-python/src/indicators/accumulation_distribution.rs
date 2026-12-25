@@ -37,7 +37,7 @@ impl AccumulationDistribution {
             close.as_slice()?,
             volume.as_slice()?,
         );
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, volume, &mut self.outputs)
         })

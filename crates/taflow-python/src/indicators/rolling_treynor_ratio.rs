@@ -34,7 +34,7 @@ impl RollingTreynorRatio {
                 "input and benchmark must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&x, &y) in input.iter().zip(benchmark) {
                 self.append(x, y);
             }

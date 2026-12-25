@@ -74,7 +74,7 @@ impl OrderBlockOperator {
         if high.len() != low.len() || low.len() != close.len() || close.len() != volume.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (((&high, &low), &close), &volume) in high.iter().zip(low).zip(close).zip(volume) {
                 self.append(high, low, close, volume);
             }

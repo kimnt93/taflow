@@ -31,7 +31,7 @@ impl AroonOscillator {
         low: PyReadonlyArray1<f64>,
     ) -> PyResult<()> {
         let (high, low) = (high.as_slice()?, low.as_slice()?);
-        py.allow_threads(|| self.inner.extend_slices_into(high, low, &mut self.outputs))
+        py.detach(|| self.inner.extend_slices_into(high, low, &mut self.outputs))
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {

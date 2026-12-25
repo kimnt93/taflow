@@ -33,7 +33,7 @@ impl IntradayMomentumIndex {
     ) -> PyResult<()> {
         let (open, close) = (open.as_slice()?, close.as_slice()?);
         let (inner, output) = (&mut self.inner, &mut self.output);
-        py.allow_threads(|| {
+        py.detach(|| {
             inner
                 .extend_slice_into(open, close, output)
                 .map_err(|error| PyValueError::new_err(error.to_string()))
