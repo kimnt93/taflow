@@ -17,7 +17,12 @@
     "../src/indicators/rolling_min_max_index.rs",
     "../src/indicators/fast_stochastic_oscillator.rs",
     "../src/indicators/stochastic_oscillator.rs",
-    "../src/indicators/stochastic_relative_strength_index.rs"
+    "../src/indicators/stochastic_relative_strength_index.rs",
+    "../src/stream/pattern.rs",
+    "../src/indicators/candle_engulfing.rs",
+    "../src/indicators/candle_harami.rs",
+    "../src/indicators/candle_harami_cross.rs",
+    "../src/indicators/money_flow_index.rs"
   ],
   "compile": [
     [
@@ -29,6 +34,17 @@
       "taflow",
       "--test",
       "nan_extrema_rules",
+      "--no-run"
+    ],
+    [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "taflow",
+      "--test",
+      "talib_edge_rules",
       "--no-run"
     ]
   ],
@@ -55,6 +71,30 @@
         "nan_extrema/cases.rs",
         "nan_extrema/reference.rs",
         "nan_extrema/subjects.rs"
+      ],
+      "timeout": 1800
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "taflow",
+        "--no-fail-fast",
+        "--test",
+        "talib_edge_rules",
+        "--"
+      ],
+      "results": "cargo",
+      "only": [
+        "{test}"
+      ],
+      "files": [
+        "talib_edge_rules.rs",
+        "talib_edge/cases.rs",
+        "talib_edge/ways.rs"
       ],
       "timeout": 1800
     }
@@ -88,6 +128,26 @@
       "refused": "the same series: a number on bar 45, from an average of bars 38, 39 and 45",
       "tests": [
         "taf05_r3_the_averages_start_again_after_the_gap"
+      ]
+    },
+    {
+      "id": "TAF07-R6",
+      "rule": "R6: an engulfing or a harami with one equal end gives 80, or -80, and 100 when both ends pass. With both ends equal an engulfing gives 0 and a harami 80, as TA-Lib 0.7.1 does.",
+      "source": "https://github.com/kimnt93/taflow/issues/17, Notes",
+      "allowed": "CandleEngulfing on the bodies 11 to 11, 12 to 10 and 10 to 13: 80 on the last bar, in bulk, in chunks, bar by bar and after a reset",
+      "refused": "the same bodies: 100 on the last bar; and 100 or 80 for 10 to 12, which has both ends equal",
+      "tests": [
+        "taf07_r6_equal_candle_ends_give_the_signal_of_talib"
+      ]
+    },
+    {
+      "id": "TAF07-R7",
+      "rule": "R7: the money flow index is 0 when the positive plus the negative flow of the window is below 1.",
+      "source": "https://github.com/kimnt93/taflow/issues/17, Notes",
+      "allowed": "MoneyFlowIndex(2) on the prices 1, 2 and 2 with a rise of a flow of exactly 1: 100 on bar 2",
+      "refused": "the same prices with a flow of 0, or of the last number below 1: 100 on bar 2",
+      "tests": [
+        "taf07_r7_the_money_flow_index_is_zero_below_a_flow_of_one"
       ]
     }
   ],
@@ -184,6 +244,150 @@
       "replace": "            self.slowk.reset();",
       "noticed_by": [
         "TAF05-R3"
+      ]
+    },
+    {
+      "id": "TAF07-F1",
+      "file": "../src/indicators/candle_engulfing.rs",
+      "find": "            _ => 80,",
+      "replace": "            _ => 100,",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F2",
+      "file": "../src/indicators/candle_engulfing.rs",
+      "find": "(true, true) => 0,",
+      "replace": "(true, true) => 80,",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F3",
+      "file": "../src/indicators/candle_engulfing.rs",
+      "find": "close >= first_open && open <= first_close",
+      "replace": "close > first_open && open <= first_close",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F4",
+      "file": "../src/indicators/candle_engulfing.rs",
+      "find": "open >= first_close && close <= first_open",
+      "replace": "open >= first_close && close < first_open",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F5",
+      "file": "../src/indicators/candle_engulfing.rs",
+      "find": "        if self.warm {\n",
+      "replace": "        if true {\n",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F6",
+      "file": "../src/indicators/candle_engulfing.rs",
+      "find": "        self.previous = Some((open[len - 1], close[len - 1]));",
+      "replace": "        self.previous = Some((open[len - 2], close[len - 2]));",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F7",
+      "file": "../src/stream/pattern.rs",
+      "find": "inner_top <= top && inner_bottom >= bottom {\n        80",
+      "replace": "inner_top <= top && inner_bottom >= bottom {\n        100",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F8",
+      "file": "../src/stream/pattern.rs",
+      "find": "inner_top <= top && inner_bottom >= bottom {",
+      "replace": "inner_top <= top && inner_bottom > bottom {",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F9",
+      "file": "../src/stream/pattern.rs",
+      "find": "inner_top < top && inner_bottom > bottom {",
+      "replace": "inner_top < top && inner_bottom >= bottom {",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F10",
+      "file": "../src/indicators/candle_harami.rs",
+      "find": "containment_score((prev.o, prev.c), (o, c))",
+      "replace": "containment_score((prev.c, prev.o), (o, c))",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F11",
+      "file": "../src/indicators/candle_harami.rs",
+      "find": "containment_score((open[10], close[10]), (open[11], close[11]))",
+      "replace": "(100 * (containment_score((open[10], close[10]), (open[11], close[11])) / 100))",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F12",
+      "file": "../src/indicators/candle_harami_cross.rs",
+      "find": "containment_score((prev.o, prev.c), (o, c))",
+      "replace": "(100 * (containment_score((prev.o, prev.c), (o, c)) / 100))",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F13",
+      "file": "../src/indicators/candle_harami_cross.rs",
+      "find": "                    (previous_open, previous_close),\n",
+      "replace": "                    (previous_close, previous_open),\n",
+      "noticed_by": [
+        "TAF07-R6"
+      ]
+    },
+    {
+      "id": "TAF07-F14",
+      "file": "../src/indicators/money_flow_index.rs",
+      "find": "positive_sum + negative_sum < 1.0",
+      "replace": "positive_sum + negative_sum <= 1.0",
+      "noticed_by": [
+        "TAF07-R7"
+      ]
+    },
+    {
+      "id": "TAF07-F15",
+      "file": "../src/indicators/money_flow_index.rs",
+      "find": "positive_sum + negative_sum < 1.0",
+      "replace": "positive_sum + negative_sum <= 0.0",
+      "noticed_by": [
+        "TAF07-R7"
+      ]
+    },
+    {
+      "id": "TAF07-F16",
+      "file": "../src/indicators/money_flow_index.rs",
+      "find": "positive_sum + negative_sum < 1.0",
+      "replace": "positive_sum < 1.0",
+      "noticed_by": [
+        "TAF07-R7"
       ]
     }
   ]
