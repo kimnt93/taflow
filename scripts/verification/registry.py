@@ -21,6 +21,7 @@ from __future__ import annotations
 import inspect
 import re
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +31,17 @@ CHECK_MD = ROOT / "CHECK.md"
 VERIFY_DIR = ROOT / "verify"
 CORRECTNESS_EVIDENCE_DIR = VERIFY_DIR / "evidence" / "correctness"
 BENCHMARK_EVIDENCE_DIR = VERIFY_DIR / "evidence" / "benchmark"
+
+
+class ReferenceKind(str, Enum):
+    """Where the expected numbers of a comparison come from.
+
+    A formula of this repository can repeat a mistake of the code that it
+    checks, so a match with it says less than one with a library.
+    """
+
+    EXTERNAL_LIBRARY = "external library"
+    REPOSITORY_FORMULA = "formula written in this repository"
 
 
 @dataclass(frozen=True)
@@ -52,14 +64,21 @@ class WickraBinding:
     variant: str | None = None
     rtol: float = 1e-8
     atol: float = 1e-10
+    kind: ReferenceKind = ReferenceKind.EXTERNAL_LIBRARY
 
 
 @dataclass(frozen=True)
 class ExternalBinding:
-    """Describe a non-TA-Lib batch oracle selected by explicit override."""
+    """Describe a non-TA-Lib batch oracle selected by explicit override.
+
+    ``kind`` has no default: NumPy is the source of both kinds. A name such as
+    ``numpy.cumsum`` is the library's own function; any other name is a formula
+    that ``correctness.numpy_oracle`` writes with NumPy.
+    """
 
     source: str
     name: str
+    kind: ReferenceKind
     variant: str | None = None
 
 
@@ -74,6 +93,15 @@ class PandasTaBinding:
     variant: str | None = None
     rtol: float = 1e-8
     atol: float = 1e-10
+    kind: ReferenceKind = ReferenceKind.EXTERNAL_LIBRARY
+
+
+def _library(source: str, name: str) -> ExternalBinding:
+    return ExternalBinding(source, name, ReferenceKind.EXTERNAL_LIBRARY)
+
+
+def _formula(name: str) -> ExternalBinding:
+    return ExternalBinding("NumPy", name, ReferenceKind.REPOSITORY_FORMULA)
 
 
 WICKRA_BINDINGS: dict[str, WickraBinding] = {
@@ -264,99 +292,83 @@ WICKRA_BINDINGS: dict[str, WickraBinding] = {
 }
 
 NUMPY_BINDINGS: dict[str, ExternalBinding] = {
-    "BreakOfStructureChangeOfCharacter": ExternalBinding(
-        "NumPy", "causal BOS and CHOCH events"
-    ),
-    "OrderBlock": ExternalBinding("NumPy", "causal dual-scale order blocks"),
-    "Liquidity": ExternalBinding("NumPy", "causal liquidity pools"),
-    "EqualHighsLows": ExternalBinding("NumPy", "causal equal pivot levels"),
-    "SwingHighLow": ExternalBinding("NumPy", "causal confirmed swing pivots"),
-    "SmoothedTrendChannel": ExternalBinding("NumPy", "smoothed trend channel"),
-    "PositionHold": ExternalBinding("NumPy", "nonzero position hold"),
-    "EntryExit": ExternalBinding("NumPy", "entry-exit position state"),
-    "SessionExtrema": ExternalBinding("NumPy", "explicit-session extrema"),
-    "PreviousHighLow": ExternalBinding("NumPy", "previous-session high-low"),
-    "Retracements": ExternalBinding("NumPy", "causal swing retracements"),
-    "PremiumDiscount": ExternalBinding("NumPy", "rolling premium-discount zone"),
-    "FibonacciRetracement": ExternalBinding("NumPy", "rolling Fibonacci levels"),
-    "AnchoredVolumeWeightedAveragePrice": ExternalBinding(
-        "NumPy", "anchored VWAP deviation bands"
-    ),
-    "PivotPoints": ExternalBinding("NumPy", "anchored classic pivot points"),
-    "OpeningRange": ExternalBinding("NumPy", "anchored opening range"),
-    "SessionVolumeLevels": ExternalBinding("NumPy", "anchored volume levels"),
-    "HedgeRatio": ExternalBinding("NumPy", "rolling OLS hedge ratio"),
-    "RollingEntropy": ExternalBinding("NumPy", "rolling Shannon entropy"),
-    "FractalDimension": ExternalBinding("NumPy", "two-chunk rescaled-range dimension"),
-    "OrnsteinUhlenbeckHalfLife": ExternalBinding("NumPy", "rolling OU half life"),
-    "SpreadZScore": ExternalBinding("NumPy", "rolling hedged-spread z-score"),
-    "CumulativeSumControlChart": ExternalBinding("NumPy", "CUSUM event filter"),
-    "FracDiff": ExternalBinding("NumPy", "fixed-width fractional differencing"),
-    "RollSpread": ExternalBinding("NumPy", "rolling Roll spread estimator"),
-    "RollingPercentile": ExternalBinding("NumPy", "rolling percentile"),
-    "Cross": ExternalBinding("NumPy", "causal cross event"),
-    "GarmanKlassYangZhang": ExternalBinding(
-        "NumPy", "annualized Garman-Klass-Yang-Zhang volatility"
-    ),
-    "CloseToCloseSigma": ExternalBinding(
-        "NumPy", "annualized close-to-close volatility"
-    ),
-    "TimeSeriesRank": ExternalBinding("NumPy", "rolling percentile rank"),
-    "DecayLinear": ExternalBinding("NumPy", "linear decay weighted mean"),
-    "CumulativeCount": ExternalBinding("NumPy", "one-based cumulative count"),
-    "ExponentiallyWeightedSum": ExternalBinding("NumPy", "exponentially weighted sum"),
-    "AverageDailyDollarValue": ExternalBinding(
-        "NumPy", "rolling average dollar volume"
-    ),
-    "LowerLow": ExternalBinding("NumPy", "lower low relation"),
-    "InsideBar": ExternalBinding("NumPy", "inside bar relation"),
-    "OutsideBar": ExternalBinding("NumPy", "outside bar relation"),
-    "GapUp": ExternalBinding("NumPy", "gap up relation"),
-    "GapDown": ExternalBinding("NumPy", "gap down relation"),
-    "BarsSince": ExternalBinding("NumPy", "bars since condition"),
-    "ValueWhen": ExternalBinding("NumPy", "last value when condition"),
-    "HighestSince": ExternalBinding("NumPy", "highest since condition"),
-    "LowestSince": ExternalBinding("NumPy", "lowest since condition"),
-    "SignalDelay": ExternalBinding("NumPy", "signal delay"),
-    "Drawdown": ExternalBinding("NumPy", "drawdown from cumulative maximum"),
-    "CumulativeMaximum": ExternalBinding("NumPy", "numpy.maximum.accumulate"),
-    "CumulativeMinimum": ExternalBinding("NumPy", "numpy.minimum.accumulate"),
-    "RollingCoefficientOfDetermination": ExternalBinding(
-        "NumPy", "rolling squared correlation"
-    ),
-    "ProjectionBands": ExternalBinding("NumPy", "rolling projection mean"),
-    "Crossover": ExternalBinding("NumPy", "causal crossover"),
-    "Crossunder": ExternalBinding("NumPy", "causal crossunder"),
-    "Rising": ExternalBinding("NumPy", "period-over-period rising"),
-    "Falling": ExternalBinding("NumPy", "period-over-period falling"),
-    "HigherHigh": ExternalBinding("NumPy", "higher high relation"),
-    "Lag": ExternalBinding("NumPy", "causal lag"),
-    "CumulativeSum": ExternalBinding("NumPy", "numpy.cumsum"),
-    "CumulativeProduct": ExternalBinding("NumPy", "numpy.cumprod"),
-    "RollingMode": ExternalBinding("NumPy", "rolling mode"),
-    "RollingRank": ExternalBinding("NumPy", "rolling percentile rank"),
-    "RollingWinsorize": ExternalBinding("NumPy", "rolling winsorize"),
-    "ExponentiallyWeightedVariance": ExternalBinding("NumPy", "ewm variance"),
-    "ExponentiallyWeightedStandardDeviation": ExternalBinding(
-        "NumPy", "ewm standard deviation"
-    ),
-    "ExponentiallyWeightedCovariance": ExternalBinding("NumPy", "ewm covariance"),
-    "ExponentiallyWeightedCorrelation": ExternalBinding("NumPy", "ewm correlation"),
-    "RollingCalmar": ExternalBinding("NumPy", "rolling calmar on equity"),
-    "RollingRecoveryFactor": ExternalBinding(
-        "NumPy", "rolling recovery factor on equity"
-    ),
-    "Ichimoku": ExternalBinding("NumPy", "causal ichimoku components"),
-    "MathAbs": ExternalBinding("NumPy", "numpy.abs"),
-    "MathAcosh": ExternalBinding("NumPy", "numpy.arccosh"),
-    "MathAsinh": ExternalBinding("NumPy", "numpy.arcsinh"),
-    "MathAtanh": ExternalBinding("NumPy", "numpy.arctanh"),
-    "MathCbrt": ExternalBinding("NumPy", "numpy.cbrt"),
-    "MathCot": ExternalBinding("NumPy", "numpy.tan reciprocal"),
-    "MathDegrees": ExternalBinding("NumPy", "numpy.degrees"),
-    "MathLog1p": ExternalBinding("NumPy", "numpy.log1p"),
-    "MathRadians": ExternalBinding("NumPy", "numpy.radians"),
-    "SignedPower": ExternalBinding("NumPy", "numpy.sign/abs/power"),
+    "BreakOfStructureChangeOfCharacter": _formula("causal BOS and CHOCH events"),
+    "OrderBlock": _formula("causal dual-scale order blocks"),
+    "Liquidity": _formula("causal liquidity pools"),
+    "EqualHighsLows": _formula("causal equal pivot levels"),
+    "SwingHighLow": _formula("causal confirmed swing pivots"),
+    "SmoothedTrendChannel": _formula("smoothed trend channel"),
+    "PositionHold": _formula("nonzero position hold"),
+    "EntryExit": _formula("entry-exit position state"),
+    "SessionExtrema": _formula("explicit-session extrema"),
+    "PreviousHighLow": _formula("previous-session high-low"),
+    "Retracements": _formula("causal swing retracements"),
+    "PremiumDiscount": _formula("rolling premium-discount zone"),
+    "FibonacciRetracement": _formula("rolling Fibonacci levels"),
+    "AnchoredVolumeWeightedAveragePrice": _formula("anchored VWAP deviation bands"),
+    "PivotPoints": _formula("anchored classic pivot points"),
+    "OpeningRange": _formula("anchored opening range"),
+    "SessionVolumeLevels": _formula("anchored volume levels"),
+    "HedgeRatio": _formula("rolling OLS hedge ratio"),
+    "RollingEntropy": _formula("rolling Shannon entropy"),
+    "FractalDimension": _formula("two-chunk rescaled-range dimension"),
+    "OrnsteinUhlenbeckHalfLife": _formula("rolling OU half life"),
+    "SpreadZScore": _formula("rolling hedged-spread z-score"),
+    "CumulativeSumControlChart": _formula("CUSUM event filter"),
+    "FracDiff": _formula("fixed-width fractional differencing"),
+    "RollSpread": _formula("rolling Roll spread estimator"),
+    "RollingPercentile": _formula("rolling percentile"),
+    "Cross": _formula("causal cross event"),
+    "GarmanKlassYangZhang": _formula("annualized Garman-Klass-Yang-Zhang volatility"),
+    "CloseToCloseSigma": _formula("annualized close-to-close volatility"),
+    "TimeSeriesRank": _formula("rolling percentile rank"),
+    "DecayLinear": _formula("linear decay weighted mean"),
+    "CumulativeCount": _formula("one-based cumulative count"),
+    "ExponentiallyWeightedSum": _formula("exponentially weighted sum"),
+    "AverageDailyDollarValue": _formula("rolling average dollar volume"),
+    "LowerLow": _formula("lower low relation"),
+    "InsideBar": _formula("inside bar relation"),
+    "OutsideBar": _formula("outside bar relation"),
+    "GapUp": _formula("gap up relation"),
+    "GapDown": _formula("gap down relation"),
+    "BarsSince": _formula("bars since condition"),
+    "ValueWhen": _formula("last value when condition"),
+    "HighestSince": _formula("highest since condition"),
+    "LowestSince": _formula("lowest since condition"),
+    "SignalDelay": _formula("signal delay"),
+    "Drawdown": _formula("drawdown from cumulative maximum"),
+    "CumulativeMaximum": _library("NumPy", "numpy.maximum.accumulate"),
+    "CumulativeMinimum": _library("NumPy", "numpy.minimum.accumulate"),
+    "RollingCoefficientOfDetermination": _formula("rolling squared correlation"),
+    "ProjectionBands": _formula("rolling projection mean"),
+    "Crossover": _formula("causal crossover"),
+    "Crossunder": _formula("causal crossunder"),
+    "Rising": _formula("period-over-period rising"),
+    "Falling": _formula("period-over-period falling"),
+    "HigherHigh": _formula("higher high relation"),
+    "Lag": _formula("causal lag"),
+    "CumulativeSum": _library("NumPy", "numpy.cumsum"),
+    "CumulativeProduct": _library("NumPy", "numpy.cumprod"),
+    "RollingMode": _formula("rolling mode"),
+    "RollingRank": _formula("rolling percentile rank"),
+    "RollingWinsorize": _formula("rolling winsorize"),
+    "ExponentiallyWeightedVariance": _formula("ewm variance"),
+    "ExponentiallyWeightedStandardDeviation": _formula("ewm standard deviation"),
+    "ExponentiallyWeightedCovariance": _formula("ewm covariance"),
+    "ExponentiallyWeightedCorrelation": _formula("ewm correlation"),
+    "RollingCalmar": _formula("rolling calmar on equity"),
+    "RollingRecoveryFactor": _formula("rolling recovery factor on equity"),
+    "Ichimoku": _formula("causal ichimoku components"),
+    "MathAbs": _library("NumPy", "numpy.abs"),
+    "MathAcosh": _library("NumPy", "numpy.arccosh"),
+    "MathAsinh": _library("NumPy", "numpy.arcsinh"),
+    "MathAtanh": _library("NumPy", "numpy.arctanh"),
+    "MathCbrt": _library("NumPy", "numpy.cbrt"),
+    "MathCot": _formula("numpy.tan reciprocal"),
+    "MathDegrees": _library("NumPy", "numpy.degrees"),
+    "MathLog1p": _library("NumPy", "numpy.log1p"),
+    "MathRadians": _library("NumPy", "numpy.radians"),
+    "SignedPower": _formula("numpy.sign/abs/power"),
 }
 
 NUMPY_DOMAINS = {
@@ -456,8 +468,8 @@ PANDAS_TA_BINDINGS: dict[str, PandasTaBinding] = {
 }
 
 SMC_BINDINGS: dict[str, ExternalBinding] = {
-    "FairValueGap": ExternalBinding("SMC", "smartmoneyconcepts.smc.fvg"),
-    "Sessions": ExternalBinding("SMC", "smartmoneyconcepts.smc.sessions"),
+    "FairValueGap": _library("SMC", "smartmoneyconcepts.smc.fvg"),
+    "Sessions": _library("SMC", "smartmoneyconcepts.smc.sessions"),
 }
 
 # Whole-name replacements for table rows whose class names expand
@@ -654,6 +666,8 @@ class Spec:
     talib_name: str | None  # None => taflow-only
     cls: type | None
     ctor_kwargs: dict = field(default_factory=dict)
+    # TA-Lib parameter name -> constructor keyword of the TAFlow class.
+    talib_parameters: dict[str, str] = field(default_factory=dict)
     series_args: tuple[str, ...] = ()  # extend arg names, in call order
     input_roles: tuple[str, ...] = ()  # TA-Lib roles, same order
     domain: str = "prices"
@@ -744,6 +758,14 @@ class Spec:
         return binding.name if binding else None
 
     @property
+    def oracle_kind(self) -> ReferenceKind | None:
+        """Return whether the selected oracle is a library or a formula."""
+        if self.talib_name:
+            return ReferenceKind.EXTERNAL_LIBRARY
+        binding = self.wickra or self.pandas_ta or self.numpy or self.smc
+        return binding.kind if binding else None
+
+    @property
     def oracle_variant(self) -> str | None:
         """Return a documented semantic difference for the selected oracle."""
         binding = self.wickra or self.pandas_ta or self.numpy or self.smc
@@ -788,6 +810,7 @@ class Spec:
                 )
                 continue
             self.ctor_kwargs[target] = value
+            self.talib_parameters[talib_param] = target
 
     # -- data --------------------------------------------------------------
 
