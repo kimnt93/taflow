@@ -164,7 +164,7 @@ pub(crate) fn ca_shadows_scalar(
 /// otherwise.
 #[inline(always)]
 pub(crate) fn is_near(value: f64, center: f64, tolerance: f64) -> bool {
-    value <= center + tolerance && value >= center - tolerance
+    (value <= center + tolerance) & (value >= center - tolerance)
 }
 
 /// Scores how the body of `first` holds the body of `second`, each as its open
@@ -176,14 +176,9 @@ pub(crate) fn is_near(value: f64, center: f64, tolerance: f64) -> bool {
 pub(crate) fn containment_score(first: (f64, f64), second: (f64, f64)) -> i32 {
     let (top, bottom) = (first.0.max(first.1), first.0.min(first.1));
     let (inner_top, inner_bottom) = (second.0.max(second.1), second.0.min(second.1));
-    let size = if inner_top < top && inner_bottom > bottom {
-        100
-    } else if inner_top <= top && inner_bottom >= bottom {
-        80
-    } else {
-        0
-    };
-    -candle_color(first.0, first.1) * size
+    let inside = (inner_top <= top) & (inner_bottom >= bottom);
+    let strict = (inner_top < top) & (inner_bottom > bottom);
+    -candle_color(first.0, first.1) * (80 * inside as i32 + 20 * strict as i32)
 }
 
 /// Validate OHLC arrays have same length
