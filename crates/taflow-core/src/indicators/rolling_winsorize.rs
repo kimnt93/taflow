@@ -1,5 +1,6 @@
 //! Batch implementation for `rolling_winsorize`.
 
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::{validate_period, validate_quantile};
 
@@ -32,6 +33,7 @@ impl RollingWinsorize {
                 reason: "lower must be <= upper",
             });
         }
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             window: crate::stream::sorted_ring::SortedRing::new(timeperiod),
             lower,

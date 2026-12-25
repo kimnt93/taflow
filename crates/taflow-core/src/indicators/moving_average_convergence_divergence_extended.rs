@@ -7,6 +7,7 @@
 use crate::error::{TaError, TaResult};
 use crate::ma_type::MaType;
 
+use super::input_contract::check_size;
 use crate::indicators::{
     moving_average_convergence_divergence::MovingAverageConvergenceDivergenceValue,
     moving_average_convergence_divergence_helpers::macd_ema_steady_loop,
@@ -45,6 +46,9 @@ impl MovingAverageConvergenceDivergenceExtended {
                 reason: "fastperiod >= 2, slowperiod >= 2, signalperiod >= 1",
             });
         }
+        check_size("fast_period", fastperiod)?;
+        check_size("slow_period", slowperiod)?;
+        check_size("signal_period", signalperiod)?;
         let (fastperiod, fastmatype, slowperiod, slowmatype) = if fastperiod < slowperiod {
             (fastperiod, fastmatype, slowperiod, slowmatype)
         } else {

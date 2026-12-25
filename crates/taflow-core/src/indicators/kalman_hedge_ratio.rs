@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, Infinities};
 use crate::error::{TaError, TaResult};
 
 /// Online Kalman estimate of the hedge ratio `β` in `y = α + β·x + v`.
@@ -47,6 +48,11 @@ impl KalmanHedgeRatio {
                 reason: "must be > 0",
             });
         }
+        check_float(
+            "observation_variance",
+            observation_variance,
+            Infinities::Positive,
+        )?;
         Ok(Self {
             alpha: 0.0,
             beta: 0.0,

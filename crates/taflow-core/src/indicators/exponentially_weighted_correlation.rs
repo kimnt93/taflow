@@ -1,5 +1,6 @@
 //! Stateful exponentially weighted correlation.
 
+use super::input_contract::check_size;
 use super::ExponentiallyWeightedCovariance;
 use crate::error::TaResult;
 
@@ -20,6 +21,7 @@ impl ExponentiallyWeightedCorrelation {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             covariance: ExponentiallyWeightedCovariance::new(timeperiod)?,
             value: None,

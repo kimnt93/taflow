@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 
 /// Borrowed volatility values for every configured intraday time bucket.
@@ -29,6 +30,7 @@ impl IntradayVolatilityProfile {
                 reason: "must be positive",
             });
         }
+        check_size("buckets", buckets)?;
         Ok(Self {
             buckets,
             offset: utc_offset_minutes,

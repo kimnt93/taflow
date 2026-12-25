@@ -1,5 +1,6 @@
 //! Persistent Accumulation/Distribution Oscillator state.
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::{TaError, TaResult};
 use crate::stream::accumulation_distribution_helper::money_flow_volume;
 
@@ -26,6 +27,8 @@ impl AccumulationDistributionOscillator {
                 reason: "both periods must be >= 2",
             });
         }
+        check_size("fastperiod", fast_period)?;
+        check_size("slowperiod", slow_period)?;
         Ok(Self {
             lookback: fast_period.max(slow_period) - 1,
             index: 0,
@@ -77,14 +80,7 @@ impl AccumulationDistributionOscillator {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        for actual in [low.len(), close.len(), volume.len()] {
-            if actual != len {
-                return Err(TaError::LengthMismatch {
-                    expected: len,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(len, [low.len(), close.len(), volume.len()])?;
         if len == 0 {
             return Ok(());
         }

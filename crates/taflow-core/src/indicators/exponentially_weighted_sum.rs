@@ -1,5 +1,6 @@
 //! Causal exponentially weighted moving sum.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::ewm_alpha;
 
@@ -14,6 +15,7 @@ pub struct ExponentiallyWeightedSum {
 impl ExponentiallyWeightedSum {
     /// Create a state using `alpha = 2 / (timeperiod + 1)`.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             decay: 1.0 - ewm_alpha(timeperiod)?,
             value: None,

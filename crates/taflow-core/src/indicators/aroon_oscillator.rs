@@ -1,5 +1,6 @@
 //! Persistent Aroon Oscillator state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::Aroon;
 
@@ -13,6 +14,7 @@ pub struct AroonOscillator {
 impl AroonOscillator {
     /// Create an oscillator with a lookback of at least two bars.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             aroon: Aroon::new(period)?,
             value: None,

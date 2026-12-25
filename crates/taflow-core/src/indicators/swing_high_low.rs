@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::ContiguousWindow;
 use crate::stream::rolling_extrema::{MonotonicMax, MonotonicMin};
@@ -23,6 +24,7 @@ pub struct SwingHighLow {
 impl SwingHighLow {
     pub fn new(length: usize) -> TaResult<Self> {
         crate::stream::operator_states::validate_period(length)?;
+        check_size("swing_length", length)?;
         let capacity = length.saturating_mul(2).saturating_add(1);
         Ok(Self {
             high_extrema: MonotonicMax::new(capacity)?,

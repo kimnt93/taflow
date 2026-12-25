@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::TaResult;
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 use crate::stream::StreamingIndicator;
@@ -15,6 +16,8 @@ pub struct RollingOmegaRatio {
 impl RollingOmegaRatio {
     /// Creates an Omega ratio with a positive rolling period.
     pub fn new(timeperiod: usize, threshold: f64) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
+        check_float("threshold", threshold, Infinities::Both)?;
         Ok(Self {
             values: RollingValues::new(timeperiod)?,
             threshold,

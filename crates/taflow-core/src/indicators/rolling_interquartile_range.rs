@@ -1,5 +1,6 @@
 //! Batch implementation for `rolling_iqr`.
 
+use super::input_contract::check_size;
 use super::RollingQuantile;
 use crate::error::TaResult;
 
@@ -20,6 +21,7 @@ impl RollingInterquartileRange {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             quantile: RollingQuantile::new(timeperiod, 0.25)?,
             value: None,

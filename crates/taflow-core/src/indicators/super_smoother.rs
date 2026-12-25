@@ -1,5 +1,6 @@
 use std::f64::consts::{PI, SQRT_2};
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator};
 
@@ -20,6 +21,7 @@ impl SuperSmoother {
         if period == 0 {
             return Err(invalid_period("period", period, 1));
         }
+        check_size("period", period)?;
         let argument = SQRT_2 * PI / period as f64;
         let a1 = (-argument).exp();
         let c2 = 2.0 * a1 * argument.cos();

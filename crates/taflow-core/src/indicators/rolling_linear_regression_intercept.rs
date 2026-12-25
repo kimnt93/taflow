@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::regression::RegressionCore;
 use crate::stream::StreamingIndicator;
@@ -10,6 +11,7 @@ pub struct RollingLinearRegressionIntercept {
 
 impl RollingLinearRegressionIntercept {
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             core: RegressionCore::new(period)?,
             value: None,

@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator};
 
@@ -17,6 +18,7 @@ impl InstantaneousTrendline {
         if period == 0 {
             return Err(invalid_period("period", period, 1));
         }
+        check_size("period", period)?;
         Ok(Self {
             alpha: 2.0 / (period as f64 + 1.0),
             inputs: [None; 3],

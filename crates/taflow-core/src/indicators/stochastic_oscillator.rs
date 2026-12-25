@@ -4,10 +4,11 @@
 //! warmed value through independently selectable slow-%K and slow-%D moving
 //! averages.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 use crate::indicators::{RollingMaximum, RollingMinimum};
 use crate::ma_type::MaType;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::stream::{
     moving_average_dispatcher::MovingAverageDispatcher, rolling_extrema::holds_nan,
     StreamingIndicator,
@@ -59,6 +60,9 @@ impl StochasticOscillator {
         slowd_period: usize,
         slowd_matype: MaType,
     ) -> TaResult<Self> {
+        check_size("fast_k_period", fastk_period)?;
+        check_size("slow_k_period", slowk_period)?;
+        check_size("slow_d_period", slowd_period)?;
         Ok(Self {
             highest: RollingMaximum::new(fastk_period)?,
             lowest: RollingMinimum::new(fastk_period)?,
@@ -132,12 +136,7 @@ impl StochasticOscillator {
         slowk_out: &mut Vec<f64>,
         slowd_out: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         let n = high.len();
         slowk_out.reserve(n);
         slowd_out.reserve(n);

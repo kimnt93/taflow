@@ -1,6 +1,7 @@
 //! Persistent Accumulation/Distribution state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 use crate::stream::accumulation_distribution_helper::money_flow_volume;
 
 /// Accumulate close-location value multiplied by volume.
@@ -33,14 +34,7 @@ impl AccumulationDistribution {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        for actual in [low.len(), close.len(), volume.len()] {
-            if actual != len {
-                return Err(TaError::LengthMismatch {
-                    expected: len,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(len, [low.len(), close.len(), volume.len()])?;
         let start = output.len();
         output.resize(start + len, 0.0);
         let mut total = self.total;

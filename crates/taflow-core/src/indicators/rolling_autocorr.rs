@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use std::collections::VecDeque;
 
@@ -19,6 +20,7 @@ impl RollingAutocorr {
                 reason: "must be >= 2",
             });
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             values: VecDeque::with_capacity(period),
             period,

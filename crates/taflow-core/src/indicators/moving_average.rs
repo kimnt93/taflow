@@ -6,6 +6,7 @@
 use crate::error::TaResult;
 use crate::ma_type::MaType;
 
+use super::input_contract::check_size;
 use crate::stream::{moving_average_dispatcher::MovingAverageDispatcher, StreamingIndicator};
 
 /// Incremental moving average selected by [`MaType`].
@@ -22,6 +23,7 @@ impl MovingAverage {
     /// Creates a selectable moving average with TA-Lib-compatible defaults at
     /// the binding layer.
     pub fn new(period: usize, ma_type: MaType) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             inner: MovingAverageDispatcher::new(period, ma_type)?,
             value: None,

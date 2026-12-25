@@ -1,5 +1,6 @@
 //! Incremental Ultimate Oscillator (ULTOSC).
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::{TaError, TaResult};
 use crate::stream::Window;
 
@@ -84,6 +85,9 @@ impl UltimateOscillator {
                 reason: "must be >= 1",
             });
         }
+        check_size("timeperiod1", timeperiod1)?;
+        check_size("timeperiod2", timeperiod2)?;
+        check_size("timeperiod3", timeperiod3)?;
         let max_period = timeperiod1.max(timeperiod2).max(timeperiod3);
         let sums = |period| FlowSums {
             period,
@@ -160,12 +164,7 @@ impl UltimateOscillator {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let n = high.len();
-        if n != low.len() || n != close.len() {
-            return Err(TaError::LengthMismatch {
-                expected: n,
-                got: low.len().min(close.len()),
-            });
-        }
+        check_lengths(n, [low.len(), close.len()])?;
         let max_period = self.max_period;
         output.reserve(n);
         // Warm-up prologue. After `max_period + 1` appends both rings hold

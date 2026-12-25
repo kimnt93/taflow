@@ -1,5 +1,6 @@
 //! Stateful exponentially weighted variance.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::ewm_alpha;
 
@@ -22,6 +23,7 @@ impl ExponentiallyWeightedVariance {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             alpha: ewm_alpha(timeperiod)?,
             mean: None,

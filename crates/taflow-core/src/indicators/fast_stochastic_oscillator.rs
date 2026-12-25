@@ -3,10 +3,11 @@
 //! STOCHF maintains rolling high/low extrema for fast %K and feeds that value
 //! into the selected incremental moving average for fast %D.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 use crate::indicators::{RollingMaximum, RollingMinimum};
 use crate::ma_type::MaType;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::stream::{moving_average_dispatcher::MovingAverageDispatcher, StreamingIndicator};
 
 /// One aligned fast %K and fast %D observation.
@@ -48,6 +49,8 @@ pub struct FastStochasticOscillator {
 impl FastStochasticOscillator {
     /// Creates a STOCHF state for the selected fast %D moving-average type.
     pub fn new(fastk_period: usize, fastd_period: usize, fastd_matype: MaType) -> TaResult<Self> {
+        check_size("fast_k_period", fastk_period)?;
+        check_size("fast_d_period", fastd_period)?;
         Ok(Self {
             highest: RollingMaximum::new(fastk_period)?,
             lowest: RollingMinimum::new(fastk_period)?,
@@ -120,12 +123,7 @@ impl FastStochasticOscillator {
         fastk_out: &mut Vec<f64>,
         fastd_out: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         let n = high.len();
         let period = self.highest.period();
         let consumed = self.highest.count();

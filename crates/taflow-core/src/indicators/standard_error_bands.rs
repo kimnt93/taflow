@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 use crate::stream::invalid_period;
@@ -33,6 +34,7 @@ impl StandardErrorBands {
                 reason: "must be finite and positive",
             });
         }
+        check_size("period", period)?;
         let n = period as f64;
         Ok(Self {
             period,

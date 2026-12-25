@@ -1,5 +1,6 @@
 //! Batch implementation for `rolling_rank`.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::validate_period;
 use std::collections::VecDeque;
@@ -23,6 +24,7 @@ impl RollingRank {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: VecDeque::with_capacity(timeperiod),
             timeperiod,

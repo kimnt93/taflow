@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 use crate::stream::StreamingIndicator;
@@ -13,6 +14,7 @@ pub struct RollingMedianAbsoluteDeviation {
 impl RollingMedianAbsoluteDeviation {
     /// Create a rolling MAD state with a non-zero `period`.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("period", period)?;
         Ok(Self {
             values: RollingValues::new(period)?,
             scratch: Vec::with_capacity(period),

@@ -1,5 +1,6 @@
 //! Persistent Intraday Momentum Index state.
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::TaResult;
 use crate::stream::{invalid_period, Window};
 
@@ -18,6 +19,7 @@ impl IntradayMomentumIndex {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             gains: Window::new(period)?,
             losses: Window::new(period)?,
@@ -59,12 +61,7 @@ impl IntradayMomentumIndex {
         close: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if open.len() != close.len() {
-            return Err(crate::error::TaError::LengthMismatch {
-                expected: open.len(),
-                got: close.len(),
-            });
-        }
+        check_lengths(open.len(), [close.len()])?;
         for (&open, &close) in open.iter().zip(close) {
             output.push(self.append(open, close).unwrap_or(f64::NAN));
         }

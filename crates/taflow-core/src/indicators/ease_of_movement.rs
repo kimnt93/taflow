@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::validate_period;
 use std::collections::VecDeque;
@@ -25,6 +26,7 @@ impl EaseOfMovement {
                 reason: "must be finite and > 0",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             divisor,

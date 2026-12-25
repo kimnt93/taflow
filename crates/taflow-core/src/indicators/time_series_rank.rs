@@ -1,5 +1,6 @@
 //! Persistent WorldQuant Alpha101 time-series rank state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::RollingRank;
 use crate::stream::StreamingIndicator;
@@ -13,6 +14,7 @@ pub struct TimeSeriesRank {
 impl TimeSeriesRank {
     /// Construct a validated trailing-rank state.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             inner: RollingRank::new(timeperiod)?,
         })

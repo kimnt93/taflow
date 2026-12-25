@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::indicators::AverageTrueRange;
 use crate::stream::operator_states::*;
@@ -53,6 +54,8 @@ impl EqualHighsLows {
                 reason: "must be between 0 and 1",
             });
         }
+        check_size("eq_len", eq_len)?;
+        check_size("atr_period", atr_period)?;
         Ok(Self {
             atr: AverageTrueRange::new(atr_period)?,
             swing: SwingHighLow::new(eq_len)?,

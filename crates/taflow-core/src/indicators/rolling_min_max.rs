@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::rolling_extrema::RollingExtrema;
 use crate::stream::vhgw;
@@ -16,6 +17,7 @@ pub struct RollingMinMax {
 
 impl RollingMinMax {
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             extrema: RollingExtrema::new(period)?,
             value: None,

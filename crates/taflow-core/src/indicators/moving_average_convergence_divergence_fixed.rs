@@ -5,6 +5,7 @@
 
 use crate::error::{TaError, TaResult};
 
+use super::input_contract::check_size;
 use super::moving_average_convergence_divergence::MovingAverageConvergenceDivergenceValue;
 use crate::indicators::moving_average_convergence_divergence_helpers::macd_ema_steady_loop;
 
@@ -41,6 +42,7 @@ impl MovingAverageConvergenceDivergenceFixed {
                 reason: "must be >= 1",
             });
         }
+        check_size("signal_period", signal_period)?;
         Ok(Self {
             signal_period,
             warmup: Vec::with_capacity(Self::SLOW_PERIOD),

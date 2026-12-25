@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::RollingSum;
 use crate::stream::operator_states::*;
@@ -42,6 +43,7 @@ impl Vortex {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("window", period)?;
         Ok(Self {
             previous_close: None,
             previous_low: None,

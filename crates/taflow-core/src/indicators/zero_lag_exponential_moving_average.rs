@@ -1,5 +1,6 @@
 //! Persistent zero-lag exponential moving average state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::validate_period;
 use std::collections::VecDeque;
@@ -25,6 +26,7 @@ impl ZeroLagExponentialMovingAverage {
     ///
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             values: VecDeque::with_capacity((period / 2).max(1) + 1),
             period,

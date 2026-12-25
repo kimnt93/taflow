@@ -1,5 +1,6 @@
 //! Batch implementation for `rolling_zscore`.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
 use std::collections::VecDeque;
@@ -31,6 +32,7 @@ impl RollingZScore {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: VecDeque::with_capacity(timeperiod),
             timeperiod,

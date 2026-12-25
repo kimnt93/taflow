@@ -1,5 +1,6 @@
 //! Persistent true strength index state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::{operator_states::validate_period, StreamingIndicator};
@@ -24,6 +25,8 @@ impl TrueStrengthIndex {
     pub fn new(fast: usize, slow: usize) -> TaResult<Self> {
         validate_period(fast)?;
         validate_period(slow)?;
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
         Ok(Self {
             previous: None,
             long_momentum: ExponentialMovingAverage::new(slow)?,

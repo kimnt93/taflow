@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::operator_states::validate_period;
 use crate::stream::Window;
 
@@ -22,6 +23,7 @@ impl RollingSkew {
     /// Create a state with a positive trailing period.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: Window::new(timeperiod)?,
             timeperiod,

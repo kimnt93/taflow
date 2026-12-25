@@ -7,6 +7,7 @@ use multiversion::multiversion;
 
 use crate::error::{TaError, TaResult};
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::StreamingIndicator;
 
@@ -75,6 +76,8 @@ impl TripleExponentialAverage {
                 reason: "must be >= 2 for TripleExponentialAverage",
             });
         }
+        check_size("timeperiod", period)?;
+        check_float("volume_factor", v_factor, Infinities::Refused)?;
         let v2 = v_factor * v_factor;
         let v3 = v2 * v_factor;
         Ok(Self {

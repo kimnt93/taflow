@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use std::collections::VecDeque;
 
@@ -23,6 +24,7 @@ impl RollingCovariance {
                 reason: "must be >= 2",
             });
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             previous: None,

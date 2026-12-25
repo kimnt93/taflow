@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 
@@ -25,6 +26,7 @@ impl TimeOfDayReturnProfile {
         if buckets == 0 {
             return Err(invalid_period("buckets", buckets, 1));
         }
+        check_size("buckets", buckets)?;
         Ok(Self {
             buckets,
             offset_minutes: utc_offset_minutes,

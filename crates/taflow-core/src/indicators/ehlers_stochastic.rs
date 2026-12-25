@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::RoofingFilter;
 use crate::stream::{invalid_period, StreamingIndicator};
@@ -20,6 +21,7 @@ impl EhlersStochastic {
         if period == 0 {
             return Err(invalid_period("period", period, 1));
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             roofing: RoofingFilter::new(10, 48)?,

@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::{validate_period, StreamingIndicator};
@@ -17,6 +18,8 @@ impl ChaikinVolatility {
     pub fn new(ema_period: usize, roc_period: usize) -> TaResult<Self> {
         validate_period(ema_period)?;
         validate_period(roc_period)?;
+        check_size("timeperiod", ema_period)?;
+        check_size("roc_period", roc_period)?;
         Ok(Self {
             spread_average: ExponentialMovingAverage::new(ema_period)?,
             roc_period,

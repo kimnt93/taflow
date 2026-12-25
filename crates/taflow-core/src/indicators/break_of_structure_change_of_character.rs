@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::*;
 use std::collections::VecDeque;
@@ -35,6 +36,7 @@ impl BreakOfStructureChangeOfCharacter {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(swing_length: usize) -> TaResult<Self> {
+        check_size("swing_length", swing_length)?;
         Ok(Self {
             swing: SwingHighLow::new(swing_length)?,
             swings: VecDeque::with_capacity(4),

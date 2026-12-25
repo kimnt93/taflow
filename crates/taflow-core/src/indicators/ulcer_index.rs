@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{validate_period, MonotonicMax};
 use std::collections::VecDeque;
@@ -16,6 +17,7 @@ impl UlcerIndex {
     /// Create an Ulcer Index with the requested trailing period.
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             maximum: MonotonicMax::new(period)?,

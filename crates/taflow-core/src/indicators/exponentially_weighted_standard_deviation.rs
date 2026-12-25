@@ -1,6 +1,7 @@
 //! Stateful exponentially weighted standard deviation.
 
 use super::exponentially_weighted_variance::ExponentiallyWeightedVariance;
+use super::input_contract::check_size;
 use crate::error::TaResult;
 
 #[derive(Debug, Clone)]
@@ -20,6 +21,7 @@ impl ExponentiallyWeightedStandardDeviation {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             variance: ExponentiallyWeightedVariance::new(timeperiod)?,
             value: None,

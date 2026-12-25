@@ -1,5 +1,6 @@
 //! Incremental volume oscillator.
 
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::RollingMean;
 
@@ -25,6 +26,8 @@ impl VolumeOscillator {
                 reason: "must satisfy 1 <= fast < slow",
             });
         }
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
 
         Ok(Self {
             fast_average: RollingMean::new(fast)?,

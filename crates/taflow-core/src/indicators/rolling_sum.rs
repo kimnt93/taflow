@@ -1,5 +1,6 @@
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::{StreamingIndicator, Window};
 
 /// Stateful rolling sum.
@@ -30,6 +31,7 @@ pub struct RollingSum {
 impl RollingSum {
     /// Create an empty rolling-sum state for the requested window length.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             window: Window::new(period)?,

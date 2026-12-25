@@ -1,5 +1,6 @@
 use std::f64::consts::PI;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::SuperSmoother;
 use crate::stream::{invalid_period, StreamingIndicator};
@@ -21,8 +22,14 @@ impl RoofingFilter {
             return Err(invalid_period("low_period", low_period, 1));
         }
         if high_period <= low_period {
-            return Err(invalid_period("high_period", high_period, low_period + 1));
+            return Err(invalid_period(
+                "high_period",
+                high_period,
+                low_period.saturating_add(1),
+            ));
         }
+        check_size("low_period", low_period)?;
+        check_size("high_period", high_period)?;
         let argument = 2.0 * PI / high_period as f64;
         Ok(Self {
             alpha: (argument.cos() + argument.sin() - 1.0) / argument.cos(),

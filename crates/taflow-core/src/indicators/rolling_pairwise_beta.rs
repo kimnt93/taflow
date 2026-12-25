@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 
@@ -22,6 +23,7 @@ impl RollingPairwiseBeta {
         if period < 2 {
             return Err(invalid_period("period", period, 2));
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             previous: None,

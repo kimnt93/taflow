@@ -1,5 +1,6 @@
 //! Persistent rolling midpoint state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::vhgw;
 use crate::stream::RollingExtrema;
@@ -17,6 +18,7 @@ pub struct RollingMidpoint {
 impl RollingMidpoint {
     /// Creates a rolling midpoint state with the validated lookback period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             extrema: RollingExtrema::new(period)?,
             value: None,

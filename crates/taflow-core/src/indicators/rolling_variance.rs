@@ -1,5 +1,6 @@
 //! Stateful TA-Lib-order rolling population variance.
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::TaResult;
 use crate::stream::{StreamingIndicator, Window};
 
@@ -55,6 +56,8 @@ impl RollingVariance {
         if period < 2 {
             return Err(crate::stream::invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
+        check_float("nbdev", _nbdev, Infinities::Both)?;
         Ok(Self {
             period,
             period_f: period as f64,

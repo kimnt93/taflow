@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
 use crate::stream::StreamingIndicator;
@@ -17,6 +18,7 @@ impl DetrendedPriceOscillator {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("period", period)?;
         Ok(Self {
             sma: SimpleMovingAverage::new(period)?,
             delay: Window::new(period / 2 + 1)?,

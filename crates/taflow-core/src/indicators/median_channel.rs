@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::sorted_ring::SortedRing;
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,6 +30,7 @@ impl MedianChannel {
                 reason: "must be finite and positive",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             window: SortedRing::new(period),
             deviations: Vec::with_capacity(period),

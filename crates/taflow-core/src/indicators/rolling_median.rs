@@ -1,5 +1,6 @@
 //! Rolling median state.
 
+use super::input_contract::check_size;
 use crate::stream::operator_states::validate_period;
 use crate::stream::sorted_ring::SortedRing;
 use crate::stream::StreamingIndicator;
@@ -21,6 +22,7 @@ impl RollingMedian {
     /// Creates an empty rolling-median state.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             window: SortedRing::new(timeperiod),
             timeperiod,

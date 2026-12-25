@@ -1,5 +1,6 @@
 //! Causal logarithmic-return state.
 
+use super::input_contract::check_size;
 use crate::{indicators::Lag, stream::StreamingIndicator, TaResult};
 
 /// Computes `ln(x_t / x_(t-n))` with causal warm-up.
@@ -16,6 +17,7 @@ pub struct LogReturn {
 impl LogReturn {
     /// Creates a logarithmic-return state with the requested lag.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             lag: Lag::new(timeperiod)?,
             value: None,

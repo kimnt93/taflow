@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::rolling_extrema::{tracked_index_rescan_into, MonotonicArgmax, MonotonicArgmin};
 
@@ -29,6 +30,7 @@ fn whole(index: f64) -> usize {
 
 impl RollingMinMaxIndex {
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             maximum: MonotonicArgmax::new(period)?,
             minimum: MonotonicArgmin::new(period)?,

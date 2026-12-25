@@ -6,6 +6,7 @@
 use crate::error::TaResult;
 use crate::ma_type::MaType;
 
+use super::input_contract::check_size;
 use crate::indicators::{FastStochasticOscillator, RelativeStrengthIndex};
 use crate::stream::StreamingIndicator;
 
@@ -43,6 +44,9 @@ impl StochasticRelativeStrengthIndex {
         fastd_period: usize,
         fastd_matype: MaType,
     ) -> TaResult<Self> {
+        check_size("time_period", timeperiod)?;
+        check_size("fast_k_period", fastk_period)?;
+        check_size("fast_d_period", fastd_period)?;
         Ok(Self {
             rsi: RelativeStrengthIndex::new(timeperiod)?,
             stochastic: FastStochasticOscillator::new(fastk_period, fastd_period, fastd_matype)?,

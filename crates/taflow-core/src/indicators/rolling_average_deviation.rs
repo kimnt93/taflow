@@ -1,5 +1,6 @@
 //! Stateful Average Deviation (`AVGDEV`).
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator, Window};
 
@@ -30,6 +31,7 @@ impl RollingAverageDeviation {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             window: Window::new(period)?,

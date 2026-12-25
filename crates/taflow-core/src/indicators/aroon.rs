@@ -1,6 +1,7 @@
 //! Persistent Aroon state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
 use crate::stream::{
     aroon_rescan::aroon_rescan, invalid_period, rolling_extrema::holds_nan, MonotonicMax,
     MonotonicMin,
@@ -32,6 +33,7 @@ impl Aroon {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             inverse_period: 100.0 / period as f64,
@@ -70,7 +72,8 @@ impl Aroon {
         down_output: &mut Vec<f64>,
         up_output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        let length = self.validate_lengths(high, low)?;
+        let length = high.len();
+        check_lengths(length, [low.len()])?;
         if self.goes_bar_by_bar(high, low) {
             down_output.reserve(length);
             up_output.reserve(length);
@@ -121,7 +124,8 @@ impl Aroon {
         low: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        let length = self.validate_lengths(high, low)?;
+        let length = high.len();
+        check_lengths(length, [low.len()])?;
         if self.goes_bar_by_bar(high, low) {
             output.reserve(length);
             for index in 0..length {
@@ -157,16 +161,6 @@ impl Aroon {
     fn goes_bar_by_bar(&self, high: &[f64], low: &[f64]) -> bool {
         let starts_a_run = self.index == 0 && high.len() > self.period;
         !starts_a_run || holds_nan(high) || holds_nan(low)
-    }
-
-    fn validate_lengths(&self, high: &[f64], low: &[f64]) -> TaResult<usize> {
-        if high.len() != low.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len(),
-            });
-        }
-        Ok(high.len())
     }
 
     fn finish_bulk_run(&mut self, high: &[f64], low: &[f64]) {

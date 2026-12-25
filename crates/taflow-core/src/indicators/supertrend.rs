@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
 
@@ -59,6 +60,8 @@ impl Supertrend {
                 reason: "must be > 0",
             });
         }
+        check_size("timeperiod", period)?;
+        check_float("multiplier", multiplier, Infinities::Refused)?;
         Ok(Self {
             period,
             multiplier,

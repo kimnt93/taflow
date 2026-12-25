@@ -1,5 +1,6 @@
 //! Batch implementation for `rolling_quantile`.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{validate_period, validate_quantile};
 
@@ -24,6 +25,7 @@ impl RollingQuantile {
     pub fn new(timeperiod: usize, quantile: f64) -> TaResult<Self> {
         validate_period(timeperiod)?;
         validate_quantile(quantile)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             window: crate::stream::sorted_ring::SortedRing::new(timeperiod),
             timeperiod,

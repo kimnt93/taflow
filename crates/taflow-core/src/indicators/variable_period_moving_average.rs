@@ -3,6 +3,7 @@
 use crate::error::{TaError, TaResult};
 use crate::ma_type::MaType;
 
+use super::input_contract::{check_computed_size, check_lengths, check_size, LARGEST_TOTAL};
 use crate::stream::moving_average_dispatcher::MovingAverageDispatcher;
 
 /// One configured moving-average state and the global bar where it starts.
@@ -41,6 +42,18 @@ impl VariablePeriodMovingAverage {
                 reason: "min_period >= 1 and max_period >= min_period required",
             });
         }
+        check_size("min_period", min_period)?;
+        check_size("max_period", max_period)?;
+        // One state per period, and each keeps a window of its period.
+        check_computed_size(
+            "min_period/max_period",
+            format_args!("{min_period}/{max_period}"),
+            "the periods from min_period to max_period must add up to <= 134217728",
+            (min_period + max_period)
+                .checked_mul(max_period - min_period + 1)
+                .map(|twice| twice / 2),
+            LARGEST_TOTAL,
+        )?;
 
         let lookback = average_type.lookback(max_period);
         let mut states = Vec::with_capacity(max_period - min_period + 1);
@@ -102,12 +115,7 @@ impl VariablePeriodMovingAverage {
         periods: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if input.len() != periods.len() {
-            return Err(TaError::LengthMismatch {
-                expected: input.len(),
-                got: periods.len(),
-            });
-        }
+        check_lengths(input.len(), [periods.len()])?;
         if input.is_empty() {
             return Ok(());
         }

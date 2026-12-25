@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::rolling_extrema::{tracked_index_rescan_into, MonotonicArgmin};
 use crate::stream::StreamingIndicator;
 
@@ -15,6 +16,7 @@ pub struct RollingMinimumIndex {
 impl RollingMinimumIndex {
     /// Create a rolling minimum-index state with a positive period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             extrema: MonotonicArgmin::new(period)?,
             value: None,

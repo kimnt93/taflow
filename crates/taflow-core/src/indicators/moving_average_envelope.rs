@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 
@@ -27,6 +28,7 @@ impl MovingAverageEnvelope {
                 reason: "must be finite and positive",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             percent,

@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::SwingHighLow;
 
@@ -23,6 +24,7 @@ pub struct Retracements {
 
 impl Retracements {
     pub fn new(swing_length: usize) -> TaResult<Self> {
+        check_size("swing_length", swing_length)?;
         Ok(Self {
             swing: SwingHighLow::new(swing_length)?,
             last_high: None,

@@ -1,5 +1,6 @@
 //! Persistent Awesome Oscillator state.
 
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::{validate_period, ContiguousWindow};
 
@@ -22,6 +23,8 @@ impl AwesomeOscillator {
                 reason: "fast must be <= slow",
             });
         }
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
         Ok(Self {
             fast,
             slow,

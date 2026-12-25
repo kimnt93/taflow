@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::{TaError, TaResult};
 use crate::indicators::AverageTrueRange;
 use crate::stream::operator_states::*;
@@ -67,6 +68,10 @@ impl OrderBlock {
                 reason: "must be >= 0",
             });
         }
+        check_size("swing_length", swing_length)?;
+        check_size("internal_length", internal_length)?;
+        check_size("atr_period", atr_period)?;
+        check_float("threshold", threshold, Infinities::Positive)?;
         Ok(Self {
             atr: AverageTrueRange::new(atr_period)?,
             internal: SwingHighLow::new(internal_length)?,

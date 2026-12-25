@@ -3,6 +3,9 @@
 //! SAREXT preserves TA-Lib's signed output, optional starting direction,
 //! reversal offset, and independent long/short acceleration schedules.
 
+use super::input_contract::{check_float, check_lengths, Infinities};
+use crate::error::TaResult;
+
 /// Incremental extended Parabolic SAR with a one-bar lookback.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `ParabolicSarExtended`.
@@ -31,9 +34,91 @@ pub struct ParabolicSarExtended {
 }
 
 impl ParabolicSarExtended {
+    /// Creates an extended SAR state with TA-Lib's complete parameter surface.
+    ///
+    /// Returns an error for NaN, for negative infinity and for an infinite
+    /// `offset_on_reverse`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_new(
+        start_value: f64,
+        offset_on_reverse: f64,
+        acceleration_init_long: f64,
+        acceleration_long: f64,
+        acceleration_max_long: f64,
+        acceleration_init_short: f64,
+        acceleration_short: f64,
+        acceleration_max_short: f64,
+    ) -> TaResult<Self> {
+        check_float("start_value", start_value, Infinities::Positive)?;
+        check_float("offset_on_reverse", offset_on_reverse, Infinities::Refused)?;
+        check_float(
+            "acceleration_init_long",
+            acceleration_init_long,
+            Infinities::Positive,
+        )?;
+        check_float("acceleration_long", acceleration_long, Infinities::Positive)?;
+        check_float(
+            "acceleration_max_long",
+            acceleration_max_long,
+            Infinities::Positive,
+        )?;
+        check_float(
+            "acceleration_init_short",
+            acceleration_init_short,
+            Infinities::Positive,
+        )?;
+        check_float(
+            "acceleration_short",
+            acceleration_short,
+            Infinities::Positive,
+        )?;
+        check_float(
+            "acceleration_max_short",
+            acceleration_max_short,
+            Infinities::Positive,
+        )?;
+        Ok(Self::with_parameters(
+            start_value,
+            offset_on_reverse,
+            acceleration_init_long,
+            acceleration_long,
+            acceleration_max_long,
+            acceleration_init_short,
+            acceleration_short,
+            acceleration_max_short,
+        ))
+    }
+
     /// Creates a SAREXT state with TA-Lib's complete parameter surface.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_new`, which refuses NaN and an infinity without a defined result"
+    )]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
+        start_value: f64,
+        offset_on_reverse: f64,
+        acceleration_init_long: f64,
+        acceleration_long: f64,
+        acceleration_max_long: f64,
+        acceleration_init_short: f64,
+        acceleration_short: f64,
+        acceleration_max_short: f64,
+    ) -> Self {
+        Self::with_parameters(
+            start_value,
+            offset_on_reverse,
+            acceleration_init_long,
+            acceleration_long,
+            acceleration_max_long,
+            acceleration_init_short,
+            acceleration_short,
+            acceleration_max_short,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn with_parameters(
         start_value: f64,
         offset_on_reverse: f64,
         acceleration_init_long: f64,
@@ -191,8 +276,16 @@ impl ParabolicSarExtended {
     /// warm-up prologue from a monomorphic steady loop, keeps recurrence fields
     /// in locals, and writes state back once. Its statement order matches
     /// `append`, leaving outputs and exit state bit-identical to scalar replay.
-    pub fn extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut Vec<f64>) {
-        let len = high.len().min(low.len());
+    ///
+    /// Inputs of different length are refused, and nothing changes.
+    pub fn try_extend_slice_into(
+        &mut self,
+        high: &[f64],
+        low: &[f64],
+        output: &mut Vec<f64>,
+    ) -> TaResult<()> {
+        let len = high.len();
+        check_lengths(len, [low.len()])?;
         let output_start = output.len();
         output.resize(output_start + len, f64::NAN);
         let mut index = 0;
@@ -201,7 +294,7 @@ impl ParabolicSarExtended {
             index += 1;
         }
         if index == len {
-            return;
+            return Ok(());
         }
 
         let offset_on_reverse = self.offset_on_reverse;
@@ -281,11 +374,23 @@ impl ParabolicSarExtended {
         self.previous_high = previous_high;
         self.previous_low = previous_low;
         self.value = Some(value);
+        Ok(())
+    }
+
+    /// Cuts the inputs to the shortest one and forwards them, as version 0.1 did.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_extend_slice_into`, which refuses inputs of different length"
+    )]
+    pub fn extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut Vec<f64>) {
+        let len = high.len().min(low.len());
+        self.try_extend_slice_into(&high[..len], &low[..len], output)
+            .expect("the inputs are cut to one length");
     }
 }
 
 impl Default for ParabolicSarExtended {
     fn default() -> Self {
-        Self::new(0.0, 0.0, 0.02, 0.02, 0.2, 0.02, 0.02, 0.2)
+        Self::with_parameters(0.0, 0.0, 0.02, 0.02, 0.2, 0.02, 0.02, 0.2)
     }
 }

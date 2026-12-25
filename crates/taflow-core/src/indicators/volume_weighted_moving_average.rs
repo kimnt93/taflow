@@ -1,5 +1,6 @@
 //! Persistent volume-weighted moving average state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::{validate_period, ContiguousWindow};
 
@@ -13,6 +14,7 @@ pub struct VolumeWeightedMovingAverage {
 impl VolumeWeightedMovingAverage {
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             prices: ContiguousWindow::new(period),
             volumes: ContiguousWindow::new(period),

@@ -1,5 +1,6 @@
 //! Stateful SSL Channel.
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::TaResult;
 use std::collections::VecDeque;
 
@@ -25,6 +26,7 @@ impl SmoothedTrendChannel {
         if period < 1 {
             return Err(crate::indicators::invalid_period("length", period, 1));
         }
+        check_size("length", period)?;
         Ok(Self {
             period,
             highs: VecDeque::with_capacity(period),
@@ -80,12 +82,7 @@ impl SmoothedTrendChannel {
         lower: &mut Vec<f64>,
         upper: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(crate::error::TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().max(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         lower.reserve(high.len());
         upper.reserve(high.len());
         for ((&high, &low), &close) in high.iter().zip(low).zip(close) {

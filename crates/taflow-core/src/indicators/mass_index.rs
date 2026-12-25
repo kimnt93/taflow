@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::{ExponentialMovingAverage, RollingSum};
 use crate::stream::{validate_period, StreamingIndicator};
@@ -25,6 +26,8 @@ impl MassIndex {
     pub fn new(ema_period: usize, sum_period: usize) -> TaResult<Self> {
         validate_period(ema_period)?;
         validate_period(sum_period)?;
+        check_size("ema_period", ema_period)?;
+        check_size("sum_period", sum_period)?;
         Ok(Self {
             ema_range: ExponentialMovingAverage::new(ema_period)?,
             ema_signal: ExponentialMovingAverage::new(ema_period)?,

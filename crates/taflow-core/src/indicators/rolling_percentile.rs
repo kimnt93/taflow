@@ -2,6 +2,7 @@
 
 use crate::error::{TaError, TaResult};
 
+use super::input_contract::check_size;
 use super::RollingQuantile;
 use crate::stream::StreamingIndicator;
 
@@ -23,6 +24,7 @@ impl RollingPercentile {
                 reason: "must be between 0 and 100",
             });
         }
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             quantile: RollingQuantile::new(timeperiod, percentile / 100.0)?,
             percentile,

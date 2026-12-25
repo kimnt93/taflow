@@ -1,5 +1,6 @@
 //! Persistent rolling Sharpe ratio state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::validate_period;
 use std::collections::VecDeque;
@@ -14,6 +15,7 @@ pub struct RollingSharpe {
 impl RollingSharpe {
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: VecDeque::with_capacity(timeperiod),
             timeperiod,

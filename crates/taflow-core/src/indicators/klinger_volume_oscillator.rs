@@ -1,3 +1,4 @@
+use super::input_contract::{check_lengths, check_size};
 use super::invalid_period;
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
@@ -39,6 +40,9 @@ impl KlingerVolumeOscillator {
                 reason: "must be less than slow",
             });
         }
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
+        check_size("signal", signal)?;
         Ok(Self {
             previous_measurement: None,
             trend: 0,
@@ -119,12 +123,7 @@ impl KlingerVolumeOscillator {
         oscillator: &mut Vec<f64>,
         signal: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() || high.len() != volume.len() {
-            return Err(crate::error::TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().max(close.len()).max(volume.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len(), volume.len()])?;
         for (((&high, &low), &close), &volume) in high.iter().zip(low).zip(close).zip(volume) {
             self.append(high, low, close, volume);
             let (oscillator_value, signal_value) = self.outputs();

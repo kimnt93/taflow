@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 
@@ -37,6 +38,7 @@ impl DoubleBollingerBands {
                 reason: "must be finite and greater than inner_multiplier",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             inner_multiplier,

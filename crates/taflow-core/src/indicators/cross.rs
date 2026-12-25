@@ -1,6 +1,7 @@
 //! Persistent `Cross` state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `Cross`.
@@ -48,12 +49,7 @@ impl Cross {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = left.len();
-        if right.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: right.len(),
-            });
-        }
+        check_lengths(len, [right.len()])?;
         if len == 0 {
             return Ok(());
         }

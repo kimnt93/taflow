@@ -1,5 +1,6 @@
 //! Persistent Arnaud Legoux moving average state.
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::validate_period;
 use std::collections::VecDeque;
@@ -28,6 +29,8 @@ impl ArnaudLegouxMovingAverage {
                 reason: "offset must be 0..1 and sigma must be positive",
             });
         }
+        check_size("timeperiod", period)?;
+        check_float("sigma", sigma, Infinities::Refused)?;
         let m = offset * (period - 1) as f64;
         let scale = period as f64 / sigma;
         let denominator = 2.0 * scale * scale;

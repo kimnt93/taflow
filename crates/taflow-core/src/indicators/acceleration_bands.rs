@@ -5,6 +5,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::stream::{invalid_period, SimpleMovingAverage, StreamingIndicator};
 
 /// One aligned upper, middle, and lower Acceleration Bands observation.
@@ -38,6 +39,7 @@ impl AccelerationBands {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("period", period)?;
         Ok(Self {
             upper: SimpleMovingAverage::new(period)?,
             middle: SimpleMovingAverage::new(period)?,
@@ -81,12 +83,7 @@ impl AccelerationBands {
         middle_out: &mut Vec<f64>,
         lower_out: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(crate::TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         let n = high.len();
         if n == 0 {
             return Ok(());

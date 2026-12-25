@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 
@@ -20,6 +21,7 @@ impl TwiggsMoneyFlow {
         if period == 0 {
             return Err(invalid_period("period", period, 1));
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             previous_close: None,

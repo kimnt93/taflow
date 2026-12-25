@@ -1,5 +1,6 @@
 //! Persistent rolling maximum drawdown state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::validate_period;
 use crate::stream::StreamingIndicator;
@@ -72,6 +73,7 @@ impl RollingMaximumDrawdown {
     /// Create a state with a positive trailing-window period.
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         let tree_base = period.next_power_of_two();
         Ok(Self {
             period,

@@ -1,3 +1,4 @@
+use super::input_contract::{check_computed_size, check_size, LARGEST_TOTAL};
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 use std::collections::VecDeque;
@@ -35,11 +36,22 @@ impl RollingCointegration {
     /// `period` must be at least `2 * augmented_dickey_fuller_lags + 4` so the
     /// ADF regression retains a residual degree of freedom.
     pub fn new(period: usize, augmented_dickey_fuller_lags: usize) -> TaResult<Self> {
-        let minimum = 2 * augmented_dickey_fuller_lags + 4;
+        let minimum = augmented_dickey_fuller_lags
+            .saturating_mul(2)
+            .saturating_add(4);
         if period < minimum {
             return Err(invalid_period("period", period, minimum));
         }
+        check_size("augmented_dickey_fuller_lags", augmented_dickey_fuller_lags)?;
+        check_size("period", period)?;
         let dimension = augmented_dickey_fuller_lags + 1;
+        check_computed_size(
+            "augmented_dickey_fuller_lags",
+            augmented_dickey_fuller_lags,
+            "(augmented_dickey_fuller_lags + 1)^2 must be <= 134217728",
+            dimension.checked_mul(dimension),
+            LARGEST_TOTAL,
+        )?;
         Ok(Self {
             period,
             augmented_dickey_fuller_lags,

@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::RollingSum;
 use crate::stream::operator_states::*;
@@ -23,6 +24,7 @@ impl ChaikinMoneyFlow {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("period", period)?;
         Ok(Self {
             mfv: RollingSum::new(period)?,
             volume: RollingSum::new(period)?,

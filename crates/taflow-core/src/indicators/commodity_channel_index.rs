@@ -4,8 +4,9 @@
 //! bounded window scan. The state retains no full price history and continues
 //! from each appended HLC bar without replaying earlier input.
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::stream::{invalid_period, Window};
 
 /// Reseed cadence for the sliding typical-price sum, in absolute appends.
@@ -56,6 +57,7 @@ impl CommodityChannelIndex {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             window: Window::new(period)?,
@@ -112,12 +114,7 @@ impl CommodityChannelIndex {
         low: &[f64],
         close: &[f64],
     ) -> TaResult<Vec<Option<f64>>> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         Ok(high
             .iter()
             .zip(low)

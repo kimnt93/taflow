@@ -5,6 +5,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::stream::directional::DirectionalMovement;
 
 /// Incremental ADX with TA-Lib-compatible seeding and lookback.
@@ -25,6 +26,7 @@ pub struct AverageDirectionalIndex {
 impl AverageDirectionalIndex {
     /// Creates an ADX state with a period of at least two bars.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("period", period)?;
         Ok(Self {
             period,
             period_f: period as f64,
@@ -55,14 +57,17 @@ impl AverageDirectionalIndex {
     /// TR/+DM/-DM recurrences and the ADX recurrence in one loop with all
     /// scalar states held in locals, writing NaN during warm-up. Bit-identical
     /// to per-bar [`Self::append`] in outputs and post-run streaming state.
-    pub fn extend_slices_into(
+    ///
+    /// Inputs of different length are refused, and nothing changes.
+    pub fn try_extend_slices_into(
         &mut self,
         high: &[f64],
         low: &[f64],
         close: &[f64],
         output: &mut Vec<f64>,
-    ) {
-        let len = high.len().min(low.len()).min(close.len());
+    ) -> TaResult<()> {
+        let len = high.len();
+        check_lengths(len, [low.len(), close.len()])?;
         output.reserve(len);
         let mut index = 0;
         // Warm-up prologue: per-bar appends until the ADX seed is emitted.
@@ -74,7 +79,7 @@ impl AverageDirectionalIndex {
             index += 1;
         }
         if index == len {
-            return;
+            return Ok(());
         }
 
         let pf = self.period_f;
@@ -124,6 +129,24 @@ impl AverageDirectionalIndex {
         self.directional.minus_dm = smoothed_mdm;
         self.directional.index += len - index;
         self.value = Some(adx);
+        Ok(())
+    }
+
+    /// Cuts the inputs to the shortest one and forwards them, as version 0.1 did.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_extend_slices_into`, which refuses inputs of different length"
+    )]
+    pub fn extend_slices_into(
+        &mut self,
+        high: &[f64],
+        low: &[f64],
+        close: &[f64],
+        output: &mut Vec<f64>,
+    ) {
+        let len = high.len().min(low.len()).min(close.len());
+        self.try_extend_slices_into(&high[..len], &low[..len], &close[..len], output)
+            .expect("the inputs are cut to one length");
     }
 
     /// Returns the latest warmed output.

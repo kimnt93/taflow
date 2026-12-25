@@ -16,7 +16,8 @@ fn scalar_bulk_and_reset_are_invariant() {
         .collect();
     let mut bulk = AverageDirectionalIndex::new(14).unwrap();
     let mut bulk_out = Vec::new();
-    bulk.extend_slices_into(&high, &low, &close, &mut bulk_out);
+    bulk.try_extend_slices_into(&high, &low, &close, &mut bulk_out)
+        .unwrap();
     for (a, b) in scalar_out.iter().zip(&bulk_out) {
         assert!(a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()));
     }

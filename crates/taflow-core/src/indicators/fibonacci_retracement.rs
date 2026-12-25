@@ -1,5 +1,6 @@
 //! Stateful rolling Fibonacci retracement levels.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 
 /// Amortised O(1) monotonic ring over the trailing window.
@@ -112,6 +113,7 @@ impl FibonacciRetracement {
         if period < 1 {
             return Err(crate::stream::invalid_period("window", period, 1));
         }
+        check_size("window", period)?;
         Ok(Self {
             period,
             maxima: MonotonicRing::new(period),

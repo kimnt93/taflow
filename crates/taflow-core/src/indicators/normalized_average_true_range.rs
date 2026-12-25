@@ -1,6 +1,7 @@
 //! Persistent Normalized Average True Range state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
 use crate::indicators::AverageTrueRange;
 
 /// Scale Average True Range by the current close as a percentage.
@@ -14,6 +15,7 @@ pub struct NormalizedAverageTrueRange {
 impl NormalizedAverageTrueRange {
     /// Create a normalized state with a positive Average True Range period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             average_true_range: AverageTrueRange::new(period)?,
             normalize: period > 1,
@@ -47,14 +49,7 @@ impl NormalizedAverageTrueRange {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        for actual in [low.len(), close.len()] {
-            if actual != len {
-                return Err(TaError::LengthMismatch {
-                    expected: len,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(len, [low.len(), close.len()])?;
         output.reserve(len);
         for index in 0..len {
             output.push(

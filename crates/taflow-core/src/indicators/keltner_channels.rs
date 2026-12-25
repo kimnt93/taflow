@@ -1,5 +1,6 @@
 //! Persistent `KeltnerChannels` state.
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::{operator_states::validate_period, StreamingIndicator};
@@ -36,6 +37,8 @@ impl KeltnerChannels {
     ///
     pub fn new(period: usize, multiplier: f64) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
+        check_float("multiplier", multiplier, Infinities::Refused)?;
         Ok(Self {
             period,
             multiplier,

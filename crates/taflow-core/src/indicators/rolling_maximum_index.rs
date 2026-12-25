@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::rolling_extrema::{tracked_index_rescan_into, MonotonicArgmax};
 use crate::stream::StreamingIndicator;
 
@@ -15,6 +16,7 @@ pub struct RollingMaximumIndex {
 impl RollingMaximumIndex {
     /// Create a rolling maximum-index state with a positive period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             extrema: MonotonicArgmax::new(period)?,
             value: None,

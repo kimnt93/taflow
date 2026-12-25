@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, Infinities};
 use crate::error::{TaError, TaResult};
 
 /// CUSUM event flags (AFML §2.5.2): `+1` when the cumulative deviation from
@@ -28,6 +29,7 @@ impl CumulativeSumControlChart {
                 reason: "must be >= 0",
             });
         }
+        check_float("threshold", threshold, Infinities::Positive)?;
         Ok(Self {
             threshold,
             s_positive: 0.0,

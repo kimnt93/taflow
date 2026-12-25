@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use std::collections::VecDeque;
 /// Simple mean of the cross-sectional advancing-issues share.
@@ -19,6 +20,7 @@ impl BreadthThrust {
                 reason: "must be positive",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             rows: VecDeque::with_capacity(period),
