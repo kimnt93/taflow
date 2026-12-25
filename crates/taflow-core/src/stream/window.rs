@@ -1,6 +1,7 @@
 //! Fixed-capacity storage shared by bounded-window indicators.
 
 use crate::error::TaResult;
+use crate::indicators::input_contract::check_size;
 
 use super::invalid_period;
 
@@ -22,6 +23,7 @@ impl Window {
         if capacity == 0 {
             return Err(invalid_period("capacity", capacity, 1));
         }
+        check_size("capacity", capacity)?;
         Ok(Self {
             buf: vec![0.0; capacity].into_boxed_slice(),
             head: 0,
