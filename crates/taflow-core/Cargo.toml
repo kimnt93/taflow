@@ -2,7 +2,6 @@
 name = "taflow"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 description = "Rust core for TAFlow batch and streaming technical analysis"
 repository.workspace = true
