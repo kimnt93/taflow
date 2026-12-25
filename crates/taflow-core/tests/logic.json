@@ -62,8 +62,8 @@
   "rules": [
     {
       "id": "TAF05-R1",
-      "rule": "R1: bulk, chunks, tick and replay give the same bits.",
-      "source": "https://github.com/kimnt93/taflow/issues/12, Notes",
+      "rule": "R1: bulk, chunks, tick and replay give the same bits. It does not cover the sign of a zero: when 0.0 and -0.0 tie for the extremum, bulk and tick may return either one.",
+      "source": "https://github.com/kimnt93/taflow/issues/12, Notes, and the decision on the sign of a zero in the comments",
       "allowed": "RollingMaximum(3) on [1, nan, 5, 2, 3, 4]: [-, -, NaN, NaN, 5, 4] in bulk, in chunks of 4 and 2, tick by tick and after a reset",
       "refused": "the same series: 5 on bar 2 in bulk and 1 on bar 2 tick by tick",
       "tests": [

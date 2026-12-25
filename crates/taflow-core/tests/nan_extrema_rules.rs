@@ -49,7 +49,8 @@ fn same_bits(left: f64, right: f64) -> bool {
     left.to_bits() == right.to_bits() || (left.is_nan() && right.is_nan())
 }
 
-/// Like [`same_bits`], but 0.0 and -0.0 are the same: see [`expected`].
+/// Like [`same_bits`], but 0.0 and -0.0 are the same: see [`expected`]. By the
+/// decision on issue 12, R1 does not cover the sign of a zero.
 fn same_number(left: f64, right: f64) -> bool {
     left == right || same_bits(left, right)
 }
@@ -126,7 +127,9 @@ fn is_brute_force(case: &Case) -> Result<(), String> {
     compare("chunks", &chunks, &wanted, same_bits)
 }
 
-/// R1: every way to feed a class gives the row that the others give.
+/// R1: every way to feed a class gives the row that the others give. When 0.0 and
+/// -0.0 tie for the extremum, bulk and tick may return either one, as before: the
+/// decision on issue 12 leaves the sign to issue 13.
 fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
     let new = || make(case.class, &case.parameters);
     let mut whole = new();
@@ -264,6 +267,18 @@ fn a_maximum_is_right_again_when_the_nan_has_left() {
     let wanted = [None, None, Some(NAN), Some(NAN), Some(5.0), Some(4.0)];
     let wanted = wanted.map(|value| value.map(|value| [value, 0.0, 0.0]));
     compare_values("tick", &got, &wanted, same_bits).unwrap();
+}
+
+/// R1 does not cover the sign of a zero: here the signs of bulk and tick may
+/// differ, the numbers may not.
+#[test]
+fn a_tie_of_zeros_is_the_same_number_in_bulk_and_tick() {
+    let close = [NAN, -0.0, 0.0, -0.0, 0.0, -0.0];
+    let case = one_series(Class::RollingMaximum, 3, &close, &[]);
+    let new = || make(case.class, &case.parameters);
+    let bulk = new().feed(case.bars());
+    let ticks = history(&tick(&mut *new(), &case), case.class);
+    compare("tick against bulk", &ticks, &bulk, same_number).unwrap();
 }
 
 /// STOCH(5, 3, 3) with a NaN in the high of bar 40: 5 bars until it has left, and
