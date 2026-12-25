@@ -125,9 +125,11 @@ def compare(
 
 
 def bitwise_equal(actual, expected) -> bool:
-    return all(
+    actuals, expecteds = as_tuple(actual), as_tuple(expected)
+    # zip stops at the shorter side, so a missing array would pass.
+    return len(actuals) == len(expecteds) and all(
         np.array_equal(np.asarray(a), np.asarray(b), equal_nan=True)
-        for a, b in zip(as_tuple(actual), as_tuple(expected))
+        for a, b in zip(actuals, expecteds)
     )
 
 
@@ -155,6 +157,8 @@ def continue_series(spec: Spec, arrays, split: int) -> tuple:
             if isinstance(out, tuple)
             else ((None,) * arity if out is None else (out,))
         )
+        if len(values) != arity:
+            raise ValueError(f"append gives {len(values)} outputs, extend {arity}")
         for column, value in zip(columns, values):
             column.append(float("nan") if value is None else float(value))
     return tuple(
