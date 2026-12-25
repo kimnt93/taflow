@@ -20,6 +20,7 @@ ARCHIVE = Path(__file__).with_name("golden_250740e.npz")
 INTENDED_CHANGES = Path(__file__).with_name("intended_changes.json")
 INTENDED_ARCHIVE = Path(__file__).with_name("intended_outputs.npz")
 MANIFEST = "manifest"
+CPUINFO = Path("/proc/cpuinfo")
 # The relative and the absolute difference that is allowed; None: no bit.
 Tolerance = Optional[tuple[float, float]]
 # Another architecture has its own sin, exp and their like. These are the
@@ -101,6 +102,23 @@ def _missing_places(array: np.ndarray) -> np.ndarray:
     return np.zeros(array.shape, dtype=bool)
 
 
+def processor_hint() -> str:
+    """Name what this processor lacks, or nothing when that is not known."""
+    try:
+        text = CPUINFO.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    lines = (line.partition(":") for line in text.splitlines())
+    flags = next((v.split() for k, _, v in lines if k.strip() == "flags"), [])
+    lacks = [flag for flag in ("avx2", "fma") if flag not in flags]
+    if not flags or not lacks:
+        return ""
+    return (
+        f"; this is a processor without {' and '.join(lacks)}, where the C "
+        "library rounds some functions differently: see README.md"
+    )
+
+
 def compare_array(
     old: np.ndarray, new: np.ndarray, tolerance: Tolerance
 ) -> str | None:
@@ -130,6 +148,7 @@ def compare_array(
     return (
         f"{int(differs.sum())} of {old.size} values differ, first at "
         f"{place}: {old.flat[place]!r} became {new.flat[place]!r}"
+        f"{processor_hint()}"
     )
 
 

@@ -20,6 +20,11 @@ Every class gives a signal on the series, and a test keeps it so.
 ## After a change
 
 - **A test fails:** the change breaks callers of 0.1.2. Fix the code.
+- **Only last digits differ, and the message names your processor:** the
+  baseline comes from a processor with FMA and AVX2. Without them the C library
+  rounds a few functions differently: seven classes on this series, each by less
+  than 1e-13 relative. Check whether the same classes differ without your
+  change, and let CI decide.
 - **A warning names an addition:** add it to the baselines, with a build of
   your change installed:
 
