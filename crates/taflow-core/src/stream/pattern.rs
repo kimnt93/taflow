@@ -2,7 +2,8 @@
 // Exact reimplementation of C TA-Lib's CandleAverage system
 // Output: Vec<i32>, -100 = bearish, 0 = no signal, +100 = bullish
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
+use crate::indicators::input_contract::check_lengths;
 
 // ========== C TA-Lib Candle Setting System ==========
 
@@ -220,12 +221,7 @@ pub(crate) fn validate_ohlc(
     close: &[f64],
 ) -> TaResult<usize> {
     let len = open.len();
-    if len != high.len() || len != low.len() || len != close.len() {
-        return Err(TaError::LengthMismatch {
-            expected: len,
-            got: high.len().min(low.len()).min(close.len()),
-        });
-    }
+    check_lengths(len, [high.len(), low.len(), close.len()])?;
     Ok(len)
 }
 
