@@ -21,7 +21,8 @@ use crate::stream::{StreamingIndicator, Window};
 /// gate on low-variance windows). A periodic reseed of our sums would push
 /// *our* result towards the true value and therefore **away** from the oracle,
 /// making the mismatch worse; matching the oracle's arithmetic removes it
-/// entirely. Same reasoning as the verbatim `TA_CORREL` formula below.
+/// entirely. Same reasoning as the verbatim `TA_CORREL` formula in
+/// `stream/rolling_statistics.rs`.
 ///
 /// Because the trailing value is subtracted after the emit, the resting
 /// invariant is "`sum`/`sum_squares` cover the `period - 1` most recent
