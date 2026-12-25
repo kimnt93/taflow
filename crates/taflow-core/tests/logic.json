@@ -1,0 +1,190 @@
+{
+  "covered": [
+    "../src/stream/rolling_extrema.rs",
+    "../src/stream/vhgw.rs",
+    "../src/stream/aroon_rescan.rs",
+    "../src/indicators/aroon.rs",
+    "../src/indicators/aroon_oscillator.rs",
+    "../src/indicators/donchian.rs",
+    "../src/indicators/rolling_maximum.rs",
+    "../src/indicators/rolling_minimum.rs",
+    "../src/indicators/rolling_min_max.rs",
+    "../src/indicators/rolling_midpoint.rs",
+    "../src/indicators/rolling_midprice.rs",
+    "../src/indicators/williams_percent_r.rs",
+    "../src/indicators/rolling_maximum_index.rs",
+    "../src/indicators/rolling_minimum_index.rs",
+    "../src/indicators/rolling_min_max_index.rs",
+    "../src/indicators/fast_stochastic_oscillator.rs",
+    "../src/indicators/stochastic_oscillator.rs",
+    "../src/indicators/stochastic_relative_strength_index.rs"
+  ],
+  "compile": [
+    [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "taflow",
+      "--test",
+      "nan_extrema_rules",
+      "--no-run"
+    ]
+  ],
+  "tests": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "taflow",
+        "--no-fail-fast",
+        "--test",
+        "nan_extrema_rules",
+        "--"
+      ],
+      "results": "cargo",
+      "only": [
+        "{test}"
+      ],
+      "files": [
+        "nan_extrema_rules.rs",
+        "nan_extrema/cases.rs",
+        "nan_extrema/reference.rs",
+        "nan_extrema/subjects.rs"
+      ],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF05-R1",
+      "rule": "R1: bulk, chunks, tick and replay give the same bits.",
+      "source": "https://github.com/kimnt93/taflow/issues/12, Notes",
+      "allowed": "RollingMaximum(3) on [1, nan, 5, 2, 3, 4]: [-, -, NaN, NaN, 5, 4] in bulk, in chunks of 4 and 2, tick by tick and after a reset",
+      "refused": "the same series: 5 on bar 2 in bulk and 1 on bar 2 tick by tick",
+      "tests": [
+        "taf05_r1_every_way_gives_the_same_bits"
+      ]
+    },
+    {
+      "id": "TAF05-R2",
+      "rule": "R2: a rolling extremum equals brute force over its window; if the window holds a NaN the output is NaN, and is right again when the NaN has left.",
+      "source": "https://github.com/kimnt93/taflow/issues/12, Notes",
+      "allowed": "RollingMaximum(3) on [1, nan, 5, 2, 3, 4]: NaN on bars 2 and 3, then 5 and 4",
+      "refused": "the same series: 5, the largest number of the window, on bar 2",
+      "tests": [
+        "taf05_r2_an_extremum_is_brute_force_over_its_window"
+      ]
+    },
+    {
+      "id": "TAF05-R3",
+      "rule": "After a NaN leaves the window, the stochastic averages start again as on a fresh series. The old average is not carried across the gap.",
+      "source": "https://github.com/kimnt93/taflow/issues/12, the decision in the comments",
+      "allowed": "StochasticOscillator(5, 3, 3), high missing on bar 40: NaN on bars 40 to 48, then the numbers of the series without the gap",
+      "refused": "the same series: a number on bar 45, from an average of bars 38, 39 and 45",
+      "tests": [
+        "taf05_r3_the_averages_start_again_after_the_gap"
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF05-F1",
+      "file": "../src/stream/rolling_extrema.rs",
+      "find": "but the maximum of a window that holds a\n    /// NaN is NaN. A state must be fed by one of the two for all its life.\n    #[inline]\n    pub(crate) fn append_indexed_or_nan(&mut self, input: f64) -> Option<(usize, f64)> {\n        if input.is_nan() {\n            self.deque.clear();\n        }\n",
+      "replace": "but the maximum of a window that holds a\n    /// NaN is NaN. A state must be fed by one of the two for all its life.\n    #[inline]\n    pub(crate) fn append_indexed_or_nan(&mut self, input: f64) -> Option<(usize, f64)> {\n",
+      "noticed_by": [
+        "TAF05-R2"
+      ]
+    },
+    {
+      "id": "TAF05-F2",
+      "file": "../src/stream/rolling_extrema.rs",
+      "find": "                self.deque.clear();\n            }\n            while self.deque.back().is_some_and(|&(_, v)| v <= value) {",
+      "replace": "            }\n            while self.deque.back().is_some_and(|&(_, v)| v <= value) {",
+      "noticed_by": [
+        "TAF05-R1"
+      ]
+    },
+    {
+      "id": "TAF05-F3",
+      "file": "../src/stream/vhgw.rs",
+      "find": "if holds_nan(sub) {",
+      "replace": "if holds_nan(&sub[1..]) {",
+      "noticed_by": [
+        "TAF05-R1",
+        "TAF05-R2"
+      ]
+    },
+    {
+      "id": "TAF05-F4",
+      "file": "../src/stream/vhgw.rs",
+      "find": "out.fill(f64::NAN);",
+      "replace": "out.fill(0.0);",
+      "noticed_by": [
+        "TAF05-R2"
+      ]
+    },
+    {
+      "id": "TAF05-F5",
+      "file": "../src/stream/rolling_extrema.rs",
+      "find": "if !holds_nan(input) {",
+      "replace": "if !holds_nan(&input[period..]) {",
+      "noticed_by": [
+        "TAF05-R1",
+        "TAF05-R2"
+      ]
+    },
+    {
+      "id": "TAF05-F6",
+      "file": "../src/stream/rolling_extrema.rs",
+      "find": "tracked = (run.end == input.len()).then_some(last);",
+      "replace": "tracked = Some(last);",
+      "noticed_by": [
+        "TAF05-R1"
+      ]
+    },
+    {
+      "id": "TAF05-F7",
+      "file": "../src/indicators/aroon.rs",
+      "find": "!starts_a_run || holds_nan(high) || holds_nan(low)",
+      "replace": "!starts_a_run || holds_nan(high)",
+      "noticed_by": [
+        "TAF05-R1",
+        "TAF05-R2"
+      ]
+    },
+    {
+      "id": "TAF05-F8",
+      "file": "../src/stream/rolling_extrema.rs",
+      "find": "            self.tracked = Some((index, input));\n        }\n        self.index += 1;\n        // Strict pop",
+      "replace": "        }\n        self.index += 1;\n        // Strict pop",
+      "noticed_by": [
+        "TAF05-R1",
+        "TAF05-R2"
+      ]
+    },
+    {
+      "id": "TAF05-F9",
+      "file": "../src/indicators/fast_stochastic_oscillator.rs",
+      "find": "            self.gap = false;\n            self.fastd.reset();",
+      "replace": "            self.gap = false;",
+      "noticed_by": [
+        "TAF05-R3"
+      ]
+    },
+    {
+      "id": "TAF05-F10",
+      "file": "../src/indicators/stochastic_oscillator.rs",
+      "find": "            self.slowk.reset();\n            self.slowd.reset();",
+      "replace": "            self.slowk.reset();",
+      "noticed_by": [
+        "TAF05-R3"
+      ]
+    }
+  ]
+}
