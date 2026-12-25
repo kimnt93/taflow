@@ -131,6 +131,33 @@ def test_a_changed_output_is_found(new, expected):
 
 
 @pytest.mark.parametrize(
+    ("cpuinfo", "hint"),
+    [
+        ("flags\t\t: fpu sse4_2 avx", "without avx2 and fma"),
+        ("flags\t\t: fpu sse4_2 avx avx2", "without fma"),
+        ("flags\t\t: fpu avx avx2 fma", None),
+        ("Features\t: fp asimd", None),
+        (None, None),
+    ],
+    ids=["neither", "no fma", "both", "no flags line", "no file"],
+)
+def test_a_bit_difference_names_an_older_processor(
+    monkeypatch, tmp_path, cpuinfo, hint
+):
+    path = tmp_path / "cpuinfo"
+    if cpuinfo:
+        path.write_text(f"processor\t: 0\n{cpuinfo}\n\nprocessor\t: 1\n")
+    monkeypatch.setattr(golden_outputs, "CPUINFO", path)
+    new = {"0": np.array([np.nan, 1.0, np.nextafter(2.0, 3.0), 0.0])}
+    (difference,) = compare_outputs(OLD, new, None)
+    assert "1 of 4 values differ, first at 2" in difference
+    if hint:
+        assert hint in difference
+    else:
+        assert "processor" not in difference
+
+
+@pytest.mark.parametrize(
     ("old", "new"),
     [
         ((OLD["0"], OLD["0"]), (OLD["0"], OLD["0"].tolist())),
@@ -300,4 +327,6 @@ def test_a_class_with_an_unknown_input_is_refused_by_name(monkeypatch):
         taflow.indicators, "NewAverage", NewAverage, raising=False
     )
     with pytest.raises(regenerate.Refused, match="NewAverage.*funding_rate"):
-        regenerate.updated_archive(MANIFEST, ARRAYS, {"NewAverage"}, INTENDED)
+        regenerate.updated_archive(
+            {"classes": {}, "talib": []}, ARRAYS, {"NewAverage"}, INTENDED
+        )
