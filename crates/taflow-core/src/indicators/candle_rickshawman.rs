@@ -64,8 +64,12 @@ impl CandleRickshawman {
         } else {
             None
         };
+        // The near window starts five bars later, as in the batch prologue: a sum
+        // that slid over earlier bars keeps their rounding.
+        if self.body_ranges.len() >= 5 {
+            Self::push(&mut self.near_ranges, &mut self.near_sum, 5, range);
+        }
         Self::push(&mut self.body_ranges, &mut self.body_sum, 10, range);
-        Self::push(&mut self.near_ranges, &mut self.near_sum, 5, range);
         self.value = output;
         output
     }
@@ -108,11 +112,11 @@ impl CandleRickshawman {
         let mut body_sum = high[..LOOKBACK]
             .iter()
             .zip(&low[..LOOKBACK])
-            .fold(0.0, |sum, (&high, &low)| sum + high - low);
+            .fold(0.0, |sum, (&high, &low)| sum + cr_highlow_scalar(high, low));
         let mut near_sum = high[5..LOOKBACK]
             .iter()
             .zip(&low[5..LOOKBACK])
-            .fold(0.0, |sum, (&high, &low)| sum + high - low);
+            .fold(0.0, |sum, (&high, &low)| sum + cr_highlow_scalar(high, low));
 
         for (((open_window, high_window), low_window), (close_window, output)) in open
             .windows(LOOKBACK + 1)

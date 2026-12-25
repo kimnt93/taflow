@@ -101,7 +101,7 @@ impl CandleLongLeggedDoji {
         let mut sum = high[..LOOKBACK]
             .iter()
             .zip(&low[..LOOKBACK])
-            .fold(0.0, |sum, (&high, &low)| sum + high - low);
+            .fold(0.0, |sum, (&high, &low)| sum + cr_highlow_scalar(high, low));
         for i in LOOKBACK..len {
             let body = (close[i] - open[i]).abs();
             output[start + i] = ((body <= ca_highlow_scalar(BODY_DOJI, sum, high[i], low[i])

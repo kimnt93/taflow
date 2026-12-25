@@ -116,13 +116,12 @@ impl CandleThreeStarsInSouth {
     }
     /// Bulk-append aligned OHLC slices, pushing one score per bar into `output`.
     ///
-    /// From a pristine state this runs the incremental batch kernel over the
-    /// slices and then replays only the trailing bars through `append` to
-    /// rebuild the window-bounded streaming state; the replayed scores are
-    /// discarded because the batch pass already emitted them. A non-pristine
-    /// state falls back to the per-bar loop. Either route is bit-identical to
-    /// calling `append` once per bar (warm-up `None` becomes `0`, matching the
-    /// batch prologue).
+    /// From a pristine state this runs directly over the slices and keeps the
+    /// rolling sums as the loop left them: a sum built again from the last bars
+    /// has other last bits, and forgets a NaN or a huge range before them. A
+    /// non-pristine state falls back to the per-bar loop. Either route is
+    /// bit-identical to calling `append` once per bar (warm-up `None` becomes
+    /// `0`, matching the batch prologue).
     ///
     /// # Parameters
     ///
@@ -142,22 +141,84 @@ impl CandleThreeStarsInSouth {
     ) -> TaResult<()> {
         let len = validate_ohlc(open, high, low, close)?;
         output.reserve(len);
-        if !self.candles.is_empty() {
+        const LOOKBACK: usize = 12;
+        if !self.candles.is_empty() || len <= LOOKBACK {
             for i in 0..len {
                 output.push(self.append(open[i], high[i], low[i], close[i]).unwrap_or(0));
             }
             return Ok(());
         }
-        let scores = Self::batch(open, high, low, close)?;
-        output.extend_from_slice(&scores);
-        // Every field of this state is a function of the last `BULK_REPLAY_BARS`
-        // bars at most (deepest candle window is 10-bar average + 4 offset), so
-        // replaying that tail from empty reproduces the full-run state exactly,
-        // including `value` (set by the final `append`).
-        let replay = len.min(BULK_REPLAY_BARS);
-        for i in (len - replay)..len {
-            self.append(open[i], high[i], low[i], close[i]);
+
+        let start = output.len();
+        output.resize(start + len, 0);
+        let mut body_long_sum = open[0..10]
+            .iter()
+            .zip(&close[0..10])
+            .fold(0.0, |sum, (&open, &close)| {
+                sum + cr_realbody_scalar(open, close)
+            });
+        let mut body_short_sum = open[2..12]
+            .iter()
+            .zip(&close[2..12])
+            .fold(0.0, |sum, (&open, &close)| {
+                sum + cr_realbody_scalar(open, close)
+            });
+        let mut shadow_vs_sum = high[2..12]
+            .iter()
+            .zip(&low[2..12])
+            .fold(0.0, |sum, (&high, &low)| sum + cr_highlow_scalar(high, low));
+
+        for ((((opens, highs), lows), closes), out) in open
+            .windows(LOOKBACK + 1)
+            .zip(high.windows(LOOKBACK + 1))
+            .zip(low.windows(LOOKBACK + 1))
+            .zip(close.windows(LOOKBACK + 1))
+            .zip(&mut output[start + LOOKBACK..])
+        {
+            let (o, h, l, c) = (opens[12], highs[12], lows[12], closes[12]);
+            let first_body = real_body(opens[10], closes[10]);
+            let shadow = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow_vs_sum, h, l);
+            *out = (candle_color(opens[10], closes[10]) == -1
+                && candle_color(opens[11], closes[11]) == -1
+                && candle_color(o, c) == -1
+                // First: a long body and a long lower shadow.
+                && first_body > ca_realbody_scalar(BODY_LONG, body_long_sum, opens[10], closes[10])
+                && lower_shadow(opens[10], lows[10], closes[10]) > first_body
+                // Second: its body inside the first one, and a lower low.
+                && opens[11].min(closes[11]) > opens[10].min(closes[10])
+                && opens[11].max(closes[11]) < opens[10].max(closes[10])
+                && lows[11] < lows[10]
+                // Third: short, almost no shadows, inside the range of the second.
+                && real_body(o, c) < ca_realbody_scalar(BODY_SHORT, body_short_sum, o, c)
+                && upper_shadow(o, h, c) < shadow
+                && lower_shadow(o, l, c) < shadow
+                && l > lows[11]
+                && h < highs[11]) as i32
+                * 100;
+            body_long_sum +=
+                cr_realbody_scalar(opens[10], closes[10]) - cr_realbody_scalar(opens[0], closes[0]);
+            body_short_sum += cr_realbody_scalar(o, c) - cr_realbody_scalar(opens[2], closes[2]);
+            shadow_vs_sum += cr_highlow_scalar(h, l) - cr_highlow_scalar(highs[2], lows[2]);
         }
+
+        let tail = len - LOOKBACK;
+        self.candles.extend(
+            open[tail..]
+                .iter()
+                .zip(&high[tail..])
+                .zip(&low[tail..])
+                .zip(&close[tail..])
+                .map(|(((&open, &high), &low), &close)| Candle {
+                    open,
+                    high,
+                    low,
+                    close,
+                }),
+        );
+        self.body_long_sum = body_long_sum;
+        self.body_short_sum = body_short_sum;
+        self.shadow_vs_sum = shadow_vs_sum;
+        self.value = output.last().copied();
         Ok(())
     }
 
@@ -176,93 +237,5 @@ impl CandleThreeStarsInSouth {
         self.body_short_sum = 0.0;
         self.shadow_vs_sum = 0.0;
         self.value = None;
-    }
-}
-
-/// Compute the candle pattern signal for aligned OHLC bars.
-///
-/// # Parameters
-///
-/// * `open`, `high`, `low`, `close` - Equal-length chronological OHLC series.
-///
-/// # Returns
-///
-/// A same-length vector containing -100, 0, or 100 pattern signals; bars
-/// Compute the candle three stars in south result for the supplied aligned series.
-///
-/// # Parameters
-///
-/// * `open` - Input series or configuration value.
-/// * `high` - Input series or configuration value.
-/// * `low` - Input series or configuration value.
-/// * `close` - Input series or configuration value.
-///
-/// # Returns
-///
-/// An aligned result with TA-Lib-compatible validation and warm-up values.
-impl CandleThreeStarsInSouth {
-    fn batch(open: &[f64], high: &[f64], low: &[f64], close: &[f64]) -> TaResult<Vec<i32>> {
-        let len = validate_ohlc(open, high, low, close)?;
-        let mut output = vec![0i32; len];
-        let lookback = *[
-            SHADOW_VERY_SHORT.avg_period,
-            SHADOW_LONG.avg_period,
-            BODY_LONG.avg_period,
-            BODY_SHORT.avg_period,
-        ]
-        .iter()
-        .max()
-        .unwrap()
-            + 2;
-        if len <= lookback {
-            return Ok(output);
-        }
-
-        let mut body_long_sum = 0.0;
-        let shadow_long_sum = 0.0;
-        let mut shadow_vs_sum = [0.0f64; 2]; // for 2nd and 3rd candles
-        let mut body_short_sum = 0.0;
-        let start = lookback;
-        for i in (start - 2 - BODY_LONG.avg_period)..(start - 2) {
-            body_long_sum += cr_realbody(open, high, low, close, i);
-        }
-        // SHADOW_LONG avg_period = 0, no init
-        for i in (start - 1 - SHADOW_VERY_SHORT.avg_period)..(start - 1) {
-            shadow_vs_sum[0] += cr_highlow(open, high, low, close, i);
-        }
-        for i in (start - SHADOW_VERY_SHORT.avg_period)..start {
-            shadow_vs_sum[1] += cr_highlow(open, high, low, close, i);
-        }
-        for i in (start - BODY_SHORT.avg_period)..start {
-            body_short_sum += cr_realbody(open, high, low, close, i);
-        }
-
-        for i in start..len {
-            output[i] = (candle_color(open[i-2], close[i-2]) == -1
-            && candle_color(open[i-1], close[i-1]) == -1
-            && candle_color(open[i], close[i]) == -1
-            // 1st: long body, long lower shadow
-            && real_body(open[i-2], close[i-2]) > ca_realbody(BODY_LONG, body_long_sum, open, high, low, close, i-2)
-            && lower_shadow(open[i-2], low[i-2], close[i-2]) > ca_realbody(SHADOW_LONG, shadow_long_sum, open, high, low, close, i-2)
-            // 2nd: body inside 1st, low < 1st low, short lower shadow
-            && open[i-1].min(close[i-1]) > open[i-2].min(close[i-2])
-            && open[i-1].max(close[i-1]) < open[i-2].max(close[i-2])
-            && low[i-1] < low[i-2]
-            // 3rd: short body, short shadows, within 2nd range
-            && real_body(open[i], close[i]) < ca_realbody(BODY_SHORT, body_short_sum, open, high, low, close, i)
-            && upper_shadow(open[i], high[i], close[i]) < ca_highlow(SHADOW_VERY_SHORT, shadow_vs_sum[1], open, high, low, close, i)
-            && lower_shadow(open[i], low[i], close[i]) < ca_highlow(SHADOW_VERY_SHORT, shadow_vs_sum[1], open, high, low, close, i)
-            && low[i] > low[i-1] && high[i] < high[i-1]) as i32
-                * 100;
-            body_long_sum += cr_realbody(open, high, low, close, i - 2)
-                - cr_realbody(open, high, low, close, i - 2 - BODY_LONG.avg_period);
-            shadow_vs_sum[0] += cr_highlow(open, high, low, close, i - 1)
-                - cr_highlow(open, high, low, close, i - 1 - SHADOW_VERY_SHORT.avg_period);
-            shadow_vs_sum[1] += cr_highlow(open, high, low, close, i)
-                - cr_highlow(open, high, low, close, i - SHADOW_VERY_SHORT.avg_period);
-            body_short_sum += cr_realbody(open, high, low, close, i)
-                - cr_realbody(open, high, low, close, i - BODY_SHORT.avg_period);
-        }
-        Ok(output)
     }
 }
