@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::{invalid_period, StreamingIndicator};
 
@@ -20,6 +21,7 @@ impl TripleExponentialMovingAverage {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             ema1: ExponentialMovingAverage::new(period)?,
             ema2: ExponentialMovingAverage::new(period)?,

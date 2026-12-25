@@ -1,5 +1,6 @@
 //! Stateful causal Heikin-Ashi OHLC transform.
 
+use super::input_contract::check_lengths;
 use crate::error::TaResult;
 
 /// Named Heikin-Ashi OHLC output for one chronological bar.
@@ -68,14 +69,7 @@ impl HeikinAshi {
         close_output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let length = open.len();
-        for actual in [high.len(), low.len(), close.len()] {
-            if actual != length {
-                return Err(crate::TaError::LengthMismatch {
-                    expected: length,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(length, [high.len(), low.len(), close.len()])?;
         open_output.reserve(length);
         high_output.reserve(length);
         low_output.reserve(length);

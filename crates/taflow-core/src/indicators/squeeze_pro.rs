@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::{TaError, TaResult};
 use crate::indicators::RollingStandardDeviation;
 use crate::indicators::TrueRange;
@@ -85,6 +86,14 @@ impl SqueezePro {
                 reason: "must satisfy wide > normal > narrow",
             });
         }
+        check_size("bb_length", bb_length)?;
+        check_float("bb_std", bb_std, Infinities::Positive)?;
+        check_size("kc_length", kc_length)?;
+        check_float("kc_scalar_wide", kc_scalar_wide, Infinities::Positive)?;
+        check_float("kc_scalar_normal", kc_scalar_normal, Infinities::Refused)?;
+        check_float("kc_scalar_narrow", kc_scalar_narrow, Infinities::Refused)?;
+        check_size("mom_length", mom_length)?;
+        check_size("mom_smooth", mom_smooth)?;
         Ok(Self {
             bb_std,
             kc_scalar_wide,

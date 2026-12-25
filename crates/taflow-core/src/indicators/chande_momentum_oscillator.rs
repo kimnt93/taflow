@@ -5,6 +5,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::{invalid_period, StreamingIndicator};
 
 /// Incremental Chande Momentum Oscillator with TA-Lib-compatible warm-up.
@@ -28,6 +29,7 @@ impl ChandeMomentumOscillator {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             previous_input: None,

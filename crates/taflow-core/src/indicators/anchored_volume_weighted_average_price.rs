@@ -1,5 +1,6 @@
 //! Stateful anchored volume-weighted average price with deviation bands.
 
+use super::input_contract::check_lengths;
 use crate::{TaError, TaResult};
 
 /// Named anchored volume-weighted average price output for one bar.
@@ -94,14 +95,7 @@ impl AnchoredVolumeWeightedAveragePrice {
         lower_output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let length = high.len();
-        for actual in [low.len(), close.len(), volume.len(), anchor.len()] {
-            if actual != length {
-                return Err(TaError::LengthMismatch {
-                    expected: length,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(length, [low.len(), close.len(), volume.len(), anchor.len()])?;
 
         average_output.reserve(length);
         upper_output.reserve(length);

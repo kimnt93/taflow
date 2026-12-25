@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::ContiguousWindow;
 
@@ -13,6 +14,7 @@ impl RollingInformationRatio {
     /// Create a validated empty rolling information-ratio state.
     pub fn new(period: usize) -> TaResult<Self> {
         crate::stream::operator_states::validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             values: ContiguousWindow::new(period),
             period,

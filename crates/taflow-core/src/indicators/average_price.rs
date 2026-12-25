@@ -1,6 +1,7 @@
 //! Persistent pointwise `average price` transform.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Compute average price for aligned chronological prices without warm-up.
 #[derive(Debug, Clone, Default)]
@@ -31,24 +32,7 @@ impl AveragePrice {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = open.len();
-        if high.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: high.len(),
-            });
-        }
-        if low.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: low.len(),
-            });
-        }
-        if close.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: close.len(),
-            });
-        }
+        check_lengths(len, [high.len(), low.len(), close.len()])?;
         output.reserve(len);
         output.extend(
             open.iter()

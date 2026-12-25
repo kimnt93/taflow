@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
 
@@ -13,6 +14,7 @@ impl GarmanKlass {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             mean: RollingMean::new(timeperiod)?,
             value: None,

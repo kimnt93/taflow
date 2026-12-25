@@ -7,6 +7,7 @@
 use crate::error::{TaError, TaResult};
 use crate::stream::cycle::{do_hilbert_even, do_hilbert_odd, HilbertVars};
 
+use super::input_contract::{check_float, Infinities};
 use crate::stream::StreamingIndicator;
 
 const RAD2DEG: f64 = 180.0 / std::f64::consts::PI;
@@ -74,6 +75,8 @@ impl MesaAdaptiveMovingAverage {
                 reason: "must be in (0, fastlimit)",
             });
         }
+        check_float("fastlimit", fast_limit, Infinities::Refused)?;
+        check_float("slowlimit", slow_limit, Infinities::Refused)?;
         Ok(Self {
             fast_limit,
             slow_limit,

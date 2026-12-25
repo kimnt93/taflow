@@ -1,3 +1,6 @@
+use super::input_contract::{check_float, Infinities};
+use crate::error::TaResult;
+
 /// Persistent pointwise signed-power state.
 #[derive(Debug, Clone)]
 pub struct SignedPower {
@@ -6,8 +9,23 @@ pub struct SignedPower {
 }
 
 impl SignedPower {
+    /// Creates a state that computes `sign(x) * abs(x)^exponent`.
+    ///
+    /// Returns an error for a NaN exponent.
+    pub fn try_new(exponent: f64) -> TaResult<Self> {
+        check_float("exponent", exponent, Infinities::Both)?;
+        Ok(Self::with_parameters(exponent))
+    }
+
     /// Create a state that computes `sign(x) * abs(x)^exponent`.
+    ///
+    /// Prefer [`Self::try_new`]: this lets a NaN exponent through, and every
+    /// output is then NaN.
     pub fn new(exponent: f64) -> Self {
+        Self::with_parameters(exponent)
+    }
+
+    fn with_parameters(exponent: f64) -> Self {
         Self {
             exponent,
             value: None,

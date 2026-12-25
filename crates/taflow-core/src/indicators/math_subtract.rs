@@ -1,6 +1,7 @@
 //! Persistent pointwise subtraction.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Subtract aligned right values from left values without warm-up.
 #[derive(Debug, Clone, Default)]
@@ -28,12 +29,7 @@ impl MathSubtract {
         right: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if left.len() != right.len() {
-            return Err(TaError::LengthMismatch {
-                expected: left.len(),
-                got: right.len(),
-            });
-        }
+        check_lengths(left.len(), [right.len()])?;
         output.reserve(left.len());
         output.extend(
             left.iter()

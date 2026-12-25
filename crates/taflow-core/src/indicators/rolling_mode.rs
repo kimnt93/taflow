@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use super::input_contract::check_size;
 use crate::stream::validate_period;
 use crate::TaResult;
 
@@ -63,6 +64,7 @@ impl RollingMode {
     /// Creates an empty rolling-mode state.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             ring: vec![0.0; timeperiod].into_boxed_slice(),
             positions: vec![0; timeperiod].into_boxed_slice(),

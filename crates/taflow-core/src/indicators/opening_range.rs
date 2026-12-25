@@ -1,5 +1,8 @@
 //! Stateful opening range and breakout flags.
 
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
+
 /// Opening range high/low and current breakout direction.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OpeningRangeValue {
@@ -20,7 +23,23 @@ pub struct OpeningRange {
 
 impl OpeningRange {
     /// Creates an opening range lasting `bars` observations.
+    ///
+    /// Returns an error for more than 16,777,216 bars.
+    pub fn try_new(bars: usize) -> TaResult<Self> {
+        check_size("bars", bars)?;
+        Ok(Self::with_parameters(bars))
+    }
+
+    /// Creates an opening range lasting `bars` observations.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_new`, which refuses more than 16,777,216 bars"
+    )]
     pub fn new(bars: usize) -> Self {
+        Self::with_parameters(bars)
+    }
+
+    fn with_parameters(bars: usize) -> Self {
         Self {
             bars,
             count: 0,
@@ -69,12 +88,7 @@ impl OpeningRange {
         output_low: &mut Vec<f64>,
         breakout: &mut Vec<i32>,
     ) -> Result<(), crate::error::TaError> {
-        if high.len() != low.len() || high.len() != close.len() || high.len() != anchor.len() {
-            return Err(crate::error::TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().max(close.len()).max(anchor.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len(), anchor.len()])?;
         for (((&high, &low), &close), &anchor) in high.iter().zip(low).zip(close).zip(anchor) {
             let value = self.append(high, low, close, anchor);
             output_high.push(value.high);

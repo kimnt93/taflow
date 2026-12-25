@@ -1,5 +1,6 @@
 //! Persistent hundred-scaled rate-of-change-ratio state.
 
+use super::input_contract::check_size;
 use crate::stream::lagged_common::LaggedValue;
 use crate::stream::StreamingIndicator;
 use crate::TaResult;
@@ -13,6 +14,7 @@ pub struct RateOfChangeRatioPercent {
 impl RateOfChangeRatioPercent {
     /// Creates scaled ratio state for a positive lag period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             lag: LaggedValue::new(period)?,
             value: None,

@@ -1,5 +1,6 @@
 //! Stateful pandas-ta-classic Even Better Sinewave oscillator.
 
+use super::input_contract::check_size;
 use super::invalid_period;
 use crate::error::TaResult;
 use crate::stream::StreamingIndicator;
@@ -30,6 +31,7 @@ impl EvenBetterSinewave {
         if period < 1 {
             return Err(invalid_period("length", period, 1));
         }
+        check_size("length", period)?;
         let bars = 10.0_f64;
         // pandas-ta-classic applies numpy's radian trig functions directly
         // to these degree-looking constants; preserve that public recurrence.

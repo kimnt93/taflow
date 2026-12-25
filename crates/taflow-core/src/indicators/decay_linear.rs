@@ -1,5 +1,6 @@
 //! Persistent WorldQuant Alpha101 linear-decay moving average state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{StreamingIndicator, WeightedMovingAverage};
 
@@ -12,6 +13,7 @@ pub struct DecayLinear {
 impl DecayLinear {
     /// Construct a validated linear-decay state.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             inner: WeightedMovingAverage::new(timeperiod)?,
         })

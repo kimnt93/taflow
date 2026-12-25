@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::Decycler;
 use crate::stream::{invalid_period, StreamingIndicator};
@@ -17,8 +18,10 @@ impl DecyclerOscillator {
             return Err(invalid_period("fast", fast, 1));
         }
         if slow <= fast {
-            return Err(invalid_period("slow", slow, fast + 1));
+            return Err(invalid_period("slow", slow, fast.saturating_add(1)));
         }
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
         Ok(Self {
             fast: Decycler::new(fast)?,
             slow: Decycler::new(slow)?,

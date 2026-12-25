@@ -1,5 +1,6 @@
 //! Rolling Hurst exponent using chunked rescaled-range regression.
 
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use std::collections::VecDeque;
 
@@ -16,13 +17,15 @@ pub struct Hurst {
 impl Hurst {
     /// Create a trailing estimator with at least two samples per chunk.
     pub fn new(period: usize, chunks: usize) -> TaResult<Self> {
-        if chunks < 2 || period < 2 * chunks {
+        if chunks < 2 || period < chunks.saturating_mul(2) {
             return Err(TaError::InvalidParameter {
                 name: "period/chunks",
                 value: format!("{period}/{chunks}"),
                 reason: "chunks must be >= 2 and period >= 2 * chunks",
             });
         }
+        check_size("chunks", chunks)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             values: VecDeque::with_capacity(period),
             period,

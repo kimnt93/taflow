@@ -2,7 +2,7 @@ use super::parabolic_sar::ParabolicSar;
 
 #[test]
 fn lifecycle_and_reset_are_causal() {
-    let mut state = ParabolicSar::new(0.02, 0.2);
+    let mut state = ParabolicSar::try_new(0.02, 0.2).unwrap();
     for index in 0..8 {
         state.append(101.0 + index as f64, 99.0 + index as f64);
     }
@@ -32,16 +32,17 @@ fn bulk_chunks_and_continuation_match_scalar_bits() {
     let high = bars.iter().map(|bar| bar.0).collect::<Vec<_>>();
     let low = bars.iter().map(|bar| bar.1).collect::<Vec<_>>();
 
-    let mut scalar = ParabolicSar::new(0.035, 0.17);
+    let mut scalar = ParabolicSar::try_new(0.035, 0.17).unwrap();
     let expected = high
         .iter()
         .zip(&low)
         .map(|(&high, &low)| scalar.append(high, low).unwrap_or(f64::NAN).to_bits())
         .collect::<Vec<_>>();
 
-    let mut bulk = ParabolicSar::new(0.035, 0.17);
+    let mut bulk = ParabolicSar::try_new(0.035, 0.17).unwrap();
     let mut bulk_output = vec![123.0];
-    bulk.extend_slice_into(&high, &low, &mut bulk_output);
+    bulk.try_extend_slice_into(&high, &low, &mut bulk_output)
+        .unwrap();
     assert_eq!(
         bulk_output[1..]
             .iter()
@@ -69,11 +70,17 @@ fn bulk_chunks_and_continuation_match_scalar_bits() {
         );
     }
 
-    let mut chunked = ParabolicSar::new(0.035, 0.17);
+    let mut chunked = ParabolicSar::try_new(0.035, 0.17).unwrap();
     let mut chunked_output = Vec::new();
-    chunked.extend_slice_into(&high[..1], &low[..1], &mut chunked_output);
-    chunked.extend_slice_into(&high[1..137], &low[1..137], &mut chunked_output);
-    chunked.extend_slice_into(&high[137..], &low[137..], &mut chunked_output);
+    chunked
+        .try_extend_slice_into(&high[..1], &low[..1], &mut chunked_output)
+        .unwrap();
+    chunked
+        .try_extend_slice_into(&high[1..137], &low[1..137], &mut chunked_output)
+        .unwrap();
+    chunked
+        .try_extend_slice_into(&high[137..], &low[137..], &mut chunked_output)
+        .unwrap();
     assert_eq!(
         chunked_output
             .iter()
@@ -84,7 +91,9 @@ fn bulk_chunks_and_continuation_match_scalar_bits() {
 
     chunked.reset();
     let mut replay = Vec::new();
-    chunked.extend_slice_into(&high, &low, &mut replay);
+    chunked
+        .try_extend_slice_into(&high, &low, &mut replay)
+        .unwrap();
     assert_eq!(
         replay
             .iter()

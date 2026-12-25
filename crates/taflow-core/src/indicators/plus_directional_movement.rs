@@ -1,4 +1,5 @@
 //! Incremental Plus Directional Movement (+DM).
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 /// Persistent Rust state or aligned output type for `PlusDirectionalMovement`.
 ///
@@ -25,6 +26,7 @@ impl PlusDirectionalMovement {
                 reason: "must be >= 1",
             });
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period: period as f64,
             seen: 0,

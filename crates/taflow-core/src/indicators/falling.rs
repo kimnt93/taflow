@@ -1,5 +1,6 @@
 //! Persistent falling-direction state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{operator_states::validate_period, StreamingIndicator};
 use std::collections::VecDeque;
@@ -14,6 +15,7 @@ pub struct Falling {
 impl Falling {
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             values: VecDeque::with_capacity(period + 1),
             period,

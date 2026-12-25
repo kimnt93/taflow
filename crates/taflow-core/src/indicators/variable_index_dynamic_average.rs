@@ -1,5 +1,6 @@
 //! Stateful Variable Index Dynamic Average.
 
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::StreamingIndicator;
 
@@ -41,6 +42,8 @@ impl VariableIndexDynamicAverage {
                 reason: "must be in (0, 1]",
             });
         }
+        check_size("length", length)?;
+        check_size("cmo_period", cmo_period)?;
         Ok(Self {
             cmo_period,
             alpha,

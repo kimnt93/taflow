@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::sorted_ring::SortedRing;
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,6 +22,7 @@ impl QuartileBands {
                 reason: "must be positive",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             window: SortedRing::new(period),

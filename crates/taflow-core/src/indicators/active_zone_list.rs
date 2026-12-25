@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,6 +27,7 @@ impl ActiveZoneList {
                 reason: "must be >= 1",
             });
         }
+        check_size("capacity", capacity)?;
         Ok(Self {
             zones: Vec::with_capacity(capacity),
             capacity,

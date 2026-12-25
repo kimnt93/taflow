@@ -1,5 +1,6 @@
 use std::f64::consts::PI;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator};
 
@@ -20,6 +21,7 @@ impl Decycler {
         if period == 0 {
             return Err(invalid_period("period", period, 1));
         }
+        check_size("period", period)?;
         let argument = 0.707 * 2.0 * PI / period as f64;
         let cosine = argument.cos();
         Ok(Self {

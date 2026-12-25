@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 use crate::error::TaResult;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::indicators::AverageDirectionalIndex;
 
 /// Incremental ADXR using the current and `period - 1` lagged ADX values.
@@ -21,6 +22,7 @@ pub struct AverageDirectionalIndexRating {
 impl AverageDirectionalIndexRating {
     /// Creates an ADXR state with a period of at least two bars.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("period", period)?;
         Ok(Self {
             period,
             adx: AverageDirectionalIndex::new(period)?,
@@ -46,14 +48,17 @@ impl AverageDirectionalIndexRating {
     /// one loop with all scalar states held in locals while maintaining the
     /// ADX lag window, writing NaN during warm-up. Bit-identical to per-bar
     /// [`Self::append`] in outputs and post-run streaming state.
-    pub fn extend_slices_into(
+    ///
+    /// Inputs of different length are refused, and nothing changes.
+    pub fn try_extend_slices_into(
         &mut self,
         high: &[f64],
         low: &[f64],
         close: &[f64],
         output: &mut Vec<f64>,
-    ) {
-        let len = high.len().min(low.len()).min(close.len());
+    ) -> TaResult<()> {
+        let len = high.len();
+        check_lengths(len, [low.len(), close.len()])?;
         output.reserve(len);
         let mut index = 0;
         // Warm-up prologue: per-bar appends until the lag window is full.
@@ -65,7 +70,7 @@ impl AverageDirectionalIndexRating {
             index += 1;
         }
         if index == len {
-            return;
+            return Ok(());
         }
 
         let pf = self.adx.period_f;
@@ -122,6 +127,24 @@ impl AverageDirectionalIndexRating {
         self.adx.directional.index += len - index;
         self.adx.value = Some(adx);
         self.value = Some(last);
+        Ok(())
+    }
+
+    /// Cuts the inputs to the shortest one and forwards them, as version 0.1 did.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_extend_slices_into`, which refuses inputs of different length"
+    )]
+    pub fn extend_slices_into(
+        &mut self,
+        high: &[f64],
+        low: &[f64],
+        close: &[f64],
+        output: &mut Vec<f64>,
+    ) {
+        let len = high.len().min(low.len()).min(close.len());
+        self.try_extend_slices_into(&high[..len], &low[..len], &close[..len], output)
+            .expect("the inputs are cut to one length");
     }
 
     /// Returns the latest warmed output.

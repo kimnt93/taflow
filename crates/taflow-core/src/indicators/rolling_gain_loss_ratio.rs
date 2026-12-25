@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 use crate::stream::StreamingIndicator;
@@ -9,6 +10,7 @@ pub struct RollingGainLossRatio {
 }
 impl RollingGainLossRatio {
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("period", period)?;
         Ok(Self {
             values: RollingValues::new(period)?,
             value: None,

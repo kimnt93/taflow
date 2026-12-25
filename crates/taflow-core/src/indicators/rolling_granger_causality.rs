@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use super::input_contract::{check_computed_size, check_size, LARGEST_TOTAL};
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 
@@ -18,10 +19,21 @@ impl RollingGrangerCausality {
         if lag == 0 {
             return Err(invalid_period("lag", lag, 1));
         }
-        let minimum = 3 * lag + 2;
+        let minimum = lag.saturating_mul(3).saturating_add(2);
         if period < minimum {
             return Err(invalid_period("period", period, minimum));
         }
+        check_size("lag", lag)?;
+        check_size("period", period)?;
+        // `append` solves a system of this many rows and columns.
+        let width = 2 * lag + 1;
+        check_computed_size(
+            "lag",
+            lag,
+            "(2 * lag + 1)^2 must be <= 134217728",
+            width.checked_mul(width),
+            LARGEST_TOTAL,
+        )?;
         Ok(Self {
             period,
             lag,

@@ -1,5 +1,6 @@
 //! Stateful TA-Lib-order rolling population standard deviation.
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::TaResult;
 use crate::stream::rolling_statistics::stddev_from_variance;
 use crate::stream::{StreamingIndicator, Window};
@@ -44,6 +45,8 @@ impl RollingStandardDeviation {
         if period < 2 {
             return Err(crate::stream::invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
+        check_float("nbdev", nbdev, Infinities::Refused)?;
         Ok(Self {
             period,
             period_f: period as f64,

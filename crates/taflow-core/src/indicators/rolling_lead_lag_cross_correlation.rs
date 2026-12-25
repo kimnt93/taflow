@@ -1,3 +1,4 @@
+use super::input_contract::{check_computed_size, check_size, LARGEST_SIZE};
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 use std::collections::VecDeque;
@@ -28,7 +29,17 @@ impl RollingLeadLagCrossCorrelation {
         if max_lag == 0 {
             return Err(invalid_period("max_lag", max_lag, 1));
         }
-        let capacity = window + 2 * max_lag;
+        check_size("window", window)?;
+        check_size("max_lag", max_lag)?;
+        let capacity = check_computed_size(
+            "window/max_lag",
+            format_args!("{window}/{max_lag}"),
+            "window + 2 * max_lag must be <= 16777216",
+            max_lag
+                .checked_mul(2)
+                .and_then(|lags| window.checked_add(lags)),
+            LARGEST_SIZE,
+        )?;
         Ok(Self {
             window,
             max_lag,

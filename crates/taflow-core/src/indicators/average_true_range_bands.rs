@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::invalid_period;
 
@@ -33,6 +34,7 @@ impl AverageTrueRangeBands {
                 reason: "must be finite and positive",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             multiplier,

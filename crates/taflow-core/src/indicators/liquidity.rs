@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
 use crate::stream::*;
@@ -54,6 +55,7 @@ impl Liquidity {
                 reason: "must be between 0 and 1",
             });
         }
+        check_size("swing_length", swing_length)?;
         Ok(Self {
             swing: SwingHighLow::new(swing_length)?,
             high_candidates: Vec::new(),

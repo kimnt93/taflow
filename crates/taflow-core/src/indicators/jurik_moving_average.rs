@@ -1,5 +1,6 @@
 //! Stateful pandas-ta-classic Jurik moving average reconstruction.
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator};
 use std::collections::VecDeque;
@@ -37,6 +38,8 @@ impl JurikMovingAverage {
         if period < 1 {
             return Err(invalid_period("length", period, 1));
         }
+        check_size("length", period)?;
+        check_float("phase", phase, Infinities::Both)?;
         let half_length = 0.5 * (period as f64 - 1.0);
         let length1 = ((half_length.sqrt().ln() / 2.0_f64.ln()) + 2.0).max(0.0);
         let pow1 = (length1 - 2.0).max(0.5);

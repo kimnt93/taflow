@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
 
@@ -33,6 +34,7 @@ impl YangZhang {
                 reason: "must be >= 2 for Yang-Zhang",
             });
         }
+        check_size("timeperiod", timeperiod)?;
         let n = timeperiod as f64;
         Ok(Self {
             window: vec![[0.0; 3]; timeperiod].into_boxed_slice(),

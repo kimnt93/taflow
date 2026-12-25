@@ -1,6 +1,7 @@
 //! Persistent Balance of Power state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Measure close-to-open movement relative to the high-low range.
 #[derive(Debug, Clone, Default)]
@@ -36,14 +37,7 @@ impl BalanceOfPower {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = open.len();
-        for actual in [high.len(), low.len(), close.len()] {
-            if actual != len {
-                return Err(TaError::LengthMismatch {
-                    expected: len,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(len, [high.len(), low.len(), close.len()])?;
         output.reserve(len);
         output.extend(open.iter().zip(high).zip(low).zip(close).map(
             |(((&open, &high), &low), &close)| {

@@ -4,6 +4,7 @@ use multiversion::multiversion;
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::{invalid_period, SimpleMovingAverage, StreamingIndicator};
 
 /// Steady-state EMA recurrence used by
@@ -59,6 +60,7 @@ impl ExponentialMovingAverage {
         if period == 0 {
             return Err(invalid_period("timeperiod", period, 1));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             seed: SimpleMovingAverage::new(period)?,
             k: 2.0 / (period as f64 + 1.0),

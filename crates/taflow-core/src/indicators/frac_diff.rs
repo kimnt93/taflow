@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, Infinities, LARGEST_SIZE};
 use crate::error::{TaError, TaResult};
 
 /// Fractionally-differentiated series (AFML §5.4, fixed-width window).
@@ -42,16 +43,9 @@ impl FracDiff {
                 reason: "must be > 0",
             });
         }
-        let mut weights = vec![1.0];
-        let mut k = 1usize;
-        loop {
-            let wk = -weights[k - 1] * (d - k as f64 + 1.0) / k as f64;
-            if wk.abs() < threshold {
-                break;
-            }
-            weights.push(wk);
-            k += 1;
-        }
+        check_float("d", d, Infinities::Refused)?;
+        check_float("threshold", threshold, Infinities::Positive)?;
+        let weights = Self::build_weights(d, threshold, LARGEST_SIZE)?;
         let capacity = weights.len();
         Ok(Self {
             weights: weights.into_boxed_slice(),
@@ -60,6 +54,34 @@ impl FracDiff {
             len: 0,
             value: None,
         })
+    }
+
+    /// Builds the weights, or refuses them when they overflow or are more than `largest`.
+    pub(super) fn build_weights(d: f64, threshold: f64, largest: usize) -> TaResult<Vec<f64>> {
+        let mut weights = vec![1.0];
+        let mut k = 1usize;
+        loop {
+            let wk = -weights[k - 1] * (d - k as f64 + 1.0) / k as f64;
+            if wk.abs() < threshold {
+                return Ok(weights);
+            }
+            if !wk.is_finite() {
+                return Err(TaError::InvalidParameter {
+                    name: "d",
+                    value: d.to_string(),
+                    reason: "must be small enough for finite weights",
+                });
+            }
+            if weights.len() == largest {
+                return Err(TaError::InvalidParameter {
+                    name: "d/threshold",
+                    value: format!("{d}/{threshold}"),
+                    reason: "must need at most 16777216 weights",
+                });
+            }
+            weights.push(wk);
+            k += 1;
+        }
     }
 
     /// Computes or updates `append` through the native Rust kernel.

@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 use std::collections::VecDeque;
@@ -13,6 +14,8 @@ impl RollingVarianceRatio {
         if q == 0 {
             return Err(invalid_period("q", q, 1));
         }
+        check_size("period", period)?;
+        check_size("q", q)?;
         Ok(Self {
             period,
             pairs: VecDeque::with_capacity(period),

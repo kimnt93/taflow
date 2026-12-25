@@ -1,6 +1,7 @@
 //! Persistent True Range state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Compute true range from high, low, and the previous close.
 #[derive(Debug, Clone, Default)]
@@ -35,14 +36,7 @@ impl TrueRange {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        for actual in [low.len(), close.len()] {
-            if actual != len {
-                return Err(TaError::LengthMismatch {
-                    expected: len,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(len, [low.len(), close.len()])?;
         if len == 0 {
             return Ok(());
         }

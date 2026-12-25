@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator};
 
@@ -22,6 +23,7 @@ impl RollingStandardError {
         if period < 3 {
             return Err(invalid_period("period", period, 3));
         }
+        check_size("period", period)?;
         let n = period as f64;
         let sum_x = n * (n - 1.0) * 0.5;
         let sum_x_squared = (n - 1.0) * n * (2.0 * n - 1.0) / 6.0;

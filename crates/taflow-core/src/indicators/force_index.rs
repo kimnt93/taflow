@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::StreamingIndicator;
@@ -14,6 +15,7 @@ pub struct ForceIndex {
 impl ForceIndex {
     /// Create a Force Index with the requested EMA smoothing period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("period", period)?;
         Ok(Self {
             previous_close: None,
             average: ExponentialMovingAverage::new(period)?,

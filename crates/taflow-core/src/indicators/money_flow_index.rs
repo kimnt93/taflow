@@ -1,7 +1,8 @@
 //! Incremental Money Flow Index (MFI).
 
-use crate::error::{TaError, TaResult};
+use crate::error::TaResult;
 
+use super::input_contract::{check_lengths, check_size};
 use crate::stream::{invalid_period, Window};
 
 /// Persistent Rust state or aligned output type for `MoneyFlowIndex`.
@@ -36,6 +37,7 @@ impl MoneyFlowIndex {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             previous_typical_price: None,
@@ -154,12 +156,7 @@ impl MoneyFlowIndex {
         volume: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() || high.len() != volume.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()).min(volume.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len(), volume.len()])?;
         let period = self.period;
         let n = high.len();
         output.reserve(n);
@@ -234,12 +231,7 @@ impl MoneyFlowIndex {
         close: &[f64],
         volume: &[f64],
     ) -> TaResult<Vec<Option<f64>>> {
-        if high.len() != low.len() || high.len() != close.len() || high.len() != volume.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()).min(volume.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len(), volume.len()])?;
         Ok(high
             .iter()
             .zip(low)

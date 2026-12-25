@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use std::collections::VecDeque;
 
@@ -14,6 +15,7 @@ fn rank(values: &[f64], index: usize) -> f64 {
 }
 impl RollingSpearmanCorrelation {
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("period", period)?;
         Ok(Self {
             period,
             pairs: VecDeque::with_capacity(period),

@@ -1,5 +1,6 @@
 //! Persistent fixed-bin session volume profile levels.
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::{TaError, TaResult};
 
 /// Point of control and value-area bounds for one session bar.
@@ -34,6 +35,7 @@ impl SessionVolumeLevels {
                 reason: "must be in (0, 1]",
             });
         }
+        check_size("bins", bins)?;
         Ok(Self {
             bins,
             value_area,
@@ -109,20 +111,10 @@ impl SessionVolumeLevels {
         value_area_high: &mut Vec<f64>,
         value_area_low: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len()
-            || high.len() != close.len()
-            || high.len() != volume.len()
-            || high.len() != anchor.len()
-        {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low
-                    .len()
-                    .max(close.len())
-                    .max(volume.len())
-                    .max(anchor.len()),
-            });
-        }
+        check_lengths(
+            high.len(),
+            [low.len(), close.len(), volume.len(), anchor.len()],
+        )?;
         for ((((&high, &low), &close), &volume), &anchor) in
             high.iter().zip(low).zip(close).zip(volume).zip(anchor)
         {

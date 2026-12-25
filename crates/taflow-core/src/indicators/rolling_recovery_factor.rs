@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 use crate::stream::StreamingIndicator;
@@ -11,6 +12,7 @@ pub struct RollingRecoveryFactor {
 impl RollingRecoveryFactor {
     /// Creates the rolling variant with a positive period.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: RollingValues::new(timeperiod)?,
             value: None,

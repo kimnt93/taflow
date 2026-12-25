@@ -1,6 +1,7 @@
 //! Persistent Parabolic Moving Average Stop state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_float, check_lengths, check_size, Infinities};
+use crate::error::TaResult;
 use std::collections::VecDeque;
 
 /// The aligned PMAX outputs for one bar.
@@ -33,6 +34,8 @@ impl ParabolicMovingAverageStop {
         if period < 1 {
             return Err(crate::indicators::invalid_period("length", period, 1));
         }
+        check_size("length", period)?;
+        check_float("multiplier", multiplier, Infinities::Refused)?;
         Ok(Self {
             period,
             multiplier,
@@ -131,12 +134,7 @@ impl ParabolicMovingAverageStop {
         stops: &mut Vec<f64>,
         trends: &mut Vec<i32>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().max(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         for ((&high, &low), &close) in high.iter().zip(low).zip(close) {
             if let Some(value) = self.append(high, low, close) {
                 stops.push(value.stop);

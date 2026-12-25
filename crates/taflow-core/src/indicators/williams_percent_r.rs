@@ -1,6 +1,7 @@
 //! Persistent Williams Percent R state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
 use crate::stream::{invalid_period, vhgw, MonotonicMax, MonotonicMin};
 
 /// Locate the close within the trailing high-low range on a -100 to 0 scale.
@@ -19,6 +20,7 @@ impl WilliamsPercentR {
         if period < 2 {
             return Err(invalid_period("timeperiod", period, 2));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             highs: MonotonicMax::new(period)?,
             lows: MonotonicMin::new(period)?,
@@ -60,18 +62,7 @@ impl WilliamsPercentR {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        if low.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: low.len(),
-            });
-        }
-        if close.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: close.len(),
-            });
-        }
+        check_lengths(len, [low.len(), close.len()])?;
         let period = self.highs.period();
         if self.highs.count() != 0 || len < period {
             output.reserve(len);

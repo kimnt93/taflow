@@ -1,5 +1,6 @@
 //! Rolling Wickra-compatible Kendall rank correlation.
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::{TaError, TaResult};
 
 /// Persistent rolling Kendall tau-a state for paired observations.
@@ -26,6 +27,7 @@ impl RollingKendallRankCorrelation {
                 reason: "must be at least 2",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             x: vec![0.0; period].into_boxed_slice(),
@@ -131,12 +133,7 @@ impl RollingKendallRankCorrelation {
         y: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if x.len() != y.len() {
-            return Err(TaError::LengthMismatch {
-                expected: x.len(),
-                got: y.len(),
-            });
-        }
+        check_lengths(x.len(), [y.len()])?;
         let n = x.len();
         output.reserve(n);
         let prologue = n.min(self.period);

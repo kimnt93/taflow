@@ -1,6 +1,7 @@
 //! Persistent Average True Range state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
 use crate::stream::invalid_period;
 
 /// Smooth true range with Wilder's recurrence after an arithmetic seed.
@@ -19,6 +20,7 @@ impl AverageTrueRange {
         if period == 0 {
             return Err(invalid_period("timeperiod", period, 1));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             previous_close: None,
@@ -58,14 +60,7 @@ impl AverageTrueRange {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        for actual in [low.len(), close.len()] {
-            if actual != len {
-                return Err(TaError::LengthMismatch {
-                    expected: len,
-                    got: actual,
-                });
-            }
-        }
+        check_lengths(len, [low.len(), close.len()])?;
         output.reserve(len);
         for index in 0..len {
             output.push(

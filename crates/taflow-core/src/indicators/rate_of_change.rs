@@ -2,6 +2,7 @@
 
 use crate::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::lagged_common::LaggedValue;
 use crate::stream::StreamingIndicator;
 
@@ -15,6 +16,7 @@ pub struct RateOfChange {
 impl RateOfChange {
     /// Creates rate-of-change state for a positive lag period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             lag: LaggedValue::new(period)?,
             value: None,

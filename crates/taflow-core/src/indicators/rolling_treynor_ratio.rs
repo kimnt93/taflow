@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use std::collections::VecDeque;
 
@@ -22,6 +23,7 @@ impl RollingTreynorRatio {
                 reason: "must be >= 2",
             });
         }
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: VecDeque::with_capacity(timeperiod),
             period: timeperiod,

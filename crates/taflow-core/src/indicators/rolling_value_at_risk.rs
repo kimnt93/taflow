@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::indicators::rolling_statistic_helpers::RollingValues;
 use crate::stream::StreamingIndicator;
@@ -28,6 +29,7 @@ impl RollingValueAtRisk {
                 reason: "must be between 0 and 1",
             });
         }
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: RollingValues::new(timeperiod)?,
             sorted: Vec::with_capacity(timeperiod),

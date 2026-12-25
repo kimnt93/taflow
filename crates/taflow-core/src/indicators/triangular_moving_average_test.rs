@@ -57,7 +57,7 @@ fn scalar_bulk_chunks_continuation_and_reset_are_bitwise_invariant() {
 fn largest_period_is_an_invalid_parameter() {
     let error = TriangularMovingAverage::new(usize::MAX).unwrap_err();
     assert!(
-        matches!(&error, TaError::InvalidParameter { name: "capacity", value, .. } if value == "0"),
+        matches!(&error, TaError::InvalidParameter { name: "timeperiod", value, .. } if *value == usize::MAX.to_string()),
         "{error}"
     );
 }

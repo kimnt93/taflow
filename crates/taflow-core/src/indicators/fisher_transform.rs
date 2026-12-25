@@ -1,5 +1,6 @@
 //! Persistent Fisher Transform state.
 
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::{MonotonicMax, MonotonicMin};
 
@@ -22,6 +23,7 @@ impl FisherTransform {
                 reason: "must be >= 1",
             });
         }
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             highs: MonotonicMax::new(timeperiod)?,
             lows: MonotonicMin::new(timeperiod)?,

@@ -1,5 +1,6 @@
 //! Persistent rolling Calmar ratio state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::{validate_period, ContiguousWindow};
 
@@ -13,6 +14,7 @@ pub struct RollingCalmar {
 impl RollingCalmar {
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: ContiguousWindow::new(timeperiod),
             timeperiod,

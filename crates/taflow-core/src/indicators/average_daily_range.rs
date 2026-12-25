@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use std::collections::VecDeque;
 
@@ -21,6 +22,7 @@ impl AverageDailyRange {
                 reason: "must be positive",
             });
         }
+        check_size("period", period)?;
         Ok(Self {
             period,
             offset_minutes: utc_offset_minutes,

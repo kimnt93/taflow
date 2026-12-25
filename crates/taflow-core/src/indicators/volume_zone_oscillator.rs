@@ -1,5 +1,6 @@
 //! Incremental Volume Zone Oscillator.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::StreamingIndicator;
@@ -21,6 +22,7 @@ pub struct VolumeZoneOscillator {
 impl VolumeZoneOscillator {
     /// Creates the oscillator with a positive EMA smoothing period.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             signed_volume_average: ExponentialMovingAverage::new(timeperiod)?,
             volume_average: ExponentialMovingAverage::new(timeperiod)?,

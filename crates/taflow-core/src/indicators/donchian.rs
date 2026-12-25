@@ -1,6 +1,7 @@
 //! Persistent `Donchian` state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
 use crate::stream::operator_states::*;
 use crate::stream::{vhgw, MonotonicMax, MonotonicMin};
 
@@ -31,6 +32,7 @@ impl Donchian {
     ///
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             highs: MonotonicMax::new(period)?,
             lows: MonotonicMin::new(period)?,
@@ -68,12 +70,7 @@ impl Donchian {
         lower_out: &mut Vec<f64>,
         middle_out: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len(),
-            });
-        }
+        check_lengths(high.len(), [low.len()])?;
         let n = high.len();
         let period = self.highs.period();
         if self.highs.count() != 0 || n < period {

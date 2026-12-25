@@ -1,6 +1,7 @@
 //! Persistent On-Balance Volume state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Accumulate volume according to consecutive closing-price direction.
 #[derive(Debug, Clone, Default)]
@@ -35,12 +36,7 @@ impl OnBalanceVolume {
         volume: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if close.len() != volume.len() {
-            return Err(TaError::LengthMismatch {
-                expected: close.len(),
-                got: volume.len(),
-            });
-        }
+        check_lengths(close.len(), [volume.len()])?;
         output.reserve(close.len());
         let mut previous_close = self.previous_close;
         let mut total = self.total;

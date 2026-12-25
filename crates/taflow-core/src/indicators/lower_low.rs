@@ -1,6 +1,7 @@
 //! Persistent lower-low relation.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Emit `1` when the current low is below the previous low, otherwise `0`.
 #[derive(Debug, Clone, Default)]
@@ -29,7 +30,7 @@ impl LowerLow {
         low: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        Self::validate_lengths(high, low)?;
+        check_lengths(high.len(), [low.len()])?;
         if high.is_empty() {
             return Ok(());
         }
@@ -53,15 +54,5 @@ impl LowerLow {
     pub fn reset(&mut self) {
         self.previous = None;
         self.value = None;
-    }
-
-    fn validate_lengths(high: &[f64], low: &[f64]) -> TaResult<()> {
-        if high.len() != low.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len(),
-            });
-        }
-        Ok(())
     }
 }

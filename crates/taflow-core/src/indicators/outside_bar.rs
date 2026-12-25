@@ -1,6 +1,7 @@
 //! Persistent outside-bar relation.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Emit `1` when the current range strictly contains the previous range.
 #[derive(Debug, Clone, Default)]
@@ -29,7 +30,7 @@ impl OutsideBar {
         low: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        Self::validate_lengths(high, low)?;
+        check_lengths(high.len(), [low.len()])?;
         if high.is_empty() {
             return Ok(());
         }
@@ -54,15 +55,5 @@ impl OutsideBar {
     pub fn reset(&mut self) {
         self.previous = None;
         self.value = None;
-    }
-
-    fn validate_lengths(high: &[f64], low: &[f64]) -> TaResult<()> {
-        if high.len() != low.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len(),
-            });
-        }
-        Ok(())
     }
 }

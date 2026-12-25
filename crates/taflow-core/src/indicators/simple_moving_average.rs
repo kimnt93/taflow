@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::{StreamingIndicator, Window};
 
 /// Compute the simple moving average result for the supplied aligned series.
@@ -34,6 +35,7 @@ impl SimpleMovingAverage {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             window: Window::new(period)?,

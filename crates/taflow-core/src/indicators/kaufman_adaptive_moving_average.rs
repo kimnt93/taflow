@@ -7,6 +7,7 @@ use multiversion::multiversion;
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::{invalid_period, StreamingIndicator};
 
 const SLOW: f64 = 2.0 / 31.0;
@@ -95,6 +96,7 @@ impl KaufmanAdaptiveMovingAverage {
         if period == 0 {
             return Err(invalid_period("timeperiod", period, 1));
         }
+        check_size("timeperiod", period)?;
         Ok(Self {
             period,
             prices: vec![0.0; period].into_boxed_slice(),

@@ -1,6 +1,7 @@
 //! Persistent higher-high relation.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Emit `1` when the current high exceeds the previous high, otherwise `0`.
 #[derive(Debug, Clone, Default)]
@@ -32,12 +33,7 @@ impl HigherHigh {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        if low.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: low.len(),
-            });
-        }
+        check_lengths(len, [low.len()])?;
         if len == 0 {
             return Ok(());
         }

@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
 
@@ -59,6 +60,15 @@ impl KnowSureThing {
         validate_period(sma3)?;
         validate_period(sma4)?;
         validate_period(nsig)?;
+        check_size("roc1", roc1)?;
+        check_size("roc2", roc2)?;
+        check_size("roc3", roc3)?;
+        check_size("roc4", roc4)?;
+        check_size("sma1", sma1)?;
+        check_size("sma2", sma2)?;
+        check_size("sma3", sma3)?;
+        check_size("sma4", sma4)?;
+        check_size("signal", nsig)?;
         Ok(Self {
             rocs: [
                 KstRocSma::new(roc1, sma1)?,

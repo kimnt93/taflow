@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::invalid_period;
 use std::collections::VecDeque;
@@ -73,11 +74,14 @@ impl VolumeWeightedMovingAverageConvergenceDivergence {
             return Err(invalid_period("fast", fast, 1));
         }
         if slow <= fast {
-            return Err(invalid_period("slow", slow, fast + 1));
+            return Err(invalid_period("slow", slow, fast.saturating_add(1)));
         }
         if signal == 0 {
             return Err(invalid_period("signal", signal, 1));
         }
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
+        check_size("signal", signal)?;
         Ok(Self {
             fast: VolumeWeightedWindow::new(fast),
             slow: VolumeWeightedWindow::new(slow),

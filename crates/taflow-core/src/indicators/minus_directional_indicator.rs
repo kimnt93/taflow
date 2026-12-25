@@ -1,4 +1,5 @@
 //! Incremental Minus Directional Indicator (-DI).
+use super::input_contract::{check_lengths, check_size};
 use crate::error::TaResult;
 use crate::stream::directional::DirectionalMovement;
 
@@ -17,6 +18,7 @@ impl MinusDirectionalIndicator {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             directional: DirectionalMovement::new(period)?,
             value: None,
@@ -43,12 +45,7 @@ impl MinusDirectionalIndicator {
         close: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() || high.len() != close.len() {
-            return Err(crate::TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().min(close.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len()])?;
         let len = high.len();
         output.reserve(len);
         let mut index = 0;

@@ -1,6 +1,7 @@
 use crate::error::{TaError, TaResult};
 use crate::stream::operator_states::*;
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::stream::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,6 +59,10 @@ impl SchaffTrendCycle {
                 reason: "must be > 0",
             });
         }
+        check_size("tclength", tclength)?;
+        check_size("fast", fast)?;
+        check_size("slow", slow)?;
+        check_float("factor", factor, Infinities::Refused)?;
         let (fast, slow) = if slow < fast {
             (slow, fast)
         } else {

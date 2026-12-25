@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::validate_period;
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ impl RollingEntropy {
 
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         let count_log_count = (0..=period)
             .map(|count| {
                 if count == 0 {

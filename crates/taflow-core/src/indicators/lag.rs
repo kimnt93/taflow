@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 
+use super::input_contract::check_size;
 use crate::stream::{operator_states::validate_period, StreamingIndicator};
 use crate::TaResult;
 
@@ -23,6 +24,7 @@ impl Lag {
     /// `timeperiod` is the number of bars before the first value is emitted.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
         validate_period(timeperiod)?;
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             values: VecDeque::with_capacity(timeperiod),
             timeperiod,

@@ -1,3 +1,4 @@
+use super::input_contract::{check_float, Infinities};
 use crate::error::TaResult;
 use crate::stream::StreamingIndicator;
 #[derive(Debug, Clone)]
@@ -7,6 +8,7 @@ pub struct InverseFisherTransform {
 }
 impl InverseFisherTransform {
     pub fn new(scale: f64) -> TaResult<Self> {
+        check_float("scale", scale, Infinities::Both)?;
         Ok(Self { scale, value: None })
     }
     pub fn append(&mut self, x: f64) -> Option<f64> {

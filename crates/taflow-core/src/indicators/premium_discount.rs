@@ -1,5 +1,6 @@
 //! Persistent premium/discount zones relative to a rolling midpoint.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 
 #[derive(Debug, Clone)]
@@ -94,6 +95,7 @@ impl PremiumDiscount {
         if period < 1 {
             return Err(crate::indicators::invalid_period("window", period, 1));
         }
+        check_size("window", period)?;
         Ok(Self {
             highs: Staircase::new(period, true),
             lows: Staircase::new(period, false),

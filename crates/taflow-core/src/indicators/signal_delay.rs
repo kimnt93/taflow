@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{operator_states::validate_period, StreamingIndicator};
 
@@ -24,6 +25,7 @@ impl SignalDelay {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         Ok(Self {
             values: VecDeque::with_capacity(period),
             period,

@@ -1,6 +1,7 @@
 //! Persistent rolling midprice state.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::{check_lengths, check_size};
+use crate::error::TaResult;
 use crate::stream::vhgw;
 use crate::stream::{MonotonicMax, MonotonicMin};
 
@@ -15,6 +16,7 @@ pub struct RollingMidprice {
 impl RollingMidprice {
     /// Creates a rolling midprice state with the validated lookback period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             highs: MonotonicMax::new(period)?,
             lows: MonotonicMin::new(period)?,
@@ -39,12 +41,7 @@ impl RollingMidprice {
         low: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if high.len() != low.len() {
-            return Err(TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len(),
-            });
-        }
+        check_lengths(high.len(), [low.len()])?;
         let n = high.len();
         let period = self.highs.period();
         if self.highs.count() != 0 || n < period {

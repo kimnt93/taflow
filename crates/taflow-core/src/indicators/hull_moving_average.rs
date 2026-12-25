@@ -1,5 +1,6 @@
 //! Persistent Hull moving average state.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::{validate_period, weighted_mean_slice, ContiguousWindow};
 
@@ -15,6 +16,7 @@ pub struct HullMovingAverage {
 impl HullMovingAverage {
     pub fn new(period: usize) -> TaResult<Self> {
         validate_period(period)?;
+        check_size("timeperiod", period)?;
         let half = (period / 2).max(1);
         let smooth = ((period as f64).sqrt().floor() as usize).max(1);
         Ok(Self {

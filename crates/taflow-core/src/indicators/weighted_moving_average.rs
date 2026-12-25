@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::{StreamingIndicator, Window};
 
 /// Compute the weighted moving average result for the supplied aligned series.
@@ -36,6 +37,7 @@ impl WeightedMovingAverage {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         let window = Window::new(period)?;
         let period_f = period as f64;
         Ok(Self {

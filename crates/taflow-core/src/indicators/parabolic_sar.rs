@@ -3,6 +3,9 @@
 //! SAR keeps only the current direction, extreme point, acceleration factor,
 //! projected stop, and previous bar required by TA-Lib's reversal recurrence.
 
+use super::input_contract::{check_float, check_lengths, Infinities};
+use crate::error::TaResult;
+
 /// Incremental Parabolic SAR with a one-bar lookback.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `ParabolicSar`.
@@ -24,8 +27,25 @@ pub struct ParabolicSar {
 }
 
 impl ParabolicSar {
+    /// Creates a SAR state with an acceleration step and maximum.
+    ///
+    /// Returns an error for NaN and for negative infinity.
+    pub fn try_new(acceleration: f64, maximum: f64) -> TaResult<Self> {
+        check_float("acceleration", acceleration, Infinities::Positive)?;
+        check_float("maximum", maximum, Infinities::Positive)?;
+        Ok(Self::with_parameters(acceleration, maximum))
+    }
+
     /// Creates a SAR state with the supplied acceleration step and maximum.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_new`, which refuses NaN and negative infinity"
+    )]
     pub fn new(acceleration: f64, maximum: f64) -> Self {
+        Self::with_parameters(acceleration, maximum)
+    }
+
+    fn with_parameters(acceleration: f64, maximum: f64) -> Self {
         Self {
             acceleration,
             maximum,
@@ -145,8 +165,16 @@ impl ParabolicSar {
     /// warm-up prologue from a monomorphic steady loop, keeps recurrence fields
     /// in locals, and writes state back once. Its statement order matches
     /// `append`, leaving outputs and exit state bit-identical to scalar replay.
-    pub fn extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut Vec<f64>) {
-        let len = high.len().min(low.len());
+    ///
+    /// Inputs of different length are refused, and nothing changes.
+    pub fn try_extend_slice_into(
+        &mut self,
+        high: &[f64],
+        low: &[f64],
+        output: &mut Vec<f64>,
+    ) -> TaResult<()> {
+        let len = high.len();
+        check_lengths(len, [low.len()])?;
         let output_start = output.len();
         output.resize(output_start + len, f64::NAN);
         let mut index = 0;
@@ -155,7 +183,7 @@ impl ParabolicSar {
             index += 1;
         }
         if index == len {
-            return;
+            return Ok(());
         }
 
         let acceleration = self.acceleration;
@@ -220,11 +248,23 @@ impl ParabolicSar {
         self.previous_high = previous_high;
         self.previous_low = previous_low;
         self.value = Some(value);
+        Ok(())
+    }
+
+    /// Cuts the inputs to the shortest one and forwards them, as version 0.1 did.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_extend_slice_into`, which refuses inputs of different length"
+    )]
+    pub fn extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut Vec<f64>) {
+        let len = high.len().min(low.len());
+        self.try_extend_slice_into(&high[..len], &low[..len], output)
+            .expect("the inputs are cut to one length");
     }
 }
 
 impl Default for ParabolicSar {
     fn default() -> Self {
-        Self::new(0.02, 0.2)
+        Self::with_parameters(0.02, 0.2)
     }
 }

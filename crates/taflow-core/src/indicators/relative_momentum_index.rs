@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::{invalid_period, StreamingIndicator};
 
@@ -30,6 +31,8 @@ impl RelativeMomentumIndex {
         if momentum < 1 {
             return Err(invalid_period("momentum", momentum, 1));
         }
+        check_size("timeperiod", period)?;
+        check_size("momentum", momentum)?;
         Ok(Self {
             period,
             momentum,

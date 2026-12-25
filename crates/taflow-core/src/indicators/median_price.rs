@@ -1,6 +1,7 @@
 //! Persistent pointwise `median price` transform.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Compute median price for aligned chronological prices without warm-up.
 #[derive(Debug, Clone, Default)]
@@ -29,12 +30,7 @@ impl MedianPrice {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        if low.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: low.len(),
-            });
-        }
+        check_lengths(len, [low.len()])?;
         output.reserve(len);
         output.extend(high.iter().zip(low).map(|(&high, &low)| (high + low) * 0.5));
         if let Some(&value) = output.last().filter(|_| len != 0) {

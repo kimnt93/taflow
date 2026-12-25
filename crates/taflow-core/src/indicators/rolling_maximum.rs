@@ -2,6 +2,7 @@
 
 use crate::error::TaResult;
 
+use super::input_contract::check_size;
 use crate::stream::rolling_extrema::MonotonicMax;
 use crate::stream::{vhgw, StreamingIndicator};
 
@@ -15,6 +16,7 @@ pub struct RollingMaximum {
 impl RollingMaximum {
     /// Create a rolling maximum state with the supplied positive period.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             extrema: MonotonicMax::new(period)?,
             value: None,

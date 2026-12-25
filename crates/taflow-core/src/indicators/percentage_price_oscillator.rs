@@ -8,6 +8,7 @@ use multiversion::multiversion;
 use crate::error::TaResult;
 use crate::ma_type::MaType;
 
+use super::input_contract::check_size;
 use crate::stream::{moving_average_dispatcher::MovingAverageDispatcher, StreamingIndicator};
 
 /// Steady-state kernel for the fused fast/slow EMA legs.
@@ -51,6 +52,8 @@ pub struct PercentagePriceOscillator {
 impl PercentagePriceOscillator {
     /// Creates a PPO state; period order is normalized to fast then slow.
     pub fn new(fast_period: usize, slow_period: usize, ma_type: MaType) -> TaResult<Self> {
+        check_size("fastperiod", fast_period)?;
+        check_size("slowperiod", slow_period)?;
         let (fast_period, slow_period) = if fast_period < slow_period {
             (fast_period, slow_period)
         } else {

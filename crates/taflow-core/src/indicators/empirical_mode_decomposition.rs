@@ -4,6 +4,7 @@ use std::f64::consts::PI;
 use crate::error::{TaError, TaResult};
 use crate::stream::StreamingIndicator;
 
+use super::input_contract::check_size;
 use super::SuperSmoother;
 
 /// Ehlers empirical-mode line built from a resonant bandpass and envelopes.
@@ -43,6 +44,7 @@ impl EmpiricalModeDecomposition {
                 reason: "must be finite and in (0, 1]",
             });
         }
+        check_size("period", period)?;
 
         let beta = (2.0 * PI / period as f64).cos();
         let gamma = 1.0 / (2.0 * PI * 0.25 / period as f64).cos();

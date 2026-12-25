@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::{TaError, TaResult};
 use crate::stream::validate_period;
 
@@ -29,6 +30,7 @@ impl McGinleyDynamic {
                 reason: "must be in (0, 1]",
             });
         }
+        check_size("length", length)?;
         Ok(Self {
             length,
             c,

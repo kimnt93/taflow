@@ -1,5 +1,6 @@
 //! Incremental Demand Index.
 
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::ExponentialMovingAverage;
 use crate::stream::StreamingIndicator;
@@ -20,6 +21,7 @@ pub struct DemandIndex {
 impl DemandIndex {
     /// Creates the index with a positive EMA smoothing period.
     pub fn new(timeperiod: usize) -> TaResult<Self> {
+        check_size("timeperiod", timeperiod)?;
         Ok(Self {
             pressure_average: ExponentialMovingAverage::new(timeperiod)?,
             previous_close: None,

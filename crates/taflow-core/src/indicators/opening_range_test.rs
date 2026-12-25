@@ -6,7 +6,7 @@ fn reset_replay_matches() {
     let low: Vec<f64> = high.iter().map(|value| value - 2.0).collect();
     let close = high.clone();
     let anchor = vec![false; high.len()];
-    let mut state = OpeningRange::new(5);
+    let mut state = OpeningRange::try_new(5).unwrap();
     let mut highs = Vec::new();
     let mut lows = Vec::new();
     let mut breakouts = Vec::new();

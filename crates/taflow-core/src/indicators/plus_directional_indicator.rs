@@ -1,4 +1,5 @@
 //! Incremental Plus Directional Indicator (+DI).
+use super::input_contract::{check_lengths, check_size};
 use crate::error::TaResult;
 use crate::stream::directional::DirectionalMovement;
 
@@ -17,6 +18,7 @@ impl PlusDirectionalIndicator {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             directional: DirectionalMovement::new(period)?,
             value: None,
@@ -35,14 +37,17 @@ impl PlusDirectionalIndicator {
     /// recurrences in one loop with the scalar states held in locals, writing
     /// NaN during warm-up. Bit-identical to per-bar [`Self::append`] in
     /// outputs and post-run streaming state.
-    pub fn extend_slices_into(
+    ///
+    /// Inputs of different length are refused, and nothing changes.
+    pub fn try_extend_slices_into(
         &mut self,
         high: &[f64],
         low: &[f64],
         close: &[f64],
         output: &mut Vec<f64>,
-    ) {
-        let len = high.len().min(low.len()).min(close.len());
+    ) -> TaResult<()> {
+        let len = high.len();
+        check_lengths(len, [low.len(), close.len()])?;
         output.reserve(len);
         let mut index = 0;
         // Warm-up prologue: per-bar appends until the Wilder sums are seeded.
@@ -54,7 +59,7 @@ impl PlusDirectionalIndicator {
             index += 1;
         }
         if index == len {
-            return;
+            return Ok(());
         }
 
         let pf = self.directional.period_f;
@@ -96,6 +101,24 @@ impl PlusDirectionalIndicator {
         self.directional.minus_dm = smoothed_mdm;
         self.directional.index += len - index;
         self.value = Some(last);
+        Ok(())
+    }
+
+    /// Cuts the inputs to the shortest one and forwards them, as version 0.1 did.
+    #[deprecated(
+        since = "0.2.0",
+        note = "use `try_extend_slices_into`, which refuses inputs of different length"
+    )]
+    pub fn extend_slices_into(
+        &mut self,
+        high: &[f64],
+        low: &[f64],
+        close: &[f64],
+        output: &mut Vec<f64>,
+    ) {
+        let len = high.len().min(low.len()).min(close.len());
+        self.try_extend_slices_into(&high[..len], &low[..len], &close[..len], output)
+            .expect("the inputs are cut to one length");
     }
 
     /// Computes or updates `value` through the native Rust kernel.

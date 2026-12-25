@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::indicators::hurst::Hurst;
 
@@ -10,6 +11,7 @@ pub struct FractalDimension {
 
 impl FractalDimension {
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             hurst: Hurst::new(period, 2)?,
             value: None,

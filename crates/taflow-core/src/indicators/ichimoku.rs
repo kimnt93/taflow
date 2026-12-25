@@ -1,3 +1,4 @@
+use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
 
@@ -49,6 +50,9 @@ impl Ichimoku {
         validate_period(tenkan)?;
         validate_period(kijun)?;
         validate_period(senkou)?;
+        check_size("tenkan", tenkan)?;
+        check_size("kijun", kijun)?;
+        check_size("senkou", senkou)?;
         let longest = tenkan.max(kijun).max(senkou);
         Ok(Self {
             highs: MultiPeriodStaircase::new(longest, true),

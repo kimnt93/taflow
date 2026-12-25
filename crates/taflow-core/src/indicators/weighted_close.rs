@@ -1,6 +1,7 @@
 //! Persistent pointwise `weighted close` transform.
 
-use crate::error::{TaError, TaResult};
+use super::input_contract::check_lengths;
+use crate::error::TaResult;
 
 /// Compute weighted close for aligned chronological prices without warm-up.
 #[derive(Debug, Clone, Default)]
@@ -30,18 +31,7 @@ impl WeightedClose {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let len = high.len();
-        if low.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: low.len(),
-            });
-        }
-        if close.len() != len {
-            return Err(TaError::LengthMismatch {
-                expected: len,
-                got: close.len(),
-            });
-        }
+        check_lengths(len, [low.len(), close.len()])?;
         output.reserve(len);
         output.extend(
             high.iter()

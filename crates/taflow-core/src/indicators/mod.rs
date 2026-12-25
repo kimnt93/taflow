@@ -735,6 +735,9 @@ mod math_multiply_test;
 pub use math_divide::MathDivide;
 pub use math_multiply::MathMultiply;
 
+pub(crate) mod input_contract;
+#[cfg(test)]
+mod input_contract_test;
 mod intraday_momentum_index;
 #[cfg(test)]
 mod intraday_momentum_index_test;

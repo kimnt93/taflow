@@ -1,5 +1,7 @@
 //! Stateful classic session pivot levels.
 
+use super::input_contract::check_lengths;
+
 /// Session high/low/close with anchor-triggered pivot, resistance, and support levels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PivotPointsValue {
@@ -77,12 +79,7 @@ impl PivotPoints {
         anchor: &[bool],
         output: &mut [Vec<f64>; 5],
     ) -> Result<(), crate::error::TaError> {
-        if high.len() != low.len() || high.len() != close.len() || high.len() != anchor.len() {
-            return Err(crate::error::TaError::LengthMismatch {
-                expected: high.len(),
-                got: low.len().max(close.len()).max(anchor.len()),
-            });
-        }
+        check_lengths(high.len(), [low.len(), close.len(), anchor.len()])?;
         for (((&high, &low), &close), &anchor) in high.iter().zip(low).zip(close).zip(anchor) {
             let value = self.append(high, low, close, anchor);
             output[0].push(value.pivot);

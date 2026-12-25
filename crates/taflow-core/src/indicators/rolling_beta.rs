@@ -1,5 +1,6 @@
 //! Batch implementation for `rolling_beta`.
 
+use super::input_contract::{check_lengths, check_size};
 use crate::error::TaResult;
 use crate::stream::rolling_statistics::beta_return;
 use crate::stream::rolling_statistics::*;
@@ -24,6 +25,7 @@ impl RollingBeta {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new(period: usize) -> TaResult<Self> {
+        check_size("timeperiod", period)?;
         Ok(Self {
             period: period as f64,
             previous: None,
@@ -60,12 +62,7 @@ impl RollingBeta {
         input1: &[f64],
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
-        if input0.len() != input1.len() {
-            return Err(crate::TaError::LengthMismatch {
-                expected: input0.len(),
-                got: input1.len(),
-            });
-        }
+        check_lengths(input0.len(), [input1.len()])?;
         let period = self.returns.period;
         let n = input0.len();
         output.reserve(n);

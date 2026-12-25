@@ -5,6 +5,7 @@
 
 use crate::error::{TaError, TaResult};
 
+use super::input_contract::check_size;
 use crate::indicators::moving_average_convergence_divergence_helpers::macd_ema_steady_loop;
 
 /// The three values produced by a warmed MACD state machine.
@@ -51,6 +52,9 @@ impl MovingAverageConvergenceDivergence {
                 reason: "fastperiod >= 2, slowperiod >= 2, signalperiod >= 1",
             });
         }
+        check_size("fast_period", fast_period)?;
+        check_size("slow_period", slow_period)?;
+        check_size("signal_period", signal_period)?;
         let (fast_period, slow_period) = if fast_period < slow_period {
             (fast_period, slow_period)
         } else {

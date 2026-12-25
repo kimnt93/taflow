@@ -9,6 +9,7 @@ use crate::error::TaResult;
 use crate::indicators::RollingStandardDeviation;
 use crate::ma_type::MaType;
 
+use super::input_contract::{check_float, check_size, Infinities};
 use crate::stream::{
     invalid_period, moving_average_dispatcher::MovingAverageDispatcher, StreamingIndicator, Window,
 };
@@ -176,6 +177,9 @@ impl BollingerBands {
         deviations_down: f64,
         ma_type: MaType,
     ) -> TaResult<Self> {
+        check_size("period", period)?;
+        check_float("deviations_up", deviations_up, Infinities::Refused)?;
+        check_float("deviations_down", deviations_down, Infinities::Refused)?;
         let core = if matches!(ma_type, MaType::SimpleMovingAverage) {
             BollingerBandsCore::Sma(SharedSmaCore::new(period)?)
         } else {
