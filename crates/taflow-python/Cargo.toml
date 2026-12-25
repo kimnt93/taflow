@@ -10,9 +10,11 @@ publish = false
 [lib]
 name = "_native"
 crate-type = ["cdylib"]
+# No Rust tests here, and a test binary would need the library of a Python.
+test = false
 
 [dependencies]
 taflow = { path = "../taflow-core" }
 taflow-metrics = { path = "../taflow-metrics" }
-pyo3 = "0.30"
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
 numpy = "0.30"

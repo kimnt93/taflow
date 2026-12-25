@@ -1,7 +1,7 @@
 # TAFlow development recipes. Requires `just` (https://github.com/casey/just).
 
-# pyo3 0.23 supports Python up to 3.13, so uv must not pick a newer one.
-export UV_PYTHON := env("UV_PYTHON", ">=3.9,<3.14")
+# The tests need TA-Lib, and its locked version has no wheel for Python 3.15.
+export UV_PYTHON := env("UV_PYTHON", ">=3.10,<3.15")
 
 # Rebuild the extension in the root development environment.
 build:
