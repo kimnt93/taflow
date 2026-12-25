@@ -58,16 +58,17 @@ impl CandleThreeBlackCrows {
             let p3 = self.candles[10]; // bar i-3
             let a = self.candles[11]; // bar i-2
             let b = self.candles[12]; // bar i-1
-            let pattern = a.black()
+            let pattern = p3.close >= p3.open
+                && a.black()
                 && b.black()
                 && current.black()
                 && b.close < a.close
                 && current.close < b.close
-                && a.open <= p3.open.max(p3.close)
-                && b.open <= a.open
-                && b.open >= a.close
-                && current.open <= b.open
-                && current.open >= b.close
+                && p3.high > a.close
+                && b.open < a.open
+                && b.open > a.close
+                && current.open < b.open
+                && current.open > b.close
                 && a.lower()
                     < ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[0], a.high, a.low)
                 && b.lower()
@@ -86,7 +87,7 @@ impl CandleThreeBlackCrows {
             // Warm-up: seed the sums exactly like the batch prologue.
             let i = self.candles.len();
             for k in 0..3 {
-                if i >= k && i < 10 + k {
+                if (k + 1..k + 11).contains(&i) {
                     self.shadow_sum[k] += cr_highlow_scalar(high, low);
                 }
             }
@@ -101,13 +102,8 @@ impl CandleThreeBlackCrows {
     }
     /// Bulk-append aligned OHLC slices, pushing one score per bar into `output`.
     ///
-    /// There is no batch-kernel-plus-tail-replay route here: the warm-up
-    /// prologue seeds `shadow_sum` one bar earlier than the steady-state slide
-    /// evicts (`+= cr(i-2)` against `-= cr(i-12)` on a window seeded at bars
-    /// `0..=9`), so the sums keep a `cr(bar 0) - cr(bar 10)` term forever and
-    /// are not a function of a bounded window. They do not have to be: the
-    /// steady loop *carries* all three sums in locals, and only the 13-bar
-    /// candle ring - which is window bounded - is rebuilt from the slice tail.
+    /// The steady loop carries the three sums in locals, and the 13-bar candle
+    /// ring is rebuilt from the slice tail.
     /// A `PROLOGUE`-bar per-bar prefix guarantees the steady loop's `i-12 .. i`
     /// reads land inside this slice. Bit-identical to calling `append` once per
     /// bar.
@@ -148,22 +144,23 @@ impl CandleThreeBlackCrows {
         let scores = &mut output[base..];
         for (slot, i) in scores.iter_mut().zip(PROLOGUE..len) {
             // Bars i-3 (`p3`), i-2 (`a`), i-1 (`b`) and i (`current`).
-            let (p3_open, p3_close) = (open[i - 3], close[i - 3]);
+            let (p3_open, p3_high, p3_close) = (open[i - 3], high[i - 3], close[i - 3]);
             let (a_open, a_high, a_low, a_close) =
                 (open[i - 2], high[i - 2], low[i - 2], close[i - 2]);
             let (b_open, b_high, b_low, b_close) =
                 (open[i - 1], high[i - 1], low[i - 1], close[i - 1]);
             let (c_open, c_high, c_low, c_close) = (open[i], high[i], low[i], close[i]);
-            let pattern = a_close < a_open
+            let pattern = p3_close >= p3_open
+                && a_close < a_open
                 && b_close < b_open
                 && c_close < c_open
                 && b_close < a_close
                 && c_close < b_close
-                && a_open <= p3_open.max(p3_close)
-                && b_open <= a_open
-                && b_open >= a_close
-                && c_open <= b_open
-                && c_open >= b_close
+                && p3_high > a_close
+                && b_open < a_open
+                && b_open > a_close
+                && c_open < b_open
+                && c_open > b_close
                 && a_open.min(a_close) - a_low
                     < ca_highlow_scalar(SHADOW_VERY_SHORT, sum0, a_high, a_low)
                 && b_open.min(b_close) - b_low

@@ -79,7 +79,7 @@ impl CandleSeparatingLines {
             let color_prev = prev.color();
             let color_cur = cur.color();
             let base =
-                color_prev != color_cur && (cur.o - prev.o).abs() <= equal && cur.body() > long;
+                color_prev != color_cur && is_near(cur.o, prev.o, equal) && cur.body() > long;
             let bull = base && color_cur == 1 && cur.lower() < vs;
             let bear = base && color_cur == -1 && cur.upper() < vs;
             Some((bull as i32) * 100 - (bear as i32) * 100)
@@ -178,7 +178,7 @@ impl CandleSeparatingLines {
             let previous_bullish = previous_close >= previous_open;
             let current_bullish = current_close >= current_open;
             let base = previous_bullish != current_bullish
-                && (current_open - previous_open).abs() <= equal_threshold
+                && is_near(current_open, previous_open, equal_threshold)
                 && (current_close - current_open).abs() > body_threshold;
             let bullish = base
                 && current_bullish

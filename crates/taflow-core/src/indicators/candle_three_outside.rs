@@ -29,7 +29,7 @@ impl CandleThreeOutside {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new() -> Self {
         Self {
-            candles: VecDeque::with_capacity(2),
+            candles: VecDeque::with_capacity(3),
             value: None,
         }
     }
@@ -39,23 +39,25 @@ impl CandleThreeOutside {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, open: f64, _high: f64, _low: f64, close: f64) -> Option<i32> {
-        let output = if self.candles.len() == 2 {
-            let first = self.candles[0];
-            let second = self.candles[1];
+        // Deque holds bars i-3..=i-1. The pattern has three bars, but the first
+        // output of TA-Lib is that of the fourth.
+        let output = if self.candles.len() == 3 {
+            let first = self.candles[1];
+            let second = self.candles[2];
             let bull = first.close < first.open
-                && second.close >= first.open
-                && second.open <= first.close
+                && second.close > first.open
+                && second.open < first.close
                 && close > second.close;
             let bear = first.close >= first.open
                 && second.close < second.open
-                && second.open >= first.close
-                && second.close <= first.open
+                && second.open > first.close
+                && second.close < first.open
                 && close < second.close;
             Some((bull as i32) * 100 - (bear as i32) * 100)
         } else {
             None
         };
-        if self.candles.len() == 2 {
+        if self.candles.len() == 3 {
             self.candles.pop_front();
         }
         self.candles.push_back(Candle { open, close });
@@ -88,7 +90,7 @@ impl CandleThreeOutside {
     ) -> TaResult<()> {
         let len = validate_ohlc(open, high, low, close)?;
         output.reserve(len);
-        const LOOKBACK: usize = 2;
+        const LOOKBACK: usize = 3;
         if !self.candles.is_empty() || len <= LOOKBACK {
             for i in 0..len {
                 output.push(self.append(open[i], high[i], low[i], close[i]).unwrap_or(0));
@@ -97,19 +99,19 @@ impl CandleThreeOutside {
         }
         let start = output.len();
         output.resize(start + len, 0);
-        for ((opens, closes), out) in open
+        for ((opens, closes), out) in open[1..]
             .windows(3)
-            .zip(close.windows(3))
+            .zip(close[1..].windows(3))
             .zip(output[start + LOOKBACK..].iter_mut())
         {
             let bull = closes[0] < opens[0]
-                && closes[1] >= opens[0]
-                && opens[1] <= closes[0]
+                && closes[1] > opens[0]
+                && opens[1] < closes[0]
                 && closes[2] > closes[1];
             let bear = closes[0] >= opens[0]
                 && closes[1] < opens[1]
-                && opens[1] >= closes[0]
-                && closes[1] <= opens[0]
+                && opens[1] > closes[0]
+                && closes[1] < opens[0]
                 && closes[2] < closes[1];
             *out = (bull as i32) * 100 - (bear as i32) * 100;
         }

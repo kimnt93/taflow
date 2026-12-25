@@ -1,3 +1,4 @@
+use super::candle_every_way_test::{mirrored, values, Cents};
 use super::candle_hikkake_modified::CandleHikkakeModified;
 
 fn inputs() -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
@@ -80,4 +81,36 @@ fn misaligned_bulk_rejects_before_mutation() {
         .is_err());
     assert_eq!(output, [17]);
     assert_eq!(state.value(), None);
+}
+
+fn values_on_every_way(bars: &[Cents]) -> Vec<Option<i32>> {
+    values(
+        CandleHikkakeModified::new,
+        CandleHikkakeModified::append,
+        CandleHikkakeModified::extend_slices_into,
+        CandleHikkakeModified::value,
+        bars,
+    )
+}
+
+/// The setup is on one of the bars 7 to 9, before the first output on bar 10.
+#[test]
+fn a_setup_in_the_warm_up_is_confirmed_after_it() {
+    let bars = [
+        [4484, 4562, 4480, 4558],
+        [4521, 4599, 4517, 4595],
+        [4577, 4617, 4551, 4614],
+        [4565, 4569, 4480, 4484],
+        [4484, 4595, 4454, 4565],
+        [4573, 4574, 4475, 4484],
+        [4482, 4484, 4482, 4484],
+        [4482, 4483, 4471, 4480],
+        [4471, 4501, 4440, 4470],
+        [4470, 4471, 4458, 4468],
+        [4493, 4493, 4491, 4492],
+    ];
+    let signal = values_on_every_way(&bars)[bars.len() - 1];
+    assert_eq!(signal, Some(200));
+    let mirrored = values_on_every_way(&mirrored(&bars));
+    assert_eq!(mirrored[bars.len() - 1], Some(-200));
 }

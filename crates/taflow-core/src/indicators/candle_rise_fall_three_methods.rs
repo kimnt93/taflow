@@ -13,6 +13,10 @@ impl Candle {
     fn body(self) -> f64 {
         (self.c - self.o).abs()
     }
+    /// The body has a part inside the range of `first`; its shadows do not count.
+    fn reaches_into(self, first: Candle) -> bool {
+        self.o.min(self.c) < first.h && self.o.max(self.c) > first.l
+    }
     fn color(self) -> i32 {
         if self.c >= self.o {
             1
@@ -82,20 +86,15 @@ impl CandleRiseFallThreeMethods {
             let mut out = 0;
             if a.body() > long4 && cur.body() > long0 {
                 let mid_short = b.body() < short0 && cnd.body() < short1 && d.body() < short2;
+                let inside = b.reaches_into(a) && cnd.reaches_into(a) && d.reaches_into(a);
                 let bull = c4 == 1
                     && mid_short
                     && b.color() == -1
                     && cnd.color() == -1
                     && d.color() == -1
-                    && b.c < a.c
                     && cnd.c < b.c
                     && d.c < cnd.c
-                    && b.l > a.l
-                    && cnd.l > a.l
-                    && d.l > a.l
-                    && b.h < a.h
-                    && cnd.h < a.h
-                    && d.h < a.h
+                    && inside
                     && c0 == 1
                     && cur.o > d.c
                     && cur.c > a.c;
@@ -104,15 +103,9 @@ impl CandleRiseFallThreeMethods {
                     && b.color() == 1
                     && cnd.color() == 1
                     && d.color() == 1
-                    && b.c > a.c
                     && cnd.c > b.c
                     && d.c > cnd.c
-                    && b.h < a.h
-                    && cnd.h < a.h
-                    && d.h < a.h
-                    && b.l > a.l
-                    && cnd.l > a.l
-                    && d.l > a.l
+                    && inside
                     && c0 == -1
                     && cur.o < d.c
                     && cur.c < a.c;
@@ -210,20 +203,17 @@ impl CandleRiseFallThreeMethods {
                 let middle = real_body(open[11], close[11]) < short0
                     && real_body(open[12], close[12]) < short1
                     && real_body(open[13], close[13]) < short2;
+                let inside = (11..14).all(|bar| {
+                    open[bar].min(close[bar]) < high[10] && open[bar].max(close[bar]) > low[10]
+                });
                 let bull = candle_color(open[10], close[10]) == 1
                     && middle
                     && candle_color(open[11], close[11]) == -1
                     && candle_color(open[12], close[12]) == -1
                     && candle_color(open[13], close[13]) == -1
-                    && close[11] < close[10]
                     && close[12] < close[11]
                     && close[13] < close[12]
-                    && low[11] > low[10]
-                    && low[12] > low[10]
-                    && low[13] > low[10]
-                    && high[11] < high[10]
-                    && high[12] < high[10]
-                    && high[13] < high[10]
+                    && inside
                     && candle_color(open[14], close[14]) == 1
                     && open[14] > close[13]
                     && close[14] > close[10];
@@ -232,15 +222,9 @@ impl CandleRiseFallThreeMethods {
                     && candle_color(open[11], close[11]) == 1
                     && candle_color(open[12], close[12]) == 1
                     && candle_color(open[13], close[13]) == 1
-                    && close[11] > close[10]
                     && close[12] > close[11]
                     && close[13] > close[12]
-                    && high[11] < high[10]
-                    && high[12] < high[10]
-                    && high[13] < high[10]
-                    && low[11] > low[10]
-                    && low[12] > low[10]
-                    && low[13] > low[10]
+                    && inside
                     && candle_color(open[14], close[14]) == -1
                     && open[14] < close[13]
                     && close[14] < close[10];

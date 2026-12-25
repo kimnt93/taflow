@@ -157,6 +157,35 @@ pub(crate) fn ca_shadows_scalar(
     }
 }
 
+/// Tells whether `value` is at most `tolerance` away from `center`.
+///
+/// `value` is compared with `center + tolerance` and `center - tolerance`, as in
+/// TA-Lib. On the last bit `(value - center).abs() <= tolerance` can decide
+/// otherwise.
+#[inline(always)]
+pub(crate) fn is_near(value: f64, center: f64, tolerance: f64) -> bool {
+    value <= center + tolerance && value >= center - tolerance
+}
+
+/// Scores how the body of `first` holds the body of `second`, each as its open
+/// and its close, for the harami classes.
+///
+/// 100 when the second body is strictly inside, 80 when it is inside and an end
+/// is equal, else 0. The sign is against the direction of the first body.
+#[inline(always)]
+pub(crate) fn containment_score(first: (f64, f64), second: (f64, f64)) -> i32 {
+    let (top, bottom) = (first.0.max(first.1), first.0.min(first.1));
+    let (inner_top, inner_bottom) = (second.0.max(second.1), second.0.min(second.1));
+    let size = if inner_top < top && inner_bottom > bottom {
+        100
+    } else if inner_top <= top && inner_bottom >= bottom {
+        80
+    } else {
+        0
+    };
+    -candle_color(first.0, first.1) * size
+}
+
 /// Validate OHLC arrays have same length
 pub(crate) fn validate_ohlc(
     open: &[f64],

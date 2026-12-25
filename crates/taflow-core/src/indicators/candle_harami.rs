@@ -11,13 +11,6 @@ impl Candle {
     fn body(self) -> f64 {
         (self.c - self.o).abs()
     }
-    fn color(self) -> i32 {
-        if self.c >= self.o {
-            1
-        } else {
-            -1
-        }
-    }
 }
 /// Stateful CandleHarami candle recognizer.
 /// Consumes causal OHLC bars and returns an aligned pattern score.
@@ -64,12 +57,8 @@ impl CandleHarami {
             self.body_short_sum +=
                 cr_realbody_scalar(o, c) - cr_realbody_scalar(self.candles[1].o, self.candles[1].c);
             Some(
-                (prev.body() > long
-                    && cur.body() <= short
-                    && cur.o.max(cur.c) < prev.o.max(prev.c)
-                    && cur.o.min(cur.c) > prev.o.min(prev.c)) as i32
-                    * -prev.color()
-                    * 100,
+                (prev.body() > long && cur.body() <= short) as i32
+                    * containment_score((prev.o, prev.c), (o, c)),
             )
         } else {
             // Warm-up: seed the sums exactly like the batch prologue.
@@ -139,22 +128,12 @@ impl CandleHarami {
             .zip(open.windows(LOOKBACK + 1))
             .zip(close.windows(LOOKBACK + 1))
         {
-            let contained = open[11].max(close[11]) < open[10].max(close[10])
-                && open[11].min(close[11]) > open[10].min(close[10]);
-            let hit = contained
-                && real_body(open[10], close[10])
-                    > ca_realbody_scalar(BODY_LONG, long_sum, open[10], close[10])
+            let sizes_fit = real_body(open[10], close[10])
+                > ca_realbody_scalar(BODY_LONG, long_sum, open[10], close[10])
                 && real_body(open[11], close[11])
                     <= ca_realbody_scalar(BODY_SHORT, short_sum, open[11], close[11]);
-            *slot = if hit {
-                if close[10] >= open[10] {
-                    -100
-                } else {
-                    100
-                }
-            } else {
-                0
-            };
+            *slot =
+                sizes_fit as i32 * containment_score((open[10], close[10]), (open[11], close[11]));
             long_sum +=
                 cr_realbody_scalar(open[10], close[10]) - cr_realbody_scalar(open[0], close[0]);
             short_sum +=

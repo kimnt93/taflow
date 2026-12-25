@@ -1188,6 +1188,8 @@ mod candle_engulfing_test;
 mod candle_evening_doji_star;
 #[cfg(test)]
 mod candle_evening_doji_star_test;
+#[cfg(test)]
+mod candle_every_way_test;
 
 pub use candle_breakaway::CandleBreakaway;
 pub use candle_closing_marubozu::CandleClosingMarubozu;

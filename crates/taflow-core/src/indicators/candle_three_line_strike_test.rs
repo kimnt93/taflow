@@ -1,3 +1,4 @@
+use super::candle_every_way_test::{mirrored, values, Cents};
 use super::candle_three_line_strike::CandleThreeLineStrike;
 
 fn inputs() -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
@@ -80,4 +81,60 @@ fn misaligned_bulk_rejects_before_mutation() {
         .is_err());
     assert_eq!(output, [17]);
     assert_eq!(state.value(), None);
+}
+
+fn values_on_every_way(bars: &[Cents]) -> Vec<Option<i32>> {
+    values(
+        CandleThreeLineStrike::new,
+        CandleThreeLineStrike::append,
+        CandleThreeLineStrike::extend_slices_into,
+        CandleThreeLineStrike::value,
+        bars,
+    )
+}
+
+/// The second candle opens a little below the body of the first: near is enough on
+/// both sides.
+#[test]
+fn an_open_near_the_body_before_is_enough() {
+    let bars = [
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1010, 990, 1005],
+        [1000, 1022, 998, 1020],
+        [999, 1042, 998, 1040],
+        [1015, 1062, 1014, 1060],
+        [1070, 1072, 985, 990],
+    ];
+    let signal = values_on_every_way(&bars)[bars.len() - 1];
+    assert_eq!(signal, Some(100));
+    let mirrored = values_on_every_way(&mirrored(&bars));
+    assert_eq!(mirrored[bars.len() - 1], Some(-100));
+}
+
+/// The fourth candle opens on the close of the third, and must pass it.
+#[test]
+fn a_fourth_candle_that_touches_an_end_gives_nothing() {
+    let bars = [
+        [9202, 9202, 9082, 9082],
+        [9082, 9227, 9002, 9202],
+        [9222, 9242, 9222, 9242],
+        [9162, 9184, 9159, 9183],
+        [9183, 9277, 9158, 9274],
+        [9229, 9309, 9137, 9138],
+        [9139, 9164, 9047, 9048],
+        [9048, 9073, 9002, 9027],
+        [9027, 9337, 9017, 9327],
+    ];
+    let signal = values_on_every_way(&bars)[bars.len() - 1];
+    assert_eq!(signal, Some(0));
+    let mirrored = values_on_every_way(&mirrored(&bars));
+    assert_eq!(mirrored[bars.len() - 1], Some(0));
 }
