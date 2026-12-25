@@ -1,0 +1,1911 @@
+pub mod taflow_metrics
+pub mod taflow_metrics::error
+pub enum taflow_metrics::error::MetricError
+pub taflow_metrics::error::MetricError::InputDomainMismatch
+pub taflow_metrics::error::MetricError::InputDomainMismatch::benchmark: &'static str
+pub taflow_metrics::error::MetricError::InputDomainMismatch::primary: &'static str
+pub taflow_metrics::error::MetricError::InvalidObservation
+pub taflow_metrics::error::MetricError::InvalidObservation::domain: &'static str
+pub taflow_metrics::error::MetricError::InvalidObservation::position: usize
+pub taflow_metrics::error::MetricError::InvalidObservation::reason: &'static str
+pub taflow_metrics::error::MetricError::InvalidObservation::value: alloc::string::String
+pub taflow_metrics::error::MetricError::InvalidParameter
+pub taflow_metrics::error::MetricError::InvalidParameter::name: &'static str
+pub taflow_metrics::error::MetricError::InvalidParameter::reason: &'static str
+pub taflow_metrics::error::MetricError::InvalidParameter::value: alloc::string::String
+pub taflow_metrics::error::MetricError::LengthMismatch
+pub taflow_metrics::error::MetricError::LengthMismatch::expected: usize
+pub taflow_metrics::error::MetricError::LengthMismatch::got: usize
+impl core::clone::Clone for taflow_metrics::error::MetricError
+pub fn taflow_metrics::error::MetricError::clone(&self) -> Self
+impl core::cmp::PartialEq for taflow_metrics::error::MetricError
+pub fn taflow_metrics::error::MetricError::eq(&self, other: &Self) -> bool
+impl core::error::Error for taflow_metrics::error::MetricError
+impl core::fmt::Debug for taflow_metrics::error::MetricError
+pub fn taflow_metrics::error::MetricError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for taflow_metrics::error::MetricError
+pub fn taflow_metrics::error::MetricError::fmt(&self, __formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for taflow_metrics::error::MetricError
+impl core::marker::Send for taflow_metrics::error::MetricError
+impl core::marker::Sync for taflow_metrics::error::MetricError
+impl core::marker::Unpin for taflow_metrics::error::MetricError
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::error::MetricError
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::error::MetricError
+pub type taflow_metrics::error::MetricResult<T> = core::result::Result<T, taflow_metrics::error::MetricError>
+pub mod taflow_metrics::input
+pub enum taflow_metrics::input::MetricInputKind
+pub taflow_metrics::input::MetricInputKind::Equity
+pub taflow_metrics::input::MetricInputKind::LogReturns
+pub taflow_metrics::input::MetricInputKind::PeriodPnl
+pub taflow_metrics::input::MetricInputKind::PeriodPnl::initial_capital: f64
+pub taflow_metrics::input::MetricInputKind::RawPnl
+pub taflow_metrics::input::MetricInputKind::Returns
+pub taflow_metrics::input::MetricInputKind::Trades
+impl core::clone::Clone for taflow_metrics::MetricInputKind
+pub fn taflow_metrics::MetricInputKind::clone(&self) -> Self
+impl core::cmp::PartialEq for taflow_metrics::MetricInputKind
+pub fn taflow_metrics::MetricInputKind::eq(&self, other: &Self) -> bool
+impl core::fmt::Debug for taflow_metrics::MetricInputKind
+pub fn taflow_metrics::MetricInputKind::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow_metrics::MetricInputKind
+impl core::marker::StructuralPartialEq for taflow_metrics::MetricInputKind
+impl core::marker::Send for taflow_metrics::MetricInputKind
+impl core::marker::Sync for taflow_metrics::MetricInputKind
+impl core::marker::Unpin for taflow_metrics::MetricInputKind
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::MetricInputKind
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::MetricInputKind
+pub enum taflow_metrics::input::NanPolicy
+pub taflow_metrics::input::NanPolicy::Omit
+pub taflow_metrics::input::NanPolicy::Raise
+impl core::clone::Clone for taflow_metrics::NanPolicy
+pub fn taflow_metrics::NanPolicy::clone(&self) -> Self
+impl core::cmp::Eq for taflow_metrics::NanPolicy
+impl core::cmp::PartialEq for taflow_metrics::NanPolicy
+pub fn taflow_metrics::NanPolicy::eq(&self, other: &Self) -> bool
+impl core::convert::TryFrom<&str> for taflow_metrics::NanPolicy
+pub type taflow_metrics::NanPolicy::Error = taflow_metrics::error::MetricError
+pub fn taflow_metrics::NanPolicy::try_from(value: &str) -> core::result::Result<Self, Self::Error>
+impl core::fmt::Debug for taflow_metrics::NanPolicy
+pub fn taflow_metrics::NanPolicy::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow_metrics::NanPolicy
+impl core::marker::StructuralPartialEq for taflow_metrics::NanPolicy
+impl core::marker::Send for taflow_metrics::NanPolicy
+impl core::marker::Sync for taflow_metrics::NanPolicy
+impl core::marker::Unpin for taflow_metrics::NanPolicy
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::NanPolicy
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::NanPolicy
+pub struct taflow_metrics::input::MetricInputState
+impl taflow_metrics::MetricInputState
+pub fn taflow_metrics::MetricInputState::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::MetricInputState::bind(&mut self, kind: taflow_metrics::MetricInputKind) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::MetricInputState::extend(&mut self, values: &[f64], consume: impl core::ops::function::FnMut(f64) -> taflow_metrics::error::MetricResult<()>) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::MetricInputState::is_bound(&self) -> bool
+pub fn taflow_metrics::MetricInputState::is_empty(&self) -> bool
+pub fn taflow_metrics::MetricInputState::kind(&self) -> taflow_metrics::MetricInputKind
+pub fn taflow_metrics::MetricInputState::len(&self) -> usize
+pub fn taflow_metrics::MetricInputState::nan_policy(&self) -> taflow_metrics::NanPolicy
+pub fn taflow_metrics::MetricInputState::new(kind: taflow_metrics::MetricInputKind, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::MetricInputState::reset(&mut self)
+pub fn taflow_metrics::MetricInputState::unbound(nan_policy: taflow_metrics::NanPolicy) -> Self
+impl core::clone::Clone for taflow_metrics::MetricInputState
+pub fn taflow_metrics::MetricInputState::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::MetricInputState
+pub fn taflow_metrics::MetricInputState::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::MetricInputState
+impl core::marker::Sync for taflow_metrics::MetricInputState
+impl core::marker::Unpin for taflow_metrics::MetricInputState
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::MetricInputState
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::MetricInputState
+pub struct taflow_metrics::input::PairedMetricInputState
+impl taflow_metrics::PairedMetricInputState
+pub fn taflow_metrics::PairedMetricInputState::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<(f64, f64)>>
+pub fn taflow_metrics::PairedMetricInputState::bind(&mut self, primary_kind: taflow_metrics::MetricInputKind, benchmark_kind: taflow_metrics::MetricInputKind) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PairedMetricInputState::extend_slices(&mut self, primary: &[f64], benchmark: &[f64], consume: impl core::ops::function::FnMut(f64, f64)) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PairedMetricInputState::is_empty(&self) -> bool
+pub fn taflow_metrics::PairedMetricInputState::len(&self) -> usize
+pub fn taflow_metrics::PairedMetricInputState::new(primary_kind: taflow_metrics::MetricInputKind, benchmark_kind: taflow_metrics::MetricInputKind, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::PairedMetricInputState::reset(&mut self)
+pub fn taflow_metrics::PairedMetricInputState::unbound(nan_policy: taflow_metrics::NanPolicy) -> Self
+impl core::clone::Clone for taflow_metrics::PairedMetricInputState
+pub fn taflow_metrics::PairedMetricInputState::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::PairedMetricInputState
+pub fn taflow_metrics::PairedMetricInputState::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::PairedMetricInputState
+impl core::marker::Sync for taflow_metrics::PairedMetricInputState
+impl core::marker::Unpin for taflow_metrics::PairedMetricInputState
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::PairedMetricInputState
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::PairedMetricInputState
+pub mod taflow_metrics::metrics
+pub enum taflow_metrics::metrics::ExposureInputKind
+pub taflow_metrics::metrics::ExposureInputKind::Positions
+pub taflow_metrics::metrics::ExposureInputKind::Returns
+impl core::clone::Clone for taflow_metrics::metrics::ExposureInputKind
+pub fn taflow_metrics::metrics::ExposureInputKind::clone(&self) -> Self
+impl core::cmp::Eq for taflow_metrics::metrics::ExposureInputKind
+impl core::cmp::PartialEq for taflow_metrics::metrics::ExposureInputKind
+pub fn taflow_metrics::metrics::ExposureInputKind::eq(&self, other: &Self) -> bool
+impl core::fmt::Debug for taflow_metrics::metrics::ExposureInputKind
+pub fn taflow_metrics::metrics::ExposureInputKind::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow_metrics::metrics::ExposureInputKind
+impl core::marker::StructuralPartialEq for taflow_metrics::metrics::ExposureInputKind
+impl core::marker::Send for taflow_metrics::metrics::ExposureInputKind
+impl core::marker::Sync for taflow_metrics::metrics::ExposureInputKind
+impl core::marker::Unpin for taflow_metrics::metrics::ExposureInputKind
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ExposureInputKind
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ExposureInputKind
+pub struct taflow_metrics::metrics::Alpha
+impl taflow_metrics::metrics::Alpha
+pub fn taflow_metrics::metrics::Alpha::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Alpha::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Alpha::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Alpha::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::Alpha::len(&self) -> usize
+pub fn taflow_metrics::metrics::Alpha::new(periods_per_year: f64, annual_risk_free_rate: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::Alpha::reset(&mut self)
+pub fn taflow_metrics::metrics::Alpha::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Alpha::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Alpha::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Alpha::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Alpha::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::Alpha
+pub fn taflow_metrics::metrics::Alpha::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::Alpha
+pub fn taflow_metrics::metrics::Alpha::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::Alpha
+impl core::marker::Sync for taflow_metrics::metrics::Alpha
+impl core::marker::Unpin for taflow_metrics::metrics::Alpha
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::Alpha
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::Alpha
+pub struct taflow_metrics::metrics::AnnualizedReturn
+impl taflow_metrics::metrics::AnnualizedReturn
+pub fn taflow_metrics::metrics::AnnualizedReturn::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AnnualizedReturn::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AnnualizedReturn::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AnnualizedReturn::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::AnnualizedReturn::len(&self) -> usize
+pub fn taflow_metrics::metrics::AnnualizedReturn::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::AnnualizedReturn::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::AnnualizedReturn::reset(&mut self)
+pub fn taflow_metrics::metrics::AnnualizedReturn::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::AnnualizedReturn
+pub fn taflow_metrics::metrics::AnnualizedReturn::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::AnnualizedReturn
+pub fn taflow_metrics::metrics::AnnualizedReturn::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::AnnualizedReturn
+pub fn taflow_metrics::metrics::AnnualizedReturn::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedReturn::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AnnualizedReturn::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedReturn::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedReturn::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::AnnualizedReturn
+impl core::marker::Sync for taflow_metrics::metrics::AnnualizedReturn
+impl core::marker::Unpin for taflow_metrics::metrics::AnnualizedReturn
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::AnnualizedReturn
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::AnnualizedReturn
+pub struct taflow_metrics::metrics::AnnualizedVolatility
+impl taflow_metrics::metrics::AnnualizedVolatility
+pub fn taflow_metrics::metrics::AnnualizedVolatility::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::AnnualizedVolatility::len(&self) -> usize
+pub fn taflow_metrics::metrics::AnnualizedVolatility::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::reset(&mut self)
+pub fn taflow_metrics::metrics::AnnualizedVolatility::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::AnnualizedVolatility
+pub fn taflow_metrics::metrics::AnnualizedVolatility::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::AnnualizedVolatility
+pub fn taflow_metrics::metrics::AnnualizedVolatility::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::AnnualizedVolatility
+pub fn taflow_metrics::metrics::AnnualizedVolatility::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AnnualizedVolatility::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::AnnualizedVolatility
+impl core::marker::Sync for taflow_metrics::metrics::AnnualizedVolatility
+impl core::marker::Unpin for taflow_metrics::metrics::AnnualizedVolatility
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::AnnualizedVolatility
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::AnnualizedVolatility
+pub struct taflow_metrics::metrics::AverageDrawdown
+impl taflow_metrics::metrics::AverageDrawdown
+pub fn taflow_metrics::metrics::AverageDrawdown::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AverageDrawdown::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageDrawdown::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AverageDrawdown::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::AverageDrawdown::len(&self) -> usize
+pub fn taflow_metrics::metrics::AverageDrawdown::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::AverageDrawdown::reset(&mut self)
+pub fn taflow_metrics::metrics::AverageDrawdown::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::AverageDrawdown
+pub fn taflow_metrics::metrics::AverageDrawdown::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::AverageDrawdown
+pub fn taflow_metrics::metrics::AverageDrawdown::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::AverageDrawdown
+pub fn taflow_metrics::metrics::AverageDrawdown::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AverageDrawdown::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageDrawdown::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AverageDrawdown::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::AverageDrawdown::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::AverageDrawdown
+impl core::marker::Sync for taflow_metrics::metrics::AverageDrawdown
+impl core::marker::Unpin for taflow_metrics::metrics::AverageDrawdown
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::AverageDrawdown
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::AverageDrawdown
+pub struct taflow_metrics::metrics::AverageLoss
+impl taflow_metrics::metrics::AverageLoss
+pub fn taflow_metrics::metrics::AverageLoss::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AverageLoss::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageLoss::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AverageLoss::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::AverageLoss::len(&self) -> usize
+pub fn taflow_metrics::metrics::AverageLoss::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::AverageLoss::reset(&mut self)
+pub fn taflow_metrics::metrics::AverageLoss::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageLoss::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageLoss::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageLoss::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::AverageLoss
+pub fn taflow_metrics::metrics::AverageLoss::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::AverageLoss
+pub fn taflow_metrics::metrics::AverageLoss::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::AverageLoss
+impl core::marker::Sync for taflow_metrics::metrics::AverageLoss
+impl core::marker::Unpin for taflow_metrics::metrics::AverageLoss
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::AverageLoss
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::AverageLoss
+pub struct taflow_metrics::metrics::AverageWin
+impl taflow_metrics::metrics::AverageWin
+pub fn taflow_metrics::metrics::AverageWin::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AverageWin::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageWin::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::AverageWin::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::AverageWin::len(&self) -> usize
+pub fn taflow_metrics::metrics::AverageWin::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::AverageWin::reset(&mut self)
+pub fn taflow_metrics::metrics::AverageWin::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageWin::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageWin::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::AverageWin::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::AverageWin
+pub fn taflow_metrics::metrics::AverageWin::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::AverageWin
+pub fn taflow_metrics::metrics::AverageWin::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::AverageWin
+impl core::marker::Sync for taflow_metrics::metrics::AverageWin
+impl core::marker::Unpin for taflow_metrics::metrics::AverageWin
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::AverageWin
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::AverageWin
+pub struct taflow_metrics::metrics::Beta
+impl taflow_metrics::metrics::Beta
+pub fn taflow_metrics::metrics::Beta::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Beta::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Beta::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Beta::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::Beta::len(&self) -> usize
+pub fn taflow_metrics::metrics::Beta::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::Beta::reset(&mut self)
+pub fn taflow_metrics::metrics::Beta::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Beta::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Beta::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Beta::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Beta::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::Beta
+pub fn taflow_metrics::metrics::Beta::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::Beta
+pub fn taflow_metrics::metrics::Beta::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::Beta
+impl core::marker::Sync for taflow_metrics::metrics::Beta
+impl core::marker::Unpin for taflow_metrics::metrics::Beta
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::Beta
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::Beta
+pub struct taflow_metrics::metrics::BreakevenRate
+impl taflow_metrics::metrics::BreakevenRate
+pub fn taflow_metrics::metrics::BreakevenRate::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::BreakevenRate::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::BreakevenRate::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::BreakevenRate::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::BreakevenRate::len(&self) -> usize
+pub fn taflow_metrics::metrics::BreakevenRate::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::BreakevenRate::reset(&mut self)
+pub fn taflow_metrics::metrics::BreakevenRate::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::BreakevenRate::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::BreakevenRate::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::BreakevenRate::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::BreakevenRate
+pub fn taflow_metrics::metrics::BreakevenRate::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::BreakevenRate
+pub fn taflow_metrics::metrics::BreakevenRate::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::BreakevenRate
+impl core::marker::Sync for taflow_metrics::metrics::BreakevenRate
+impl core::marker::Unpin for taflow_metrics::metrics::BreakevenRate
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::BreakevenRate
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::BreakevenRate
+pub struct taflow_metrics::metrics::CalmarRatio
+impl taflow_metrics::metrics::CalmarRatio
+pub fn taflow_metrics::metrics::CalmarRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CalmarRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CalmarRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CalmarRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::CalmarRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::CalmarRatio::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::CalmarRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::CalmarRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::CalmarRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CalmarRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CalmarRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CalmarRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CalmarRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::CalmarRatio
+pub fn taflow_metrics::metrics::CalmarRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::CalmarRatio
+pub fn taflow_metrics::metrics::CalmarRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::CalmarRatio
+pub fn taflow_metrics::metrics::CalmarRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::CalmarRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CalmarRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::CalmarRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::CalmarRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::CalmarRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::CalmarRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::CalmarRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::CalmarRatio
+impl core::marker::Sync for taflow_metrics::metrics::CalmarRatio
+impl core::marker::Unpin for taflow_metrics::metrics::CalmarRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::CalmarRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::CalmarRatio
+pub struct taflow_metrics::metrics::CaptureRatio
+impl taflow_metrics::metrics::CaptureRatio
+pub fn taflow_metrics::metrics::CaptureRatio::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CaptureRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CaptureRatio::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CaptureRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::CaptureRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::CaptureRatio::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::CaptureRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::CaptureRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::CaptureRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CaptureRatio::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CaptureRatio::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CaptureRatio::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CaptureRatio::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::CaptureRatio
+pub fn taflow_metrics::metrics::CaptureRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::CaptureRatio
+pub fn taflow_metrics::metrics::CaptureRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::CaptureRatio
+impl core::marker::Sync for taflow_metrics::metrics::CaptureRatio
+impl core::marker::Unpin for taflow_metrics::metrics::CaptureRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::CaptureRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::CaptureRatio
+pub struct taflow_metrics::metrics::CoefficientOfDetermination
+impl taflow_metrics::metrics::CoefficientOfDetermination
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::len(&self) -> usize
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::reset(&mut self)
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::CoefficientOfDetermination
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::CoefficientOfDetermination
+pub fn taflow_metrics::metrics::CoefficientOfDetermination::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::CoefficientOfDetermination
+impl core::marker::Sync for taflow_metrics::metrics::CoefficientOfDetermination
+impl core::marker::Unpin for taflow_metrics::metrics::CoefficientOfDetermination
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::CoefficientOfDetermination
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::CoefficientOfDetermination
+pub struct taflow_metrics::metrics::CommonSenseRatio
+impl taflow_metrics::metrics::CommonSenseRatio
+pub fn taflow_metrics::metrics::CommonSenseRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CommonSenseRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CommonSenseRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CommonSenseRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::CommonSenseRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::CommonSenseRatio::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::CommonSenseRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::CommonSenseRatio::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CommonSenseRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::CommonSenseRatio
+pub fn taflow_metrics::metrics::CommonSenseRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::CommonSenseRatio
+pub fn taflow_metrics::metrics::CommonSenseRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::CommonSenseRatio
+impl core::marker::Sync for taflow_metrics::metrics::CommonSenseRatio
+impl core::marker::Unpin for taflow_metrics::metrics::CommonSenseRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::CommonSenseRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::CommonSenseRatio
+pub struct taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+impl taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::len(&self) -> usize
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::reset(&mut self)
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+pub fn taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+impl core::marker::Sync for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+impl core::marker::Unpin for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::CompositeProfitabilityConsistencyIndex
+pub struct taflow_metrics::metrics::ConditionalDrawdownAtRisk
+impl taflow_metrics::metrics::ConditionalDrawdownAtRisk
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::len(&self) -> usize
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::new(confidence: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::reset(&mut self)
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+impl core::marker::Sync for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+impl core::marker::Unpin for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ConditionalDrawdownAtRisk
+pub struct taflow_metrics::metrics::DeflatedSharpeRatio
+impl taflow_metrics::metrics::DeflatedSharpeRatio
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::new(periods_per_year: f64, annual_risk_free_rate: f64, number_of_trials: usize, annual_sharpe_ratio_variance: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::DeflatedSharpeRatio
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::DeflatedSharpeRatio
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::DeflatedSharpeRatio
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DeflatedSharpeRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::DeflatedSharpeRatio
+impl core::marker::Sync for taflow_metrics::metrics::DeflatedSharpeRatio
+impl core::marker::Unpin for taflow_metrics::metrics::DeflatedSharpeRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::DeflatedSharpeRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::DeflatedSharpeRatio
+pub struct taflow_metrics::metrics::DownMarketCaptureRatio
+impl taflow_metrics::metrics::DownMarketCaptureRatio
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::eligible_count(&self) -> usize
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::DownMarketCaptureRatio
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::DownMarketCaptureRatio
+pub fn taflow_metrics::metrics::DownMarketCaptureRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::DownMarketCaptureRatio
+impl core::marker::Sync for taflow_metrics::metrics::DownMarketCaptureRatio
+impl core::marker::Unpin for taflow_metrics::metrics::DownMarketCaptureRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::DownMarketCaptureRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::DownMarketCaptureRatio
+pub struct taflow_metrics::metrics::DownsideDeviation
+impl taflow_metrics::metrics::DownsideDeviation
+pub fn taflow_metrics::metrics::DownsideDeviation::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::DownsideDeviation::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DownsideDeviation::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::DownsideDeviation::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::DownsideDeviation::len(&self) -> usize
+pub fn taflow_metrics::metrics::DownsideDeviation::new(periods_per_year: f64, annual_required_return: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::DownsideDeviation::reset(&mut self)
+pub fn taflow_metrics::metrics::DownsideDeviation::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::DownsideDeviation
+pub fn taflow_metrics::metrics::DownsideDeviation::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::DownsideDeviation
+pub fn taflow_metrics::metrics::DownsideDeviation::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::DownsideDeviation
+pub fn taflow_metrics::metrics::DownsideDeviation::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DownsideDeviation::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::DownsideDeviation::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DownsideDeviation::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::DownsideDeviation::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::DownsideDeviation
+impl core::marker::Sync for taflow_metrics::metrics::DownsideDeviation
+impl core::marker::Unpin for taflow_metrics::metrics::DownsideDeviation
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::DownsideDeviation
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::DownsideDeviation
+pub struct taflow_metrics::metrics::EffectiveNumberOfBets
+impl taflow_metrics::metrics::EffectiveNumberOfBets
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::append(&mut self, contribution: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::extend(&mut self, contributions: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::from_risk_contributions(&mut self, contributions: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::from_weights_and_covariance(&mut self, weights: &[f64], covariance: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::len(&self) -> usize
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::reset(&mut self)
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::value(&self) -> core::option::Option<f64>
+impl core::clone::Clone for taflow_metrics::metrics::EffectiveNumberOfBets
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::EffectiveNumberOfBets
+pub fn taflow_metrics::metrics::EffectiveNumberOfBets::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::EffectiveNumberOfBets
+impl core::marker::Sync for taflow_metrics::metrics::EffectiveNumberOfBets
+impl core::marker::Unpin for taflow_metrics::metrics::EffectiveNumberOfBets
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::EffectiveNumberOfBets
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::EffectiveNumberOfBets
+pub struct taflow_metrics::metrics::EntropicValueAtRisk
+impl taflow_metrics::metrics::EntropicValueAtRisk
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::len(&self) -> usize
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::new(cutoff: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::reset(&mut self)
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::EntropicValueAtRisk
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::EntropicValueAtRisk
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::EntropicValueAtRisk
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::EntropicValueAtRisk::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::EntropicValueAtRisk
+impl core::marker::Sync for taflow_metrics::metrics::EntropicValueAtRisk
+impl core::marker::Unpin for taflow_metrics::metrics::EntropicValueAtRisk
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::EntropicValueAtRisk
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::EntropicValueAtRisk
+pub struct taflow_metrics::metrics::Expectancy
+impl taflow_metrics::metrics::Expectancy
+pub fn taflow_metrics::metrics::Expectancy::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Expectancy::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Expectancy::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Expectancy::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::Expectancy::len(&self) -> usize
+pub fn taflow_metrics::metrics::Expectancy::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::Expectancy::reset(&mut self)
+pub fn taflow_metrics::metrics::Expectancy::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Expectancy::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Expectancy::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::Expectancy
+pub fn taflow_metrics::metrics::Expectancy::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::Expectancy
+pub fn taflow_metrics::metrics::Expectancy::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::Expectancy
+impl core::marker::Sync for taflow_metrics::metrics::Expectancy
+impl core::marker::Unpin for taflow_metrics::metrics::Expectancy
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::Expectancy
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::Expectancy
+pub struct taflow_metrics::metrics::Exposure
+impl taflow_metrics::metrics::Exposure
+pub fn taflow_metrics::metrics::Exposure::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Exposure::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Exposure::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Exposure::from_positions(&mut self, positions: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Exposure::from_returns(&mut self, returns: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Exposure::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::Exposure::len(&self) -> usize
+pub fn taflow_metrics::metrics::Exposure::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::Exposure::reset(&mut self)
+pub fn taflow_metrics::metrics::Exposure::value(&self) -> core::option::Option<f64>
+impl core::clone::Clone for taflow_metrics::metrics::Exposure
+pub fn taflow_metrics::metrics::Exposure::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::Exposure
+pub fn taflow_metrics::metrics::Exposure::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::Exposure
+impl core::marker::Sync for taflow_metrics::metrics::Exposure
+impl core::marker::Unpin for taflow_metrics::metrics::Exposure
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::Exposure
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::Exposure
+pub struct taflow_metrics::metrics::GainToPainRatio
+impl taflow_metrics::metrics::GainToPainRatio
+pub fn taflow_metrics::metrics::GainToPainRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::GainToPainRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GainToPainRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::GainToPainRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::GainToPainRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::GainToPainRatio::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::GainToPainRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::GainToPainRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::GainToPainRatio
+pub fn taflow_metrics::metrics::GainToPainRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::GainToPainRatio
+pub fn taflow_metrics::metrics::GainToPainRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::GainToPainRatio
+pub fn taflow_metrics::metrics::GainToPainRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::GainToPainRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GainToPainRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::GainToPainRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::GainToPainRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::GainToPainRatio
+impl core::marker::Sync for taflow_metrics::metrics::GainToPainRatio
+impl core::marker::Unpin for taflow_metrics::metrics::GainToPainRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::GainToPainRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::GainToPainRatio
+pub struct taflow_metrics::metrics::GrossLoss
+impl taflow_metrics::metrics::GrossLoss
+pub fn taflow_metrics::metrics::GrossLoss::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::GrossLoss::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GrossLoss::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::GrossLoss::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::GrossLoss::len(&self) -> usize
+pub fn taflow_metrics::metrics::GrossLoss::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::GrossLoss::reset(&mut self)
+pub fn taflow_metrics::metrics::GrossLoss::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GrossLoss::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::GrossLoss::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::GrossLoss
+pub fn taflow_metrics::metrics::GrossLoss::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::GrossLoss
+pub fn taflow_metrics::metrics::GrossLoss::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::GrossLoss
+impl core::marker::Sync for taflow_metrics::metrics::GrossLoss
+impl core::marker::Unpin for taflow_metrics::metrics::GrossLoss
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::GrossLoss
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::GrossLoss
+pub struct taflow_metrics::metrics::GrossProfit
+impl taflow_metrics::metrics::GrossProfit
+pub fn taflow_metrics::metrics::GrossProfit::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::GrossProfit::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GrossProfit::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::GrossProfit::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::GrossProfit::len(&self) -> usize
+pub fn taflow_metrics::metrics::GrossProfit::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::GrossProfit::reset(&mut self)
+pub fn taflow_metrics::metrics::GrossProfit::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::GrossProfit::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::GrossProfit::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::GrossProfit
+pub fn taflow_metrics::metrics::GrossProfit::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::GrossProfit
+pub fn taflow_metrics::metrics::GrossProfit::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::GrossProfit
+impl core::marker::Sync for taflow_metrics::metrics::GrossProfit
+impl core::marker::Unpin for taflow_metrics::metrics::GrossProfit
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::GrossProfit
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::GrossProfit
+pub struct taflow_metrics::metrics::HistoricalExpectedShortfall
+impl taflow_metrics::metrics::HistoricalExpectedShortfall
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::len(&self) -> usize
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::new(cutoff: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::reset(&mut self)
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::HistoricalExpectedShortfall
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::HistoricalExpectedShortfall
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::HistoricalExpectedShortfall
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalExpectedShortfall::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::HistoricalExpectedShortfall
+impl core::marker::Sync for taflow_metrics::metrics::HistoricalExpectedShortfall
+impl core::marker::Unpin for taflow_metrics::metrics::HistoricalExpectedShortfall
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::HistoricalExpectedShortfall
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::HistoricalExpectedShortfall
+pub struct taflow_metrics::metrics::HistoricalValueAtRisk
+impl taflow_metrics::metrics::HistoricalValueAtRisk
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::len(&self) -> usize
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::new(cutoff: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::reset(&mut self)
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::HistoricalValueAtRisk
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::HistoricalValueAtRisk
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::HistoricalValueAtRisk
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::HistoricalValueAtRisk::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::HistoricalValueAtRisk
+impl core::marker::Sync for taflow_metrics::metrics::HistoricalValueAtRisk
+impl core::marker::Unpin for taflow_metrics::metrics::HistoricalValueAtRisk
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::HistoricalValueAtRisk
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::HistoricalValueAtRisk
+pub struct taflow_metrics::metrics::InformationRatio
+impl taflow_metrics::metrics::InformationRatio
+pub fn taflow_metrics::metrics::InformationRatio::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::InformationRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::InformationRatio::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::InformationRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::InformationRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::InformationRatio::new(periods_per_year: f64, annualized: bool, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::InformationRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::InformationRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::InformationRatio::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::InformationRatio::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::InformationRatio::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::InformationRatio::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::InformationRatio
+pub fn taflow_metrics::metrics::InformationRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::InformationRatio
+pub fn taflow_metrics::metrics::InformationRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::InformationRatio
+impl core::marker::Sync for taflow_metrics::metrics::InformationRatio
+impl core::marker::Unpin for taflow_metrics::metrics::InformationRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::InformationRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::InformationRatio
+pub struct taflow_metrics::metrics::KellyCriterion
+impl taflow_metrics::metrics::KellyCriterion
+pub fn taflow_metrics::metrics::KellyCriterion::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::KellyCriterion::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::KellyCriterion::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::KellyCriterion::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::KellyCriterion::len(&self) -> usize
+pub fn taflow_metrics::metrics::KellyCriterion::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::KellyCriterion::reset(&mut self)
+pub fn taflow_metrics::metrics::KellyCriterion::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::KellyCriterion::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::KellyCriterion::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::KellyCriterion
+pub fn taflow_metrics::metrics::KellyCriterion::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::KellyCriterion
+pub fn taflow_metrics::metrics::KellyCriterion::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::KellyCriterion
+impl core::marker::Sync for taflow_metrics::metrics::KellyCriterion
+impl core::marker::Unpin for taflow_metrics::metrics::KellyCriterion
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::KellyCriterion
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::KellyCriterion
+pub struct taflow_metrics::metrics::LongestLosingStreak
+impl taflow_metrics::metrics::LongestLosingStreak
+pub fn taflow_metrics::metrics::LongestLosingStreak::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<usize>>
+pub fn taflow_metrics::metrics::LongestLosingStreak::compute(&self) -> core::option::Option<usize>
+pub fn taflow_metrics::metrics::LongestLosingStreak::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<usize>>
+pub fn taflow_metrics::metrics::LongestLosingStreak::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::LongestLosingStreak::len(&self) -> usize
+pub fn taflow_metrics::metrics::LongestLosingStreak::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::LongestLosingStreak::reset(&mut self)
+pub fn taflow_metrics::metrics::LongestLosingStreak::value(&self) -> core::option::Option<usize>
+pub fn taflow_metrics::metrics::LongestLosingStreak::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::LongestLosingStreak::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::LongestLosingStreak::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::LongestLosingStreak
+pub fn taflow_metrics::metrics::LongestLosingStreak::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::LongestLosingStreak
+pub fn taflow_metrics::metrics::LongestLosingStreak::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::LongestLosingStreak
+impl core::marker::Sync for taflow_metrics::metrics::LongestLosingStreak
+impl core::marker::Unpin for taflow_metrics::metrics::LongestLosingStreak
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::LongestLosingStreak
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::LongestLosingStreak
+pub struct taflow_metrics::metrics::LongestWinningStreak
+impl taflow_metrics::metrics::LongestWinningStreak
+pub fn taflow_metrics::metrics::LongestWinningStreak::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::LongestWinningStreak::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::LongestWinningStreak::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::LongestWinningStreak::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::LongestWinningStreak::len(&self) -> usize
+pub fn taflow_metrics::metrics::LongestWinningStreak::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::LongestWinningStreak::reset(&mut self)
+pub fn taflow_metrics::metrics::LongestWinningStreak::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::LongestWinningStreak::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::LongestWinningStreak::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::LongestWinningStreak::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::LongestWinningStreak
+pub fn taflow_metrics::metrics::LongestWinningStreak::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::LongestWinningStreak
+pub fn taflow_metrics::metrics::LongestWinningStreak::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::LongestWinningStreak
+impl core::marker::Sync for taflow_metrics::metrics::LongestWinningStreak
+impl core::marker::Unpin for taflow_metrics::metrics::LongestWinningStreak
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::LongestWinningStreak
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::LongestWinningStreak
+pub struct taflow_metrics::metrics::MaximumDrawdown
+impl taflow_metrics::metrics::MaximumDrawdown
+pub fn taflow_metrics::metrics::MaximumDrawdown::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::MaximumDrawdown::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::MaximumDrawdown::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::MaximumDrawdown::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::MaximumDrawdown::len(&self) -> usize
+pub fn taflow_metrics::metrics::MaximumDrawdown::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::MaximumDrawdown::reset(&mut self)
+pub fn taflow_metrics::metrics::MaximumDrawdown::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::MaximumDrawdown
+pub fn taflow_metrics::metrics::MaximumDrawdown::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::MaximumDrawdown
+pub fn taflow_metrics::metrics::MaximumDrawdown::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::MaximumDrawdown
+pub fn taflow_metrics::metrics::MaximumDrawdown::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::MaximumDrawdown::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::MaximumDrawdown::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::MaximumDrawdown::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::MaximumDrawdown::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::MaximumDrawdown
+impl core::marker::Sync for taflow_metrics::metrics::MaximumDrawdown
+impl core::marker::Unpin for taflow_metrics::metrics::MaximumDrawdown
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::MaximumDrawdown
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::MaximumDrawdown
+pub struct taflow_metrics::metrics::MaximumDrawdownDuration
+impl taflow_metrics::metrics::MaximumDrawdownDuration
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<usize>>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::compute(&self) -> core::option::Option<usize>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<usize>>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::len(&self) -> usize
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::reset(&mut self)
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::value(&self) -> core::option::Option<usize>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::MaximumDrawdownDuration
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::MaximumDrawdownDuration
+pub fn taflow_metrics::metrics::MaximumDrawdownDuration::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::MaximumDrawdownDuration
+impl core::marker::Sync for taflow_metrics::metrics::MaximumDrawdownDuration
+impl core::marker::Unpin for taflow_metrics::metrics::MaximumDrawdownDuration
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::MaximumDrawdownDuration
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::MaximumDrawdownDuration
+pub struct taflow_metrics::metrics::ModifiedSharpeRatio
+impl taflow_metrics::metrics::ModifiedSharpeRatio
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::annual_risk_free_rate(&self) -> f64
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::confidence_level(&self) -> f64
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::new(periods_per_year: f64, annual_risk_free_rate: f64, confidence_level: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::ModifiedSharpeRatio
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::ModifiedSharpeRatio
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::ModifiedSharpeRatio
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ModifiedSharpeRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::ModifiedSharpeRatio
+impl core::marker::Sync for taflow_metrics::metrics::ModifiedSharpeRatio
+impl core::marker::Unpin for taflow_metrics::metrics::ModifiedSharpeRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ModifiedSharpeRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ModifiedSharpeRatio
+pub struct taflow_metrics::metrics::NetProfit
+impl taflow_metrics::metrics::NetProfit
+pub fn taflow_metrics::metrics::NetProfit::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::NetProfit::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::NetProfit::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::NetProfit::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::NetProfit::len(&self) -> usize
+pub fn taflow_metrics::metrics::NetProfit::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::NetProfit::reset(&mut self)
+pub fn taflow_metrics::metrics::NetProfit::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::NetProfit::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::NetProfit::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::NetProfit
+pub fn taflow_metrics::metrics::NetProfit::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::NetProfit
+pub fn taflow_metrics::metrics::NetProfit::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::NetProfit
+impl core::marker::Sync for taflow_metrics::metrics::NetProfit
+impl core::marker::Unpin for taflow_metrics::metrics::NetProfit
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::NetProfit
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::NetProfit
+pub struct taflow_metrics::metrics::OmegaRatio
+impl taflow_metrics::metrics::OmegaRatio
+pub fn taflow_metrics::metrics::OmegaRatio::annual_required_return(&self) -> f64
+pub fn taflow_metrics::metrics::OmegaRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::OmegaRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::OmegaRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::OmegaRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::OmegaRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::OmegaRatio::new(periods_per_year: f64, annual_required_return: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::OmegaRatio::period_required_return(&self) -> f64
+pub fn taflow_metrics::metrics::OmegaRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::OmegaRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::OmegaRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::OmegaRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::OmegaRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::OmegaRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::OmegaRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::OmegaRatio
+pub fn taflow_metrics::metrics::OmegaRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::OmegaRatio
+pub fn taflow_metrics::metrics::OmegaRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::OmegaRatio
+pub fn taflow_metrics::metrics::OmegaRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::OmegaRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::OmegaRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::OmegaRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::OmegaRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::OmegaRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::OmegaRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::OmegaRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::OmegaRatio
+impl core::marker::Sync for taflow_metrics::metrics::OmegaRatio
+impl core::marker::Unpin for taflow_metrics::metrics::OmegaRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::OmegaRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::OmegaRatio
+pub struct taflow_metrics::metrics::PainIndex
+impl taflow_metrics::metrics::PainIndex
+pub fn taflow_metrics::metrics::PainIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::PainIndex::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PainIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::PainIndex::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::PainIndex::len(&self) -> usize
+pub fn taflow_metrics::metrics::PainIndex::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::PainIndex::reset(&mut self)
+pub fn taflow_metrics::metrics::PainIndex::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PainIndex::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PainIndex::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PainIndex::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PainIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::PainIndex
+pub fn taflow_metrics::metrics::PainIndex::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::PainIndex
+pub fn taflow_metrics::metrics::PainIndex::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::PainIndex
+pub fn taflow_metrics::metrics::PainIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainIndex::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PainIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainIndex::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainIndex::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainIndex::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainIndex::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::PainIndex
+impl core::marker::Sync for taflow_metrics::metrics::PainIndex
+impl core::marker::Unpin for taflow_metrics::metrics::PainIndex
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::PainIndex
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::PainIndex
+pub struct taflow_metrics::metrics::PainRatio
+impl taflow_metrics::metrics::PainRatio
+pub fn taflow_metrics::metrics::PainRatio::annual_risk_free_rate(&self) -> f64
+pub fn taflow_metrics::metrics::PainRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::PainRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PainRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::PainRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::PainRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::PainRatio::new(periods_per_year: f64, annual_risk_free_rate: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::PainRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::PainRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::PainRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PainRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PainRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PainRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PainRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::PainRatio
+pub fn taflow_metrics::metrics::PainRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::PainRatio
+pub fn taflow_metrics::metrics::PainRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::PainRatio
+pub fn taflow_metrics::metrics::PainRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PainRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::PainRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::PainRatio
+impl core::marker::Sync for taflow_metrics::metrics::PainRatio
+impl core::marker::Unpin for taflow_metrics::metrics::PainRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::PainRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::PainRatio
+pub struct taflow_metrics::metrics::ParametricExpectedShortfall
+impl taflow_metrics::metrics::ParametricExpectedShortfall
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::len(&self) -> usize
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::new(cutoff: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::reset(&mut self)
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::ParametricExpectedShortfall
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::ParametricExpectedShortfall
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::ParametricExpectedShortfall
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricExpectedShortfall::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::ParametricExpectedShortfall
+impl core::marker::Sync for taflow_metrics::metrics::ParametricExpectedShortfall
+impl core::marker::Unpin for taflow_metrics::metrics::ParametricExpectedShortfall
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ParametricExpectedShortfall
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ParametricExpectedShortfall
+pub struct taflow_metrics::metrics::ParametricValueAtRisk
+impl taflow_metrics::metrics::ParametricValueAtRisk
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::len(&self) -> usize
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::new(cutoff: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::reset(&mut self)
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::ParametricValueAtRisk
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::ParametricValueAtRisk
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::ParametricValueAtRisk
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ParametricValueAtRisk::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::ParametricValueAtRisk
+impl core::marker::Sync for taflow_metrics::metrics::ParametricValueAtRisk
+impl core::marker::Unpin for taflow_metrics::metrics::ParametricValueAtRisk
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ParametricValueAtRisk
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ParametricValueAtRisk
+pub struct taflow_metrics::metrics::PayoffRatio
+impl taflow_metrics::metrics::PayoffRatio
+pub fn taflow_metrics::metrics::PayoffRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::PayoffRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PayoffRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::PayoffRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::PayoffRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::PayoffRatio::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::PayoffRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::PayoffRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::PayoffRatio::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PayoffRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::PayoffRatio::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::PayoffRatio
+pub fn taflow_metrics::metrics::PayoffRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::PayoffRatio
+pub fn taflow_metrics::metrics::PayoffRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::PayoffRatio
+impl core::marker::Sync for taflow_metrics::metrics::PayoffRatio
+impl core::marker::Unpin for taflow_metrics::metrics::PayoffRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::PayoffRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::PayoffRatio
+pub struct taflow_metrics::metrics::ProbabilisticSharpeRatio
+impl taflow_metrics::metrics::ProbabilisticSharpeRatio
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::new(periods_per_year: f64, annual_risk_free_rate: f64, annual_benchmark_sharpe_ratio: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::ProbabilisticSharpeRatio
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::ProbabilisticSharpeRatio
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::ProbabilisticSharpeRatio
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::ProbabilisticSharpeRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::ProbabilisticSharpeRatio
+impl core::marker::Sync for taflow_metrics::metrics::ProbabilisticSharpeRatio
+impl core::marker::Unpin for taflow_metrics::metrics::ProbabilisticSharpeRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ProbabilisticSharpeRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ProbabilisticSharpeRatio
+pub struct taflow_metrics::metrics::ProfitFactor
+impl taflow_metrics::metrics::ProfitFactor
+pub fn taflow_metrics::metrics::ProfitFactor::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ProfitFactor::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ProfitFactor::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::ProfitFactor::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::ProfitFactor::len(&self) -> usize
+pub fn taflow_metrics::metrics::ProfitFactor::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::ProfitFactor::reset(&mut self)
+pub fn taflow_metrics::metrics::ProfitFactor::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ProfitFactor::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ProfitFactor::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::ProfitFactor::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::ProfitFactor
+pub fn taflow_metrics::metrics::ProfitFactor::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::ProfitFactor
+pub fn taflow_metrics::metrics::ProfitFactor::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::ProfitFactor
+impl core::marker::Sync for taflow_metrics::metrics::ProfitFactor
+impl core::marker::Unpin for taflow_metrics::metrics::ProfitFactor
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::ProfitFactor
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::ProfitFactor
+pub struct taflow_metrics::metrics::RecoveryFactor
+impl taflow_metrics::metrics::RecoveryFactor
+pub fn taflow_metrics::metrics::RecoveryFactor::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::RecoveryFactor::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::RecoveryFactor::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::RecoveryFactor::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::RecoveryFactor::len(&self) -> usize
+pub fn taflow_metrics::metrics::RecoveryFactor::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::RecoveryFactor::reset(&mut self)
+pub fn taflow_metrics::metrics::RecoveryFactor::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::RecoveryFactor
+pub fn taflow_metrics::metrics::RecoveryFactor::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::RecoveryFactor
+pub fn taflow_metrics::metrics::RecoveryFactor::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::RecoveryFactor
+pub fn taflow_metrics::metrics::RecoveryFactor::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::RecoveryFactor::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::RecoveryFactor::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::RecoveryFactor::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::RecoveryFactor::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::RecoveryFactor
+impl core::marker::Sync for taflow_metrics::metrics::RecoveryFactor
+impl core::marker::Unpin for taflow_metrics::metrics::RecoveryFactor
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::RecoveryFactor
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::RecoveryFactor
+pub struct taflow_metrics::metrics::SharpeRatio
+impl taflow_metrics::metrics::SharpeRatio
+pub fn taflow_metrics::metrics::SharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::SharpeRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::SharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::SharpeRatio::from_equity(&mut self, equity: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SharpeRatio::from_log_returns(&mut self, log_returns: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SharpeRatio::from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SharpeRatio::from_returns(&mut self, returns: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SharpeRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::SharpeRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::SharpeRatio::new(periods_per_year: f64, annual_risk_free_rate: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::SharpeRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::SharpeRatio::value(&self) -> core::option::Option<f64>
+impl core::clone::Clone for taflow_metrics::metrics::SharpeRatio
+pub fn taflow_metrics::metrics::SharpeRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::SharpeRatio
+pub fn taflow_metrics::metrics::SharpeRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::SharpeRatio
+pub fn taflow_metrics::metrics::SharpeRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SharpeRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::SharpeRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SharpeRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SharpeRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SharpeRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SharpeRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SharpeRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::SharpeRatio
+impl core::marker::Sync for taflow_metrics::metrics::SharpeRatio
+impl core::marker::Unpin for taflow_metrics::metrics::SharpeRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::SharpeRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::SharpeRatio
+pub struct taflow_metrics::metrics::SortinoRatio
+impl taflow_metrics::metrics::SortinoRatio
+pub fn taflow_metrics::metrics::SortinoRatio::annual_required_return(&self) -> f64
+pub fn taflow_metrics::metrics::SortinoRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::SortinoRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::SortinoRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::SortinoRatio::from_equity(&mut self, equity: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SortinoRatio::from_log_returns(&mut self, log_returns: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SortinoRatio::from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SortinoRatio::from_returns(&mut self, returns: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::SortinoRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::SortinoRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::SortinoRatio::new(periods_per_year: f64, annual_required_return: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::SortinoRatio::period_required_return(&self) -> f64
+pub fn taflow_metrics::metrics::SortinoRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::SortinoRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::SortinoRatio::value(&self) -> core::option::Option<f64>
+impl core::clone::Clone for taflow_metrics::metrics::SortinoRatio
+pub fn taflow_metrics::metrics::SortinoRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::SortinoRatio
+pub fn taflow_metrics::metrics::SortinoRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::SortinoRatio
+pub fn taflow_metrics::metrics::SortinoRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SortinoRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::SortinoRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SortinoRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SortinoRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SortinoRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SortinoRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::SortinoRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::SortinoRatio
+impl core::marker::Sync for taflow_metrics::metrics::SortinoRatio
+impl core::marker::Unpin for taflow_metrics::metrics::SortinoRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::SortinoRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::SortinoRatio
+pub struct taflow_metrics::metrics::StabilityOfTimeSeries
+impl taflow_metrics::metrics::StabilityOfTimeSeries
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::len(&self) -> usize
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::reset(&mut self)
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::StabilityOfTimeSeries
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::StabilityOfTimeSeries
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::StabilityOfTimeSeries
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::StabilityOfTimeSeries::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::StabilityOfTimeSeries
+impl core::marker::Sync for taflow_metrics::metrics::StabilityOfTimeSeries
+impl core::marker::Unpin for taflow_metrics::metrics::StabilityOfTimeSeries
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::StabilityOfTimeSeries
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::StabilityOfTimeSeries
+pub struct taflow_metrics::metrics::SystemQualityNumber
+impl taflow_metrics::metrics::SystemQualityNumber
+pub fn taflow_metrics::metrics::SystemQualityNumber::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::SystemQualityNumber::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::SystemQualityNumber::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::SystemQualityNumber::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::SystemQualityNumber::len(&self) -> usize
+pub fn taflow_metrics::metrics::SystemQualityNumber::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::SystemQualityNumber::reset(&mut self)
+pub fn taflow_metrics::metrics::SystemQualityNumber::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::SystemQualityNumber::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::SystemQualityNumber
+pub fn taflow_metrics::metrics::SystemQualityNumber::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::SystemQualityNumber
+pub fn taflow_metrics::metrics::SystemQualityNumber::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::SystemQualityNumber
+impl core::marker::Sync for taflow_metrics::metrics::SystemQualityNumber
+impl core::marker::Unpin for taflow_metrics::metrics::SystemQualityNumber
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::SystemQualityNumber
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::SystemQualityNumber
+pub struct taflow_metrics::metrics::TailRatio
+impl taflow_metrics::metrics::TailRatio
+pub fn taflow_metrics::metrics::TailRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TailRatio::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TailRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TailRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::TailRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::TailRatio::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::TailRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::TailRatio::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TailRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TailRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TailRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TailRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::TailRatio
+pub fn taflow_metrics::metrics::TailRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::TailRatio
+pub fn taflow_metrics::metrics::TailRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::TailRatio
+pub fn taflow_metrics::metrics::TailRatio::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TailRatio::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TailRatio::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TailRatio::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TailRatio::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TailRatio::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TailRatio::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::TailRatio
+impl core::marker::Sync for taflow_metrics::metrics::TailRatio
+impl core::marker::Unpin for taflow_metrics::metrics::TailRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::TailRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::TailRatio
+pub struct taflow_metrics::metrics::TotalReturn
+impl taflow_metrics::metrics::TotalReturn
+pub fn taflow_metrics::metrics::TotalReturn::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TotalReturn::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TotalReturn::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TotalReturn::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::TotalReturn::len(&self) -> usize
+pub fn taflow_metrics::metrics::TotalReturn::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::TotalReturn::reset(&mut self)
+pub fn taflow_metrics::metrics::TotalReturn::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TotalReturn::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TotalReturn::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TotalReturn::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TotalReturn::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::TotalReturn
+pub fn taflow_metrics::metrics::TotalReturn::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::TotalReturn
+pub fn taflow_metrics::metrics::TotalReturn::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::TotalReturn
+pub fn taflow_metrics::metrics::TotalReturn::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TotalReturn::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TotalReturn::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TotalReturn::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TotalReturn::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TotalReturn::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TotalReturn::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::TotalReturn::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::TotalReturn
+impl core::marker::Sync for taflow_metrics::metrics::TotalReturn
+impl core::marker::Unpin for taflow_metrics::metrics::TotalReturn
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::TotalReturn
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::TotalReturn
+pub struct taflow_metrics::metrics::TrackingError
+impl taflow_metrics::metrics::TrackingError
+pub fn taflow_metrics::metrics::TrackingError::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TrackingError::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TrackingError::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TrackingError::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::TrackingError::len(&self) -> usize
+pub fn taflow_metrics::metrics::TrackingError::new(periods_per_year: f64, annualized: bool, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::TrackingError::reset(&mut self)
+pub fn taflow_metrics::metrics::TrackingError::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TrackingError::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TrackingError::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TrackingError::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TrackingError::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::TrackingError
+pub fn taflow_metrics::metrics::TrackingError::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::TrackingError
+pub fn taflow_metrics::metrics::TrackingError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::TrackingError
+impl core::marker::Sync for taflow_metrics::metrics::TrackingError
+impl core::marker::Unpin for taflow_metrics::metrics::TrackingError
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::TrackingError
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::TrackingError
+pub struct taflow_metrics::metrics::TreynorRatio
+impl taflow_metrics::metrics::TreynorRatio
+pub fn taflow_metrics::metrics::TreynorRatio::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TreynorRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TreynorRatio::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::TreynorRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::TreynorRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::TreynorRatio::new(periods_per_year: f64, annual_risk_free_rate: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::TreynorRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::TreynorRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::TreynorRatio::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TreynorRatio::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TreynorRatio::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::TreynorRatio::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::TreynorRatio
+pub fn taflow_metrics::metrics::TreynorRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::TreynorRatio
+pub fn taflow_metrics::metrics::TreynorRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::TreynorRatio
+impl core::marker::Sync for taflow_metrics::metrics::TreynorRatio
+impl core::marker::Unpin for taflow_metrics::metrics::TreynorRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::TreynorRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::TreynorRatio
+pub struct taflow_metrics::metrics::Turnover
+impl taflow_metrics::metrics::Turnover
+pub fn taflow_metrics::metrics::Turnover::append(&mut self, weight: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Turnover::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::Turnover::extend(&mut self, weights: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::Turnover::from_weights(&mut self, weights: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::Turnover::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::Turnover::len(&self) -> usize
+pub fn taflow_metrics::metrics::Turnover::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::Turnover::reset(&mut self)
+pub fn taflow_metrics::metrics::Turnover::value(&self) -> core::option::Option<f64>
+impl core::clone::Clone for taflow_metrics::metrics::Turnover
+pub fn taflow_metrics::metrics::Turnover::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::Turnover
+pub fn taflow_metrics::metrics::Turnover::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::Turnover
+impl core::marker::Sync for taflow_metrics::metrics::Turnover
+impl core::marker::Unpin for taflow_metrics::metrics::Turnover
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::Turnover
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::Turnover
+pub struct taflow_metrics::metrics::UlcerIndex
+impl taflow_metrics::metrics::UlcerIndex
+pub fn taflow_metrics::metrics::UlcerIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UlcerIndex::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UlcerIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UlcerIndex::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::UlcerIndex::len(&self) -> usize
+pub fn taflow_metrics::metrics::UlcerIndex::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::UlcerIndex::reset(&mut self)
+pub fn taflow_metrics::metrics::UlcerIndex::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UlcerIndex::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UlcerIndex::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UlcerIndex::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UlcerIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::UlcerIndex
+pub fn taflow_metrics::metrics::UlcerIndex::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::UlcerIndex
+pub fn taflow_metrics::metrics::UlcerIndex::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::UlcerIndex
+pub fn taflow_metrics::metrics::UlcerIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerIndex::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UlcerIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerIndex::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerIndex::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerIndex::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerIndex::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::UlcerIndex
+impl core::marker::Sync for taflow_metrics::metrics::UlcerIndex
+impl core::marker::Unpin for taflow_metrics::metrics::UlcerIndex
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::UlcerIndex
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::UlcerIndex
+pub struct taflow_metrics::metrics::UlcerPerformanceIndex
+impl taflow_metrics::metrics::UlcerPerformanceIndex
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::len(&self) -> usize
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::reset(&mut self)
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::UlcerPerformanceIndex
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::UlcerPerformanceIndex
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl taflow_metrics::PipelineMetric for taflow_metrics::metrics::UlcerPerformanceIndex
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::metrics::UlcerPerformanceIndex::supports(&self, _: taflow_metrics::MetricPipelineInputKind) -> bool
+impl core::marker::Send for taflow_metrics::metrics::UlcerPerformanceIndex
+impl core::marker::Sync for taflow_metrics::metrics::UlcerPerformanceIndex
+impl core::marker::Unpin for taflow_metrics::metrics::UlcerPerformanceIndex
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::UlcerPerformanceIndex
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::UlcerPerformanceIndex
+pub struct taflow_metrics::metrics::UpDownCaptureRatio
+impl taflow_metrics::metrics::UpDownCaptureRatio
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::UpDownCaptureRatio
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::UpDownCaptureRatio
+pub fn taflow_metrics::metrics::UpDownCaptureRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::UpDownCaptureRatio
+impl core::marker::Sync for taflow_metrics::metrics::UpDownCaptureRatio
+impl core::marker::Unpin for taflow_metrics::metrics::UpDownCaptureRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::UpDownCaptureRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::UpDownCaptureRatio
+pub struct taflow_metrics::metrics::UpMarketCaptureRatio
+impl taflow_metrics::metrics::UpMarketCaptureRatio
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::append(&mut self, primary: f64, benchmark: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::extend(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::len(&self) -> usize
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::new(periods_per_year: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::periods_per_year(&self) -> f64
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::reset(&mut self)
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::from_equity(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::from_log_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::from_pnl(&mut self, primary: &[f64], benchmark: &[f64], initial_capital: f64, benchmark_initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::from_returns(&mut self, primary: &[f64], benchmark: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::UpMarketCaptureRatio
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::UpMarketCaptureRatio
+pub fn taflow_metrics::metrics::UpMarketCaptureRatio::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::UpMarketCaptureRatio
+impl core::marker::Sync for taflow_metrics::metrics::UpMarketCaptureRatio
+impl core::marker::Unpin for taflow_metrics::metrics::UpMarketCaptureRatio
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::UpMarketCaptureRatio
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::UpMarketCaptureRatio
+pub struct taflow_metrics::metrics::WinRate
+impl taflow_metrics::metrics::WinRate
+pub fn taflow_metrics::metrics::WinRate::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::WinRate::compute(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::WinRate::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::metrics::WinRate::is_empty(&self) -> bool
+pub fn taflow_metrics::metrics::WinRate::len(&self) -> usize
+pub fn taflow_metrics::metrics::WinRate::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
+pub fn taflow_metrics::metrics::WinRate::reset(&mut self)
+pub fn taflow_metrics::metrics::WinRate::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::WinRate::from_pnl(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::WinRate::from_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::metrics::WinRate::from_trades(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+impl core::clone::Clone for taflow_metrics::metrics::WinRate
+pub fn taflow_metrics::metrics::WinRate::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::metrics::WinRate
+pub fn taflow_metrics::metrics::WinRate::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::metrics::WinRate
+impl core::marker::Sync for taflow_metrics::metrics::WinRate
+impl core::marker::Unpin for taflow_metrics::metrics::WinRate
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::WinRate
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::WinRate
+pub mod taflow_metrics::primitives
+pub struct taflow_metrics::primitives::CompoundedGrowth
+impl taflow_metrics::primitives::CompoundedGrowth
+pub fn taflow_metrics::primitives::CompoundedGrowth::append(&mut self, simple_return: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::primitives::CompoundedGrowth::growth_factor(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::CompoundedGrowth::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::CompoundedGrowth::is_total_loss(&self) -> bool
+pub fn taflow_metrics::primitives::CompoundedGrowth::len(&self) -> usize
+pub fn taflow_metrics::primitives::CompoundedGrowth::logarithmic_growth(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::CompoundedGrowth::new() -> Self
+pub fn taflow_metrics::primitives::CompoundedGrowth::reset(&mut self)
+impl core::clone::Clone for taflow_metrics::primitives::CompoundedGrowth
+pub fn taflow_metrics::primitives::CompoundedGrowth::clone(&self) -> Self
+impl core::default::Default for taflow_metrics::primitives::CompoundedGrowth
+pub fn taflow_metrics::primitives::CompoundedGrowth::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::CompoundedGrowth
+pub fn taflow_metrics::primitives::CompoundedGrowth::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::CompoundedGrowth
+impl core::marker::Sync for taflow_metrics::primitives::CompoundedGrowth
+impl core::marker::Unpin for taflow_metrics::primitives::CompoundedGrowth
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::CompoundedGrowth
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::CompoundedGrowth
+pub struct taflow_metrics::primitives::DownsideMomentState
+impl taflow_metrics::primitives::DownsideMomentState
+pub fn taflow_metrics::primitives::DownsideMomentState::append(&mut self, value: f64)
+pub fn taflow_metrics::primitives::DownsideMomentState::downside_deviation(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::DownsideMomentState::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::DownsideMomentState::len(&self) -> usize
+pub fn taflow_metrics::primitives::DownsideMomentState::mean_squared_shortfall(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::DownsideMomentState::new(required_return: f64) -> Self
+pub fn taflow_metrics::primitives::DownsideMomentState::required_return(&self) -> f64
+pub fn taflow_metrics::primitives::DownsideMomentState::reset(&mut self)
+impl core::clone::Clone for taflow_metrics::primitives::DownsideMomentState
+pub fn taflow_metrics::primitives::DownsideMomentState::clone(&self) -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::DownsideMomentState
+pub fn taflow_metrics::primitives::DownsideMomentState::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::DownsideMomentState
+impl core::marker::Sync for taflow_metrics::primitives::DownsideMomentState
+impl core::marker::Unpin for taflow_metrics::primitives::DownsideMomentState
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::DownsideMomentState
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::DownsideMomentState
+pub struct taflow_metrics::primitives::DrawdownState
+impl taflow_metrics::primitives::DrawdownState
+pub fn taflow_metrics::primitives::DrawdownState::append(&mut self, simple_return: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::primitives::DrawdownState::current_drawdown(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::DrawdownState::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::DrawdownState::len(&self) -> usize
+pub fn taflow_metrics::primitives::DrawdownState::maximum_drawdown(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::DrawdownState::new() -> Self
+pub fn taflow_metrics::primitives::DrawdownState::peak(&self) -> f64
+pub fn taflow_metrics::primitives::DrawdownState::reset(&mut self)
+pub fn taflow_metrics::primitives::DrawdownState::wealth(&self) -> f64
+impl core::clone::Clone for taflow_metrics::primitives::DrawdownState
+pub fn taflow_metrics::primitives::DrawdownState::clone(&self) -> Self
+impl core::default::Default for taflow_metrics::primitives::DrawdownState
+pub fn taflow_metrics::primitives::DrawdownState::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::DrawdownState
+pub fn taflow_metrics::primitives::DrawdownState::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::DrawdownState
+impl core::marker::Sync for taflow_metrics::primitives::DrawdownState
+impl core::marker::Unpin for taflow_metrics::primitives::DrawdownState
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::DrawdownState
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::DrawdownState
+pub struct taflow_metrics::primitives::ExactOrderStatistics
+impl taflow_metrics::primitives::ExactOrderStatistics
+pub fn taflow_metrics::primitives::ExactOrderStatistics::append(&mut self, value: f64)
+pub fn taflow_metrics::primitives::ExactOrderStatistics::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::ExactOrderStatistics::len(&self) -> usize
+pub fn taflow_metrics::primitives::ExactOrderStatistics::lower_tail_mean(&mut self, cutoff: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::primitives::ExactOrderStatistics::new() -> Self
+pub fn taflow_metrics::primitives::ExactOrderStatistics::quantile(&mut self, cutoff: f64) -> taflow_metrics::error::MetricResult<core::option::Option<f64>>
+pub fn taflow_metrics::primitives::ExactOrderStatistics::reset(&mut self)
+pub fn taflow_metrics::primitives::ExactOrderStatistics::with_capacity(capacity: usize) -> Self
+impl core::clone::Clone for taflow_metrics::primitives::ExactOrderStatistics
+pub fn taflow_metrics::primitives::ExactOrderStatistics::clone(&self) -> Self
+impl core::default::Default for taflow_metrics::primitives::ExactOrderStatistics
+pub fn taflow_metrics::primitives::ExactOrderStatistics::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::ExactOrderStatistics
+pub fn taflow_metrics::primitives::ExactOrderStatistics::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::ExactOrderStatistics
+impl core::marker::Sync for taflow_metrics::primitives::ExactOrderStatistics
+impl core::marker::Unpin for taflow_metrics::primitives::ExactOrderStatistics
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::ExactOrderStatistics
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::ExactOrderStatistics
+pub struct taflow_metrics::primitives::GainLossState
+impl taflow_metrics::primitives::GainLossState
+pub fn taflow_metrics::primitives::GainLossState::append(&mut self, value: f64)
+pub fn taflow_metrics::primitives::GainLossState::average_gain(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::GainLossState::average_loss(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::GainLossState::breakeven_count(&self) -> usize
+pub fn taflow_metrics::primitives::GainLossState::gain_count(&self) -> usize
+pub fn taflow_metrics::primitives::GainLossState::gross_gain(&self) -> f64
+pub fn taflow_metrics::primitives::GainLossState::gross_loss(&self) -> f64
+pub fn taflow_metrics::primitives::GainLossState::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::GainLossState::len(&self) -> usize
+pub fn taflow_metrics::primitives::GainLossState::loss_count(&self) -> usize
+pub fn taflow_metrics::primitives::GainLossState::new() -> Self
+pub fn taflow_metrics::primitives::GainLossState::reset(&mut self)
+impl core::clone::Clone for taflow_metrics::primitives::GainLossState
+pub fn taflow_metrics::primitives::GainLossState::clone(&self) -> Self
+impl core::default::Default for taflow_metrics::primitives::GainLossState
+pub fn taflow_metrics::primitives::GainLossState::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::GainLossState
+pub fn taflow_metrics::primitives::GainLossState::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::GainLossState
+impl core::marker::Sync for taflow_metrics::primitives::GainLossState
+impl core::marker::Unpin for taflow_metrics::primitives::GainLossState
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::GainLossState
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::GainLossState
+pub struct taflow_metrics::primitives::OnlineMoments
+impl taflow_metrics::primitives::OnlineMoments
+pub fn taflow_metrics::primitives::OnlineMoments::append(&mut self, value: f64)
+pub fn taflow_metrics::primitives::OnlineMoments::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::OnlineMoments::len(&self) -> usize
+pub fn taflow_metrics::primitives::OnlineMoments::mean(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::OnlineMoments::new() -> Self
+pub fn taflow_metrics::primitives::OnlineMoments::reset(&mut self)
+pub fn taflow_metrics::primitives::OnlineMoments::second_central_moment(&self) -> f64
+pub fn taflow_metrics::primitives::OnlineMoments::standard_deviation(&self, degrees_of_freedom: usize) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::OnlineMoments::variance(&self, degrees_of_freedom: usize) -> core::option::Option<f64>
+impl core::clone::Clone for taflow_metrics::primitives::OnlineMoments
+pub fn taflow_metrics::primitives::OnlineMoments::clone(&self) -> Self
+impl core::default::Default for taflow_metrics::primitives::OnlineMoments
+pub fn taflow_metrics::primitives::OnlineMoments::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::OnlineMoments
+pub fn taflow_metrics::primitives::OnlineMoments::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::OnlineMoments
+impl core::marker::Sync for taflow_metrics::primitives::OnlineMoments
+impl core::marker::Unpin for taflow_metrics::primitives::OnlineMoments
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::OnlineMoments
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::OnlineMoments
+pub struct taflow_metrics::primitives::PairedMoments
+impl taflow_metrics::primitives::PairedMoments
+pub fn taflow_metrics::primitives::PairedMoments::append(&mut self, primary: f64, benchmark: f64)
+pub fn taflow_metrics::primitives::PairedMoments::benchmark_variance(&self, degrees_of_freedom: usize) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::PairedMoments::correlation(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::PairedMoments::covariance(&self, degrees_of_freedom: usize) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::PairedMoments::is_empty(&self) -> bool
+pub fn taflow_metrics::primitives::PairedMoments::len(&self) -> usize
+pub fn taflow_metrics::primitives::PairedMoments::means(&self) -> core::option::Option<(f64, f64)>
+pub fn taflow_metrics::primitives::PairedMoments::new() -> Self
+pub fn taflow_metrics::primitives::PairedMoments::primary_variance(&self, degrees_of_freedom: usize) -> core::option::Option<f64>
+pub fn taflow_metrics::primitives::PairedMoments::reset(&mut self)
+impl core::clone::Clone for taflow_metrics::primitives::PairedMoments
+pub fn taflow_metrics::primitives::PairedMoments::clone(&self) -> Self
+impl core::default::Default for taflow_metrics::primitives::PairedMoments
+pub fn taflow_metrics::primitives::PairedMoments::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::PairedMoments
+pub fn taflow_metrics::primitives::PairedMoments::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Send for taflow_metrics::primitives::PairedMoments
+impl core::marker::Sync for taflow_metrics::primitives::PairedMoments
+impl core::marker::Unpin for taflow_metrics::primitives::PairedMoments
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::PairedMoments
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::PairedMoments
+pub macro taflow_metrics::impl_observation_metric_lifecycle!
+pub macro taflow_metrics::impl_paired_return_metric_lifecycle!
+pub macro taflow_metrics::impl_pnl_trade_metric_lifecycle!
+pub macro taflow_metrics::impl_return_metric_lifecycle!
+pub macro taflow_metrics::impl_return_trade_metric_lifecycle!
+pub macro taflow_metrics::impl_returns_only_metric_lifecycle!
+pub macro taflow_metrics::impl_trades_only_metric_lifecycle!
+pub enum taflow_metrics::MetricError
+pub taflow_metrics::MetricError::InputDomainMismatch
+pub taflow_metrics::MetricError::InputDomainMismatch::benchmark: &'static str
+pub taflow_metrics::MetricError::InputDomainMismatch::primary: &'static str
+pub taflow_metrics::MetricError::InvalidObservation
+pub taflow_metrics::MetricError::InvalidObservation::domain: &'static str
+pub taflow_metrics::MetricError::InvalidObservation::position: usize
+pub taflow_metrics::MetricError::InvalidObservation::reason: &'static str
+pub taflow_metrics::MetricError::InvalidObservation::value: alloc::string::String
+pub taflow_metrics::MetricError::InvalidParameter
+pub taflow_metrics::MetricError::InvalidParameter::name: &'static str
+pub taflow_metrics::MetricError::InvalidParameter::reason: &'static str
+pub taflow_metrics::MetricError::InvalidParameter::value: alloc::string::String
+pub taflow_metrics::MetricError::LengthMismatch
+pub taflow_metrics::MetricError::LengthMismatch::expected: usize
+pub taflow_metrics::MetricError::LengthMismatch::got: usize
+pub enum taflow_metrics::MetricInputKind
+pub taflow_metrics::MetricInputKind::Equity
+pub taflow_metrics::MetricInputKind::LogReturns
+pub taflow_metrics::MetricInputKind::PeriodPnl
+pub taflow_metrics::MetricInputKind::PeriodPnl::initial_capital: f64
+pub taflow_metrics::MetricInputKind::RawPnl
+pub taflow_metrics::MetricInputKind::Returns
+pub taflow_metrics::MetricInputKind::Trades
+pub enum taflow_metrics::MetricPipelineInputKind
+pub taflow_metrics::MetricPipelineInputKind::Equity
+pub taflow_metrics::MetricPipelineInputKind::LogReturns
+pub taflow_metrics::MetricPipelineInputKind::PeriodPnl
+pub taflow_metrics::MetricPipelineInputKind::Returns
+impl core::clone::Clone for taflow_metrics::MetricPipelineInputKind
+pub fn taflow_metrics::MetricPipelineInputKind::clone(&self) -> Self
+impl core::cmp::Eq for taflow_metrics::MetricPipelineInputKind
+impl core::cmp::PartialEq for taflow_metrics::MetricPipelineInputKind
+pub fn taflow_metrics::MetricPipelineInputKind::eq(&self, other: &Self) -> bool
+impl core::fmt::Debug for taflow_metrics::MetricPipelineInputKind
+pub fn taflow_metrics::MetricPipelineInputKind::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow_metrics::MetricPipelineInputKind
+impl core::marker::StructuralPartialEq for taflow_metrics::MetricPipelineInputKind
+impl core::marker::Send for taflow_metrics::MetricPipelineInputKind
+impl core::marker::Sync for taflow_metrics::MetricPipelineInputKind
+impl core::marker::Unpin for taflow_metrics::MetricPipelineInputKind
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::MetricPipelineInputKind
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::MetricPipelineInputKind
+pub enum taflow_metrics::NanPolicy
+pub taflow_metrics::NanPolicy::Omit
+pub taflow_metrics::NanPolicy::Raise
+pub struct taflow_metrics::MetricInputState
+pub struct taflow_metrics::MetricPipeline
+impl taflow_metrics::MetricPipeline
+pub fn taflow_metrics::MetricPipeline::add<M>(&mut self, name: impl core::convert::Into<alloc::string::String>, metric: M) -> taflow_metrics::error::MetricResult<&mut Self> where M: taflow_metrics::PipelineMetric + 'static
+pub fn taflow_metrics::MetricPipeline::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::MetricPipeline::compute(&mut self) -> alloc::vec::Vec<(&str, core::option::Option<f64>)>
+pub fn taflow_metrics::MetricPipeline::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::MetricPipeline::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::MetricPipeline::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::MetricPipeline::from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::MetricPipeline::from_returns(&mut self, returns: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
+pub fn taflow_metrics::MetricPipeline::is_empty(&self) -> bool
+pub fn taflow_metrics::MetricPipeline::len(&self) -> usize
+pub fn taflow_metrics::MetricPipeline::metric_names(&self) -> alloc::vec::Vec<&str>
+pub fn taflow_metrics::MetricPipeline::new() -> Self
+pub fn taflow_metrics::MetricPipeline::reset(&mut self) -> &mut Self
+pub fn taflow_metrics::MetricPipeline::value(&mut self) -> alloc::vec::Vec<(&str, core::option::Option<f64>)>
+impl core::default::Default for taflow_metrics::MetricPipeline
+pub fn taflow_metrics::MetricPipeline::default() -> Self
+impl core::marker::Send for taflow_metrics::MetricPipeline
+impl !core::marker::Sync for taflow_metrics::MetricPipeline
+impl core::marker::Unpin for taflow_metrics::MetricPipeline
+impl !core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::MetricPipeline
+impl !core::panic::unwind_safe::UnwindSafe for taflow_metrics::MetricPipeline
+pub struct taflow_metrics::PairedMetricInputState
+pub trait taflow_metrics::PipelineMetric: core::marker::Send
+pub fn taflow_metrics::PipelineMetric::append(&mut self, value: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PipelineMetric::compute(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::PipelineMetric::extend(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PipelineMetric::from_equity(&mut self, equity: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PipelineMetric::from_log_returns(&mut self, log_returns: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PipelineMetric::from_pnl(&mut self, pnl: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PipelineMetric::from_returns(&mut self, returns: &[f64]) -> taflow_metrics::error::MetricResult<()>
+pub fn taflow_metrics::PipelineMetric::len(&self) -> usize
+pub fn taflow_metrics::PipelineMetric::reset(&mut self)
+pub fn taflow_metrics::PipelineMetric::supports(&self, input_kind: taflow_metrics::MetricPipelineInputKind) -> bool
+pub type taflow_metrics::MetricResult<T> = core::result::Result<T, taflow_metrics::error::MetricError>

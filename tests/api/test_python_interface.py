@@ -18,6 +18,7 @@ def test_the_build_keeps_the_public_interface(capsys):
     breaks, additions = python_interface.compare_interfaces(
         baseline, python_interface.dump_interface()
     )
+    assert not breaks, "breaks callers of 0.1.2:\n" + "\n".join(breaks)
     if additions:
         message = (
             f"{len(additions)} additions to the public interface; add them "
@@ -27,7 +28,6 @@ def test_the_build_keeps_the_public_interface(capsys):
         if os.environ.get("GITHUB_ACTIONS"):
             with capsys.disabled():
                 print(f"\n::warning::{message}")
-    assert not breaks, "breaks callers of 0.1.2:\n" + "\n".join(breaks)
 
 
 def test_the_committed_file_is_what_the_generator_writes():
