@@ -46,7 +46,8 @@ The Rust listing needs a nightly toolchain and `cargo public-api`; without them
 the test says so and gives the commands to install both. CI compares it in the
 job `Rust`. The listing does not show a removed cargo feature, a removed default
 body of a trait method, or a private field added to a struct that had only
-public ones: look for these by hand.
+public ones: look for these by hand. A renamed type keeps its old name with
+`pub use New as Old`; the guard refuses a type alias (`pub type Old = New`).
 
 ## How the baselines were made
 
