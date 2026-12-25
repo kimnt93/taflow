@@ -21,43 +21,15 @@ TreynorRatio.from_equity | equity | gains losses still-benchmark | * | 9:d859d7c
 # Rule R5: another result than TA-Lib.
 BollingerBands | talib | quiet | together-2 average-3 average-7 average-8 raised | 266:4930a39272 | near-zero variance of a still window: the sliding sums round in another way
 BollingerBands | talib | small-prices | together-2 | 62:0f4b605521 | near-zero variance of a still window: the sliding sums round in another way
-CandleConcealBabySwall | talib | candles edge | * | 4:1cf6d15fc4 | other rule: the body and not the shadows of the last candle must cover the one before
-CandleCounterAttack | talib | edge | * | 1:6688db5032 | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
-CandleEngulfing | talib | ties candles | * | 3176:8f783b7f45 | equal ends: another signal than the 80 or 0 of TA-Lib
-CandleHarami | talib | ties quiet candles | * | 709:dc29584d4d | equal ends: 0, TA-Lib gives 80
-CandleHaramiCross | talib | ties quiet candles | * | 471:70fc67b8b0 | equal ends: 0, TA-Lib gives 80
-CandleHikkake | talib | edge | * | 1:7f4a4a71ae | a signal confirmed before the first output bar is confirmed again
-CandleHikkakeModified | talib | edge | * | 1:8b2087ddf9 | the first signal, on bars 10 to 12, is missing
-CandleIdenticalThreeCrows | talib | candles edge | * | 3:ae56d4d64e | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
-CandleMatchingLow | talib | candles edge | * | 2:10a0be921e | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
-CandleOnNeck | talib | edge | * | 1:a9c2bc04e9 | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
-CandleRiseFallThreeMethods | talib | edge | * | 1:fe7b68d8d3 | the last bit of the average body decides
-CandleSeparatingLines | talib | edge | * | 1:a9c2bc04e9 | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
-CandleStickSandwich | talib | edge | * | 1:1bdf1f3cc1 | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
-CandleThreeBlackCrows | talib | candles | * | 339:c3b398b108 | other rule: equal ends count, and another rule for the bar before
-CandleThreeLineStrike | talib | candles | * | 154:9292575be0 | other rule: a fourth candle that only touches the ends counts
-CandleThreeOutside | talib | ties candles | * | 1470:8cbee68556 | other rule: equal ends count as engulfing
-CandleThreeStarsInSouth | talib | candles | * | 182:ed1218d8e6 | other rule for the second candle: its open and its low
-CandleThreeWhiteSoldiers | talib | candles edge | * | 17:7b6c9d5f5c | the average for near and far ends one bar later
 CommodityChannelIndex | talib | quiet | default together-2 drawn-2 drawn-3 drawn-4 drawn-5 | 99:33481fe499 | still window: a rounding error divided by a rounding error, or by zero
 CommodityChannelIndex | talib | ties | together-2 | 37:765819ddb6 | still window: a rounding error divided by a rounding error, or by zero
-IntradayMomentumIndex | talib | flat | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 drawn-5 | 2156:bfbe6967fd | 0/0 without any move: 50, TA-Lib gives NaN
-IntradayMomentumIndex | talib | quiet | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 | 440:56f7567c1b | 0/0 without any move: 50, TA-Lib gives NaN
-IntradayMomentumIndex | talib | ties | together-2 drawn-2 drawn-3 drawn-4 | 343:897ccff135 | 0/0 without any move: 50, TA-Lib gives NaN
-MinusDirectionalIndicator | talib | random ties small-prices two-decimals quiet long | together-1 | 2925:b586139f2f | period 1: 100 times the value of TA-Lib
-MinusDirectionalMovement | talib | * | together-1 | 7:124b440dfc | period 1: 0 on the first bar, TA-Lib gives NaN
-MoneyFlowIndex | talib | flat zero-volume quiet | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 drawn-5 | 4851:b4ff94461b | 0/0 without any money flow: 100, TA-Lib gives 0
-MoneyFlowIndex | talib | ties | together-2 drawn-4 | 17:2262cc6784 | 0/0 without any money flow: 100, TA-Lib gives 0
 MovingAverageConvergenceDivergenceExtended | talib | long | drawn-2 | 4:dab59af03a | rounding of a value near zero
-MovingAverageConvergenceDivergenceExtended | talib | random ties small-prices two-decimals quiet long | equal-periods | 19584:a8b1779fa8 | opposite sign when both periods are equal and the average types are not
+MovingAverageConvergenceDivergenceExtended | talib | long | equal-periods | 544:336d0023a6 | rounding of a value near zero
 PercentagePriceOscillator | talib | long | drawn-2 | 29:2ba33956e4 | rounding of a value near zero
-PlusDirectionalIndicator | talib | random ties small-prices two-decimals quiet long | together-1 | 3000:54ae727236 | period 1: 100 times the value of TA-Lib
-PlusDirectionalMovement | talib | * | together-1 | 7:124b440dfc | period 1: 0 on the first bar, TA-Lib gives NaN
 RollingBeta | talib | random small-prices two-decimals quiet long | together-2 drawn-1 drawn-3 | 84:ffe7dcc239 | two returns that are almost equal: TAFlow takes their variance as zero
 StochasticRelativeStrengthIndex | talib | long | average-2 average-5 | 354:707e2bc9f8 | rounding of a value near zero
 StochasticRelativeStrengthIndex | talib | quiet | default reversed average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 drawn-3 drawn-4 drawn-5 | 3032:d20e161297 | still RSI: its last bit decides whether the range is zero
 StochasticRelativeStrengthIndex | talib | ties | default reversed average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 drawn-3 drawn-4 | 2053:1faa76ab13 | still RSI: its last bit decides whether the range is zero
-UltimateOscillator | talib | random ties small-prices two-decimals quiet long | reversed drawn-1 drawn-3 drawn-4 drawn-5 | 32044:56327b2be8 | the periods are sorted by TA-Lib and not by TAFlow
 
 # TA-Lib refuses parameters that TAFlow takes.
 AbsolutePriceOscillator | talib-refuses | * | together-1 | 7:d54e583bb2 | period 1
