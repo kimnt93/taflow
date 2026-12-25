@@ -8,7 +8,8 @@ mod metrics;
 mod state_api;
 
 /// Python module entry point for `taflow._native`.
-#[pymodule]
+// Keeps the GIL on a free-threaded Python: nothing here is tested without it.
+#[pymodule(gil_used = true)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Metadata API.
 
