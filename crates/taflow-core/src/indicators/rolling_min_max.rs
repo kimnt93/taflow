@@ -22,6 +22,7 @@ impl RollingMinMax {
         })
     }
 
+    /// Append one observation; both sides are NaN while the window holds a NaN.
     pub fn append(&mut self, input: f64) -> Option<RollingMinMaxValue> {
         self.value = self
             .extrema

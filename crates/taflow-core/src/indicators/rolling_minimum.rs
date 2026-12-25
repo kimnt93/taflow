@@ -22,8 +22,10 @@ impl RollingMinimum {
     }
 
     /// Append one observation and return the trailing minimum once warm-up completes.
+    ///
+    /// The minimum is NaN while the window holds a NaN.
     pub fn append(&mut self, input: f64) -> Option<f64> {
-        self.value = self.extrema.append(input);
+        self.value = self.extrema.append_or_nan(input);
         self.value
     }
 

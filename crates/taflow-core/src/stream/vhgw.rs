@@ -3,7 +3,8 @@
 //! Comparison-only bulk kernels for fixed-width window maxima/minima and the
 //! TA-Lib latest-wins index variants. Roughly three comparisons per element,
 //! independent of the window length, and bit-exact safe: the emitted values
-//! are always elements of the input, never re-derived arithmetic.
+//! are always elements of the input, never re-derived arithmetic. A window
+//! that holds a NaN gets NaN.
 //!
 //! Layout convention: `out[k]` describes the window `input[k..k + period]`,
 //! so `out` must have length `input.len() - period + 1`. Callers keep their
@@ -17,6 +18,8 @@
 //! number of `period`-aligned vHGW blocks, so every block boundary lands
 //! exactly where the untiled kernel would put it and the outputs are
 //! bit-identical. One scratch allocation is reused across all tiles.
+
+use super::rolling_extrema::{holds_nan, runs_without_nan};
 
 /// Scratch working-set target per kernel call. Sized to stay resident in a
 /// typical 256 KB–1 MB L2 alongside the streamed input and output.
@@ -40,7 +43,7 @@ fn tile_len(period: usize, bytes_per_element: usize) -> usize {
     }
 }
 
-/// Writes the maximum of every full window into `out`.
+/// Writes the maximum of every full window into `out`, NaN when it holds a NaN.
 pub(crate) fn sliding_max_into(input: &[f64], period: usize, out: &mut [f64]) {
     sliding_extremum_tiled(
         input,
@@ -51,7 +54,7 @@ pub(crate) fn sliding_max_into(input: &[f64], period: usize, out: &mut [f64]) {
     );
 }
 
-/// Writes the minimum of every full window into `out`.
+/// Writes the minimum of every full window into `out`, NaN when it holds a NaN.
 pub(crate) fn sliding_min_into(input: &[f64], period: usize, out: &mut [f64]) {
     sliding_extremum_tiled(
         input,
@@ -103,27 +106,64 @@ fn sliding_extremum_tiled(
         let sub_len = (tile + period - 1).min(len - start);
         let sub = &input[start..start + sub_len];
         let scratch = &mut suffix[..sub_len];
-        fill_block_suffix(sub, period, scratch, replaces);
-
-        let out_len = sub_len - period + 1;
-        let tile_out = &mut out[start..start + out_len];
-        let mut prefix = sub[0];
-        let mut position_in_block = 0usize;
-        for (i, &value) in sub.iter().enumerate() {
-            if position_in_block == 0 || replaces(value, prefix) {
-                prefix = value;
-            }
-            position_in_block += 1;
-            if position_in_block == period {
-                position_in_block = 0;
-            }
-            if i + 1 >= period {
-                let k = i + 1 - period;
-                let tail = scratch[k];
-                tile_out[k] = if replaces(prefix, tail) { prefix } else { tail };
-            }
+        let tile_out = &mut out[start..start + sub_len - period + 1];
+        extremum_of_run(sub, period, scratch, tile_out, replaces);
+        // Looked for last, when the kernel has brought the tile into the cache.
+        if holds_nan(sub) {
+            extremum_between_nans(sub, period, scratch, tile_out, replaces);
         }
         start += tile;
+    }
+}
+
+/// Value-only vHGW over a tile with a NaN: NaN, but for the stretches between.
+#[cold]
+fn extremum_between_nans(
+    input: &[f64],
+    period: usize,
+    scratch: &mut [f64],
+    out: &mut [f64],
+    replaces: impl Fn(f64, f64) -> bool + Copy,
+) {
+    out.fill(f64::NAN);
+    for run in runs_without_nan(input, period) {
+        extremum_of_run(
+            &input[run.clone()],
+            period,
+            &mut scratch[run.clone()],
+            &mut out[run.start..=run.end - period],
+            replaces,
+        );
+    }
+}
+
+/// Value-only vHGW over one stretch without a NaN.
+///
+/// Out of line: as a function of its own the loop is measurably faster.
+#[inline(never)]
+fn extremum_of_run(
+    input: &[f64],
+    period: usize,
+    scratch: &mut [f64],
+    out: &mut [f64],
+    replaces: impl Fn(f64, f64) -> bool + Copy,
+) {
+    fill_block_suffix(input, period, scratch, replaces);
+    let mut prefix = input[0];
+    let mut position_in_block = 0usize;
+    for (i, &value) in input.iter().enumerate() {
+        if position_in_block == 0 || replaces(value, prefix) {
+            prefix = value;
+        }
+        position_in_block += 1;
+        if position_in_block == period {
+            position_in_block = 0;
+        }
+        if i + 1 >= period {
+            let k = i + 1 - period;
+            let tail = scratch[k];
+            out[k] = if replaces(prefix, tail) { prefix } else { tail };
+        }
     }
 }
 

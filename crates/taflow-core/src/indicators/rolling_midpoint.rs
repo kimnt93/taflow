@@ -6,6 +6,8 @@ use crate::stream::RollingExtrema;
 use crate::stream::StreamingIndicator;
 
 /// Rolling midpoint of the highest and lowest values over `period` bars.
+///
+/// It is NaN while the window holds a NaN.
 #[derive(Debug, Clone)]
 pub struct RollingMidpoint {
     extrema: RollingExtrema,

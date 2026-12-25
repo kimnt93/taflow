@@ -42,9 +42,12 @@ impl Donchian {
     /// M1: the two O(period) extrema rescans become amortized-O(1) monotonic
     /// deques. Extrema are comparison-only, so the emitted bands are the same
     /// values the rescans produced.
+    ///
+    /// A band is NaN while its own input holds a NaN in the window, and the
+    /// midline while one of the bands is.
     pub fn append(&mut self, high: f64, low: f64) -> Option<DonchianValue> {
-        let upper = self.highs.append(high);
-        let lower = self.lows.append(low);
+        let upper = self.highs.append_or_nan(high);
+        let lower = self.lows.append_or_nan(low);
         self.value = upper.zip(lower).map(|(upper, lower)| DonchianValue {
             upper,
             lower,

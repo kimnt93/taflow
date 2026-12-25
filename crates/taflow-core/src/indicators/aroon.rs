@@ -1,7 +1,10 @@
 //! Persistent Aroon state.
 
 use crate::error::{TaError, TaResult};
-use crate::stream::{aroon_rescan::aroon_rescan, invalid_period, MonotonicMax, MonotonicMin};
+use crate::stream::{
+    aroon_rescan::aroon_rescan, invalid_period, rolling_extrema::holds_nan, MonotonicMax,
+    MonotonicMin,
+};
 
 /// Named Aroon down/up result for one warmed bar.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -11,6 +14,8 @@ pub struct AroonValue {
 }
 
 /// Track the latest trailing high and low over a `period + 1` bar window.
+///
+/// Up is NaN while the window holds a NaN in high, down while it holds one in low.
 #[derive(Debug, Clone)]
 pub struct Aroon {
     period: usize,
@@ -41,11 +46,18 @@ impl Aroon {
     pub fn append(&mut self, high: f64, low: f64) -> Option<AroonValue> {
         let current = self.index;
         self.index += 1;
-        let highest = self.highs.append_indexed(high).map(|(index, _)| index);
-        let lowest = self.lows.append_indexed(low).map(|(index, _)| index);
+        let highest = self.highs.append_indexed_or_nan(high);
+        let lowest = self.lows.append_indexed_or_nan(low);
+        let line = |(index, extremum): (usize, f64)| {
+            if extremum.is_nan() {
+                f64::NAN
+            } else {
+                (self.period - (current - index)) as f64 * self.inverse_period
+            }
+        };
         self.value = highest.zip(lowest).map(|(highest, lowest)| AroonValue {
-            down: (self.period - (current - lowest)) as f64 * self.inverse_period,
-            up: (self.period - (current - highest)) as f64 * self.inverse_period,
+            down: line(lowest),
+            up: line(highest),
         });
         self.value
     }
@@ -59,7 +71,7 @@ impl Aroon {
         up_output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let length = self.validate_lengths(high, low)?;
-        if self.index != 0 || length < self.period + 1 {
+        if self.goes_bar_by_bar(high, low) {
             down_output.reserve(length);
             up_output.reserve(length);
             for index in 0..length {
@@ -110,7 +122,7 @@ impl Aroon {
         output: &mut Vec<f64>,
     ) -> TaResult<()> {
         let length = self.validate_lengths(high, low)?;
-        if self.index != 0 || length < self.period + 1 {
+        if self.goes_bar_by_bar(high, low) {
             output.reserve(length);
             for index in 0..length {
                 output.push(
@@ -138,6 +150,13 @@ impl Aroon {
         self.finish_bulk_run(high, low);
         self.value = Some(last);
         Ok(())
+    }
+
+    /// Whether slices cannot take [`aroon_rescan`]: it starts from an empty state
+    /// with a full window, and compares, which a NaN does not survive.
+    fn goes_bar_by_bar(&self, high: &[f64], low: &[f64]) -> bool {
+        let starts_a_run = self.index == 0 && high.len() > self.period;
+        !starts_a_run || holds_nan(high) || holds_nan(low)
     }
 
     fn validate_lengths(&self, high: &[f64], low: &[f64]) -> TaResult<usize> {

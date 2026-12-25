@@ -4,6 +4,8 @@ use crate::error::{TaError, TaResult};
 use crate::stream::{invalid_period, vhgw, MonotonicMax, MonotonicMin};
 
 /// Locate the close within the trailing high-low range on a -100 to 0 scale.
+///
+/// The result is NaN while the window holds a NaN in high or in low.
 #[derive(Debug, Clone)]
 pub struct WilliamsPercentR {
     highs: MonotonicMax,
@@ -24,18 +26,25 @@ impl WilliamsPercentR {
         })
     }
 
+    #[inline]
+    fn percent(maximum: f64, minimum: f64, close: f64) -> f64 {
+        let range = maximum - minimum;
+        if range > 0.0 {
+            -100.0 * (maximum - close) / range
+        } else if maximum.is_nan() || minimum.is_nan() {
+            f64::NAN
+        } else {
+            0.0
+        }
+    }
+
     /// Append one chronological high/low/close tuple.
     pub fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
-        let maximum = self.highs.append(high);
-        let minimum = self.lows.append(low);
-        self.value = maximum.zip(minimum).map(|(maximum, minimum)| {
-            let range = maximum - minimum;
-            if range > 0.0 {
-                -100.0 * (maximum - close) / range
-            } else {
-                0.0
-            }
-        });
+        let maximum = self.highs.append_or_nan(high);
+        let minimum = self.lows.append_or_nan(low);
+        self.value = maximum
+            .zip(minimum)
+            .map(|(maximum, minimum)| Self::percent(maximum, minimum, close));
         self.value
     }
 
@@ -81,13 +90,7 @@ impl WilliamsPercentR {
         vhgw::sliding_max_into(high, period, &mut output[warm..]);
         vhgw::sliding_min_into(low, period, &mut lowest);
         for (offset, (slot, &minimum)) in output[warm..].iter_mut().zip(&lowest).enumerate() {
-            let maximum = *slot;
-            let range = maximum - minimum;
-            *slot = if range > 0.0 {
-                -100.0 * (maximum - close[period - 1 + offset]) / range
-            } else {
-                0.0
-            };
+            *slot = Self::percent(*slot, minimum, close[period - 1 + offset]);
         }
         self.highs.rebuild_from_full_run(high);
         self.lows.rebuild_from_full_run(low);

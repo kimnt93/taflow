@@ -22,8 +22,10 @@ impl RollingMinimumIndex {
     }
 
     /// Append one observation and return its trailing minimum index.
+    ///
+    /// The index is NaN while the window holds a NaN.
     pub fn append(&mut self, input: f64) -> Option<f64> {
-        self.value = Some(self.extrema.append(input).unwrap_or(0) as f64);
+        self.value = Some(self.extrema.append(input).unwrap_or(0.0));
         self.value
     }
 
