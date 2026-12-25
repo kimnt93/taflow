@@ -13,5 +13,5 @@ crate-type = ["cdylib"]
 [dependencies]
 taflow = { path = "../taflow-core" }
 taflow-metrics = { path = "../taflow-metrics" }
-pyo3 = { version = "0.26", features = ["extension-module"] }
-numpy = "0.26"
+pyo3 = "0.30"
+numpy = "0.30"

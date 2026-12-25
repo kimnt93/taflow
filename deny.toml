@@ -1,11 +1,5 @@
 # Dependency policy, checked with `cargo deny check`.
 
-[advisories]
-ignore = [
-    { id = "RUSTSEC-2025-0020", reason = "pyo3 0.23: the pyo3 upgrade in a later package removes it" },
-    { id = "RUSTSEC-2026-0177", reason = "pyo3 0.23: the pyo3 upgrade in a later package removes it" },
-]
-
 [licenses]
 allow = [
     "Apache-2.0",
