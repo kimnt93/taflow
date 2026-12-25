@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 ## [Unreleased]
 
 ### Fixed
-- These classes give the results of TA-Lib 0.7.1 on edge cases ([#19](https://github.com/kimnt93/taflow/pull/19)):
+- These classes give the results of TA-Lib 0.7.1 on edge cases ([#20](https://github.com/kimnt93/taflow/pull/20)):
   - `CandleEngulfing`: one equal end gives 80 or -80, before 100 or -100. Both ends equal give 0, before 100 or -100. The first output is on the third bar, before on the second.
   - `CandleHarami` and `CandleHaramiCross`: one or two equal ends give 80 or -80, before 0.
   - `CandleThreeOutside`: a second candle with an equal end is no engulfing: 0, before 100 or -100. The first output is on the fourth bar, before on the third.
