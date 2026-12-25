@@ -10,26 +10,6 @@ use nan_extrema::subjects::{make, Average, Class, Parameters, Row, CLASSES};
 
 const NAN: f64 = f64::NAN;
 
-/// The bars after which the class has seen a full window in one slice.
-fn bulk_bars(case: &Case, first_chunk: usize) -> usize {
-    let mut before = case.parameters.period;
-    if case.class == Class::StochasticRelativeStrengthIndex {
-        before += case.parameters.rsi;
-    }
-    if first_chunk >= before {
-        first_chunk
-    } else {
-        0
-    }
-}
-
-/// The length of the first chunk that is not empty.
-fn first_chunk(case: &Case) -> usize {
-    let splits = case.splits();
-    let first = splits.iter().find(|(start, end)| end > start);
-    first.map_or(0, |(start, end)| end - start)
-}
-
 /// The histories hold NaN in the warm-up, and the averages 0 in unused places.
 fn history(rows: &[Option<Row>], class: Class) -> Vec<Row> {
     let warm_up = match class {
@@ -49,8 +29,8 @@ fn same_bits(left: f64, right: f64) -> bool {
     left.to_bits() == right.to_bits() || (left.is_nan() && right.is_nan())
 }
 
-/// Like [`same_bits`], but 0.0 and -0.0 are the same: see [`expected`]. By the
-/// decision on issue 12, R1 does not cover the sign of a zero.
+/// Like [`same_bits`], but 0.0 and -0.0 are the same: by the decision on issue 12,
+/// R1 does not cover the sign of a zero. TAF14-R5 in `feed_parity` does.
 fn same_number(left: f64, right: f64) -> bool {
     left == right || same_bits(left, right)
 }
@@ -111,11 +91,11 @@ fn tick(state: &mut dyn nan_extrema::subjects::Subject, case: &Case) -> Vec<Opti
 /// R2 and R3: bulk, chunks and tick give what a fresh look at each window gives.
 fn is_brute_force(case: &Case) -> Result<(), String> {
     let new = || make(case.class, &case.parameters);
-    let want = |bulk| expected(case.class, &case.parameters, case.bars(), bulk);
+    let wanted = expected(case.class, &case.parameters, case.bars());
 
-    compare_values("tick", &tick(&mut *new(), case), &want(0), same_bits)?;
+    compare_values("tick", &tick(&mut *new(), case), &wanted, same_bits)?;
     let whole = new().feed(case.bars());
-    let wanted = history(&want(bulk_bars(case, case.len())), case.class);
+    let wanted = history(&wanted, case.class);
     compare("bulk", &whole, &wanted, same_bits)?;
     let mut state = new();
     let chunks: Vec<Row> = case
@@ -123,13 +103,12 @@ fn is_brute_force(case: &Case) -> Result<(), String> {
         .iter()
         .flat_map(|&(start, end)| state.feed(case.part(start, end)))
         .collect();
-    let wanted = history(&want(bulk_bars(case, first_chunk(case))), case.class);
     compare("chunks", &chunks, &wanted, same_bits)
 }
 
 /// R1: every way to feed a class gives the row that the others give. When 0.0 and
-/// -0.0 tie for the extremum, bulk and tick may return either one, as before: the
-/// decision on issue 12 leaves the sign to issue 13.
+/// -0.0 tie for the extremum, bulk and tick may return either one: the decision on
+/// issue 12 leaves the sign to issue 13.
 fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
     let new = || make(case.class, &case.parameters);
     let mut whole = new();
@@ -269,8 +248,7 @@ fn a_maximum_is_right_again_when_the_nan_has_left() {
     compare_values("tick", &got, &wanted, same_bits).unwrap();
 }
 
-/// R1 does not cover the sign of a zero: here the signs of bulk and tick may
-/// differ, the numbers may not.
+/// R1 does not cover the sign of a zero: here only the numbers are compared.
 #[test]
 fn a_tie_of_zeros_is_the_same_number_in_bulk_and_tick() {
     let close = [NAN, -0.0, 0.0, -0.0, 0.0, -0.0];
