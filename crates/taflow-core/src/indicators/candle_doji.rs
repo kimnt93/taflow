@@ -87,7 +87,7 @@ impl CandleDoji {
         let mut sum = high[..LOOKBACK]
             .iter()
             .zip(&low[..LOOKBACK])
-            .fold(0.0, |sum, (&h, &l)| sum + h - l);
+            .fold(0.0, |sum, (&h, &l)| sum + cr_highlow_scalar(h, l));
         for ((((opens, highs), lows), closes), out) in open
             .windows(LOOKBACK + 1)
             .zip(high.windows(LOOKBACK + 1))

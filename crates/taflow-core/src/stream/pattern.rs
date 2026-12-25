@@ -24,16 +24,6 @@ pub(crate) struct CandleSetting {
     pub(crate) factor: f64,
 }
 
-/// Trailing bars a candle streaming state replays to rebuild itself after a
-/// bulk (batch-kernel) pass over a slice.
-///
-/// Every candle state's fields are a function of a bounded window of recent
-/// bars: the deepest is a 10-bar average (`avg_period`) read at an offset of at
-/// most 4 bars back, i.e. 15 bars. Replaying any tail at least that long from a
-/// pristine state therefore reproduces the exact state a full per-bar run would
-/// have left, so 64 is a comfortable margin at negligible cost.
-pub(crate) const BULK_REPLAY_BARS: usize = 64;
-
 // Default candle settings exactly matching C TA-Lib ta_common.c
 pub(crate) const BODY_LONG: CandleSetting = CandleSetting {
     range_type: RangeType::RealBody,
@@ -113,56 +103,10 @@ pub(crate) fn candle_color(open: f64, close: f64) -> i32 {
     }
 }
 
-// RealBody types: BODY_LONG, BODY_VERY_LONG, BODY_SHORT, SHADOW_LONG
-#[inline(always)]
-pub(crate) fn cr_realbody(o: &[f64], _h: &[f64], _l: &[f64], c: &[f64], i: usize) -> f64 {
-    (c[i] - o[i]).abs()
-}
-#[inline(always)]
-pub(crate) fn ca_realbody(
-    setting: CandleSetting,
-    sum: f64,
-    o: &[f64],
-    _h: &[f64],
-    _l: &[f64],
-    c: &[f64],
-    i: usize,
-) -> f64 {
-    if setting.avg_period > 0 {
-        setting.factor * (sum / setting.avg_period as f64)
-    } else {
-        setting.factor * (c[i] - o[i]).abs()
-    }
-}
-
-// HighLow types: BODY_DOJI, SHADOW_VERY_SHORT, NEAR, FAR, EQUAL
-#[inline(always)]
-pub(crate) fn cr_highlow(_o: &[f64], h: &[f64], l: &[f64], _c: &[f64], i: usize) -> f64 {
-    h[i] - l[i]
-}
-#[inline(always)]
-pub(crate) fn ca_highlow(
-    setting: CandleSetting,
-    sum: f64,
-    _o: &[f64],
-    h: &[f64],
-    l: &[f64],
-    _c: &[f64],
-    i: usize,
-) -> f64 {
-    if setting.avg_period > 0 {
-        setting.factor * (sum / setting.avg_period as f64)
-    } else {
-        setting.factor * (h[i] - l[i])
-    }
-}
-
-// Shadows type: SHADOW_SHORT
-
-// ---- Scalar monomorphized cr/ca (streaming states) ----
-// Same arithmetic, operation for operation, as the slice variants above, so a
-// streaming state that maintains its sums with these produces bit-identical
-// thresholds to the batch loop.
+// ---- Range and average of a candle setting ----
+// `append` and the bulk loops of each class keep their sums with the same ones:
+// two orders of adding end in other last bits, and after a huge price in
+// another number.
 
 #[inline(always)]
 pub(crate) fn cr_realbody_scalar(o: f64, c: f64) -> f64 {

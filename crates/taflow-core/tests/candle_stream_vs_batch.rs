@@ -171,8 +171,8 @@ const TAIL: usize = 64;
 /// force the "state already warm" fallback from the second chunk onward, and 1
 /// makes every call after the first a single-bar fallback.
 const CHUNKS: [usize; 8] = [BARS, 1, 7, 10, 97, 251, 1000, 1013];
-/// Mirrors `pattern::BULK_REPLAY_BARS`, the tail a route (a) bulk pass
-/// replays to rebuild its state. Not public, so it is restated here.
+/// Bars after which a route (a) signal on ordinary prices has forgotten all
+/// that came before. No bulk pass relies on it: see `feed_parity` for the rest.
 const REPLAY: usize = 64;
 
 macro_rules! check_pattern {
@@ -207,11 +207,9 @@ macro_rules! check_pattern {
                 }
 
                 // ---- window-boundedness leg -----------------------------
-                // Route (a)'s fast path rebuilds the state by replaying only
-                // the trailing REPLAY bars, so it is sound exactly when the
-                // state is a function of a bounded window of recent bars. Prove
-                // that directly: a state warm-started REPLAY bars before a cut
-                // must be indistinguishable from one fed the whole history.
+                // On ordinary prices a route (a) signal depends on a bounded
+                // window of recent bars: a state warm-started REPLAY bars
+                // before a cut gives the signals of one fed the whole history.
                 // Route (b) states carry unbounded history and are exempt.
                 if stringify!($route) == "a" {
                     const CUT: usize = 1_000;
@@ -227,8 +225,7 @@ macro_rules! check_pattern {
                         assert_eq!(
                             whole.append(o[i], h[i], l[i], c[i]),
                             warm.append(o[i], h[i], l[i], c[i]),
-                            "{} seed {} bar {}: state is not bounded by the last {} bars, \
-                             so the route (a) tail replay cannot reconstruct it",
+                            "{} seed {} bar {}: the signal depends on more than the last {} bars",
                             stringify!($state), seed, i, REPLAY
                         );
                     }

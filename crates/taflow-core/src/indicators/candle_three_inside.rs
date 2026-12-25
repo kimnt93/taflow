@@ -96,13 +96,12 @@ impl CandleThreeInside {
     }
     /// Bulk-append aligned OHLC slices, pushing one score per bar into `output`.
     ///
-    /// From a pristine state this runs the incremental batch kernel over the
-    /// slices and then replays only the trailing bars through `append` to
-    /// rebuild the window-bounded streaming state; the replayed scores are
-    /// discarded because the batch pass already emitted them. A non-pristine
-    /// state falls back to the per-bar loop. Either route is bit-identical to
-    /// calling `append` once per bar (warm-up `None` becomes `0`, matching the
-    /// batch prologue).
+    /// From a pristine state this runs directly over the slices and keeps the
+    /// rolling sums as the loop left them: a sum built again from the last bars
+    /// has other last bits, and forgets a NaN or a huge range before them. A
+    /// non-pristine state falls back to the per-bar loop. Either route is
+    /// bit-identical to calling `append` once per bar (warm-up `None` becomes
+    /// `0`, matching the batch prologue).
     ///
     /// # Parameters
     ///
@@ -122,22 +121,65 @@ impl CandleThreeInside {
     ) -> TaResult<()> {
         let len = validate_ohlc(open, high, low, close)?;
         output.reserve(len);
-        if !self.candles.is_empty() {
+        const LOOKBACK: usize = 12;
+        if !self.candles.is_empty() || len <= LOOKBACK {
             for i in 0..len {
                 output.push(self.append(open[i], high[i], low[i], close[i]).unwrap_or(0));
             }
             return Ok(());
         }
-        let scores = Self::batch(open, high, low, close)?;
-        output.extend_from_slice(&scores);
-        // Every field of this state is a function of the last `BULK_REPLAY_BARS`
-        // bars at most (deepest candle window is 10-bar average + 4 offset), so
-        // replaying that tail from empty reproduces the full-run state exactly,
-        // including `value` (set by the final `append`).
-        let replay = len.min(BULK_REPLAY_BARS);
-        for i in (len - replay)..len {
-            self.append(open[i], high[i], low[i], close[i]);
+
+        let start = output.len();
+        output.resize(start + len, 0);
+        let mut body_long_sum = open[0..10]
+            .iter()
+            .zip(&close[0..10])
+            .fold(0.0, |sum, (&open, &close)| {
+                sum + cr_realbody_scalar(open, close)
+            });
+        let mut body_short_sum = open[1..11]
+            .iter()
+            .zip(&close[1..11])
+            .fold(0.0, |sum, (&open, &close)| {
+                sum + cr_realbody_scalar(open, close)
+            });
+
+        for ((opens, closes), out) in open
+            .windows(LOOKBACK + 1)
+            .zip(close.windows(LOOKBACK + 1))
+            .zip(&mut output[start + LOOKBACK..])
+        {
+            let (first_open, first_close) = (opens[10], closes[10]);
+            let (second_open, second_close) = (opens[11], closes[11]);
+            let first_rose = candle_color(first_open, first_close) == 1;
+            let rose = candle_color(opens[12], closes[12]) == 1;
+            // `&` and not `&&`: these conditions are close to a coin toss, and a
+            // branch on each costs more than all the arithmetic.
+            let inside = (real_body(first_open, first_close)
+                > ca_realbody_scalar(BODY_LONG, body_long_sum, first_open, first_close))
+                & (real_body(second_open, second_close)
+                    <= ca_realbody_scalar(BODY_SHORT, body_short_sum, second_open, second_close))
+                & (second_open.max(second_close) < first_open.max(first_close))
+                & (second_open.min(second_close) > first_open.min(first_close));
+            let falls = inside & first_rose & !rose & (closes[12] < first_open);
+            let rises = inside & !first_rose & rose & (closes[12] > first_open);
+            *out = (rises as i32 - falls as i32) * 100;
+            body_long_sum += cr_realbody_scalar(first_open, first_close)
+                - cr_realbody_scalar(opens[0], closes[0]);
+            body_short_sum += cr_realbody_scalar(second_open, second_close)
+                - cr_realbody_scalar(opens[1], closes[1]);
         }
+
+        let tail = len - LOOKBACK;
+        self.candles.extend(
+            open[tail..]
+                .iter()
+                .zip(&close[tail..])
+                .map(|(&open, &close)| Candle { open, close }),
+        );
+        self.body_long_sum = body_long_sum;
+        self.body_short_sum = body_short_sum;
+        self.value = output.last().copied();
         Ok(())
     }
 
@@ -155,69 +197,5 @@ impl CandleThreeInside {
         self.body_long_sum = 0.0;
         self.body_short_sum = 0.0;
         self.value = None;
-    }
-}
-
-/// Compute the candle pattern signal for aligned OHLC bars.
-///
-/// # Parameters
-///
-/// * `open`, `high`, `low`, `close` - Equal-length chronological OHLC series.
-///
-/// # Returns
-///
-/// A same-length vector containing -100, 0, or 100 pattern signals; bars
-/// Compute the candle three inside result for the supplied aligned series.
-///
-/// # Parameters
-///
-/// * `open` - Input series or configuration value.
-/// * `high` - Input series or configuration value.
-/// * `low` - Input series or configuration value.
-/// * `close` - Input series or configuration value.
-///
-/// # Returns
-///
-/// An aligned result with TA-Lib-compatible validation and warm-up values.
-impl CandleThreeInside {
-    fn batch(open: &[f64], high: &[f64], low: &[f64], close: &[f64]) -> TaResult<Vec<i32>> {
-        let len = validate_ohlc(open, high, low, close)?;
-        let mut output = vec![0i32; len];
-        let lookback = BODY_SHORT.avg_period.max(BODY_LONG.avg_period) + 2;
-        if len <= lookback {
-            return Ok(output);
-        }
-
-        let mut body_long_sum = 0.0;
-        let mut body_short_sum = 0.0;
-        let start = lookback;
-        for i in (start - 2 - BODY_LONG.avg_period)..(start - 2) {
-            body_long_sum += cr_realbody(open, high, low, close, i);
-        }
-        for i in (start - 1 - BODY_SHORT.avg_period)..(start - 1) {
-            body_short_sum += cr_realbody(open, high, low, close, i);
-        }
-
-        for i in start..len {
-            output[i] = (real_body(open[i - 2], close[i - 2])
-                > ca_realbody(BODY_LONG, body_long_sum, open, high, low, close, i - 2)
-                && real_body(open[i - 1], close[i - 1])
-                    <= ca_realbody(BODY_SHORT, body_short_sum, open, high, low, close, i - 1)
-                && open[i - 1].max(close[i - 1]) < open[i - 2].max(close[i - 2])
-                && open[i - 1].min(close[i - 1]) > open[i - 2].min(close[i - 2])
-                && ((candle_color(open[i - 2], close[i - 2]) == 1
-                    && candle_color(open[i], close[i]) == -1
-                    && close[i] < open[i - 2])
-                    || (candle_color(open[i - 2], close[i - 2]) == -1
-                        && candle_color(open[i], close[i]) == 1
-                        && close[i] > open[i - 2]))) as i32
-                * -candle_color(open[i - 2], close[i - 2])
-                * 100;
-            body_long_sum += cr_realbody(open, high, low, close, i - 2)
-                - cr_realbody(open, high, low, close, i - 2 - BODY_LONG.avg_period);
-            body_short_sum += cr_realbody(open, high, low, close, i - 1)
-                - cr_realbody(open, high, low, close, i - 1 - BODY_SHORT.avg_period);
-        }
-        Ok(output)
     }
 }
