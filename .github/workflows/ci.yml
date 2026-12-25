@@ -43,6 +43,22 @@ jobs:
         run: make lint
       - name: Tests
         run: cargo test --locked -p taflow -p taflow-metrics
+      # The versions are those that tests/api/rust_interface.py asks for.
+      - name: Install the tools for the public interface
+        run: |
+          rustup toolchain install nightly-2026-12-01 --profile minimal
+          cargo install cargo-public-api --version 0.53.0 --locked
+      - name: Public Rust interface of 0.1.2
+        run: python3 tests/api/rust_interface.py
+      - name: Rust examples of 0.1.2
+        run: |
+          cargo build --locked -p taflow -p taflow-metrics
+          for document in tests/api/usage_0_1/*.md; do
+            rustdoc --test "$document" --edition 2021 \
+              -L dependency=target/debug/deps \
+              --extern taflow=target/debug/libtaflow.rlib \
+              --extern taflow_metrics=target/debug/libtaflow_metrics.rlib
+          done
 
   python:
     name: Python 3.10 and 3.13
@@ -81,7 +97,9 @@ jobs:
           print(sys.version, taflow.__file__, sep="\n")
           assert pathlib.Path(taflow.__file__).is_relative_to(sys.prefix), "not the installed wheel"
           PY
-          "$VENV/bin/python" -m pytest -q
+          # The job Rust compares the public Rust interface: it has the tools.
+          "$VENV/bin/python" -m pytest -q --deselect \
+            tests/api/test_rust_interface.py::test_the_crate_keeps_the_public_interface
         env:
           VENV: .venv-3.10
       - name: Test the wheel on Python 3.13
