@@ -40,6 +40,7 @@ impl RollingConditionalValueAtRisk {
     /// Appends one return and emits expected tail loss when the window is full.
     pub fn append(&mut self, input: f64) -> Option<f64> {
         if !input.is_finite() {
+            self.value = None;
             return None;
         }
         self.values.push(input);
@@ -56,7 +57,8 @@ impl RollingConditionalValueAtRisk {
         };
         self.value
     }
-    /// Returns the latest tail-loss estimate, or `None` during warm-up.
+    /// Returns the latest tail-loss estimate, or `None` during warm-up and after an
+    /// observation that is not finite, for which the history has NaN.
     pub fn value(&self) -> Option<f64> {
         self.value
     }

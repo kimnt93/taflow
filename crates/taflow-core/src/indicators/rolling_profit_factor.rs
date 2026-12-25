@@ -21,6 +21,7 @@ impl RollingProfitFactor {
     /// Appends one profit/loss observation and returns the latest warm factor.
     pub fn append(&mut self, input: f64) -> Option<f64> {
         if !input.is_finite() {
+            self.value = None;
             return None;
         }
         self.values.push(input);
@@ -45,7 +46,8 @@ impl RollingProfitFactor {
         });
         self.value
     }
-    /// Returns the latest factor, or `None` during warm-up.
+    /// Returns the latest factor, or `None` during warm-up and after an
+    /// observation that is not finite, for which the history has NaN.
     pub fn value(&self) -> Option<f64> {
         self.value
     }

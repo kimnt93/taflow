@@ -36,3 +36,38 @@ fn bulk_and_reset_replay_match_scalar_state() {
     }
     assert_eq!(state.value(), final_value);
 }
+
+#[test]
+fn the_value_has_the_oscillator_before_the_signal() {
+    let mut state = KlingerVolumeOscillator::new(1, 2, 3).unwrap();
+    let mut values = Vec::new();
+    for index in 0..6 {
+        let price = 10.0 + f64::from(index);
+        let value = state.append(price + 1.0, price - 1.0, price, 100.0);
+        assert_eq!(value.is_none(), state.value().is_none());
+        values.push(value);
+    }
+    // The first bar has no force, and the slow average needs two of them.
+    assert_eq!(values[..2], [None, None]);
+    for value in &values[2..4] {
+        let value = value.unwrap();
+        assert!(value.oscillator.is_finite() && value.signal.is_nan());
+    }
+    for value in &values[4..] {
+        assert!(value.unwrap().signal.is_finite());
+    }
+}
+
+#[test]
+fn an_infinite_oscillator_is_a_value_too() {
+    let mut state = KlingerVolumeOscillator::new(1, 2, 3).unwrap();
+    // Each force is finite, and the sum of two in the slow average is not.
+    for price in [12.0, 11.0, 10.0] {
+        state.append(price, price, price, 1.2e306);
+    }
+    assert!(state.outputs().0.is_infinite());
+    assert_eq!(
+        state.value().map(|value| value.oscillator),
+        Some(state.outputs().0)
+    );
+}

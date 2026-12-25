@@ -40,6 +40,7 @@ impl RollingValueAtRisk {
     /// Appends one return and emits the negated lower-tail quantile when warm.
     pub fn append(&mut self, input: f64) -> Option<f64> {
         if !input.is_finite() {
+            self.value = None;
             return None;
         }
         self.values.push(input);
@@ -58,7 +59,8 @@ impl RollingValueAtRisk {
         };
         self.value
     }
-    /// Returns the latest loss estimate, or `None` during warm-up.
+    /// Returns the latest loss estimate, or `None` during warm-up and after an
+    /// observation that is not finite, for which the history has NaN.
     pub fn value(&self) -> Option<f64> {
         self.value
     }
