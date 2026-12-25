@@ -74,16 +74,22 @@ impl MovingAverageDispatcher {
     /// Whether the wrapped state has produced at least one warmed value.
     #[inline]
     pub(crate) fn is_warm(&self) -> bool {
+        self.value().is_some()
+    }
+
+    /// The latest average, or `None` during warm-up.
+    #[inline]
+    pub(crate) fn value(&self) -> Option<f64> {
         match self {
-            Self::Simple(state) => state.value().is_some(),
-            Self::Exponential(state) => state.value().is_some(),
-            Self::Weighted(state) => state.value().is_some(),
-            Self::DoubleExponential(state) => state.value().is_some(),
-            Self::TripleExponential(state) => state.value().is_some(),
-            Self::Triangular(state) => state.value().is_some(),
-            Self::KaufmanAdaptive(state) => state.value().is_some(),
-            Self::MesaAdaptive(state) => state.value().is_some(),
-            Self::TillsonTripleExponential(state) => state.value().is_some(),
+            Self::Simple(state) => state.value(),
+            Self::Exponential(state) => state.value(),
+            Self::Weighted(state) => state.value(),
+            Self::DoubleExponential(state) => state.value(),
+            Self::TripleExponential(state) => state.value(),
+            Self::Triangular(state) => state.value(),
+            Self::KaufmanAdaptive(state) => state.value(),
+            Self::MesaAdaptive(state) => state.value().map(|value| value.mama),
+            Self::TillsonTripleExponential(state) => state.value(),
         }
     }
 

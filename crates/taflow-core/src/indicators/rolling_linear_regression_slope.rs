@@ -33,6 +33,8 @@ impl StreamingIndicator for RollingLinearRegressionSlope {
         self.value = None;
     }
     fn extend_slice_into(&mut self, inputs: &[f64], output: &mut Vec<f64>) {
-        self.value = self.core.extend_map_into(inputs, output, |v| v.slope);
+        self.value = self
+            .core
+            .extend_map_into(inputs, output, self.value, |v| v.slope);
     }
 }
