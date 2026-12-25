@@ -1,0 +1,187 @@
+{
+  "covered": [
+    "../../src/stream/pattern.rs", "../../src/stream/vhgw.rs",
+    "../../src/stream/rolling_extrema.rs", "../../src/stream/regression.rs",
+    "../../src/stream/moving_average_dispatcher.rs",
+    "../../src/indicators/candle_abandoned_baby.rs", "../../src/indicators/candle_advance_block.rs",
+    "../../src/indicators/candle_belt_hold.rs", "../../src/indicators/candle_breakaway.rs",
+    "../../src/indicators/candle_closing_marubozu.rs",
+    "../../src/indicators/candle_conceal_baby_swall.rs",
+    "../../src/indicators/candle_counter_attack.rs",
+    "../../src/indicators/candle_dark_cloud_cover.rs", "../../src/indicators/candle_doji.rs",
+    "../../src/indicators/candle_doji_star.rs", "../../src/indicators/candle_dragonfly_doji.rs",
+    "../../src/indicators/candle_engulfing.rs", "../../src/indicators/candle_evening_doji_star.rs",
+    "../../src/indicators/candle_evening_star.rs",
+    "../../src/indicators/candle_gap_side_side_white.rs",
+    "../../src/indicators/candle_gravestone_doji.rs", "../../src/indicators/candle_hammer.rs",
+    "../../src/indicators/candle_hanging_man.rs", "../../src/indicators/candle_harami.rs",
+    "../../src/indicators/candle_harami_cross.rs", "../../src/indicators/candle_high_wave.rs",
+    "../../src/indicators/candle_hikkake.rs", "../../src/indicators/candle_hikkake_modified.rs",
+    "../../src/indicators/candle_homing_pigeon.rs",
+    "../../src/indicators/candle_identical_three_crows.rs",
+    "../../src/indicators/candle_in_neck.rs", "../../src/indicators/candle_inverted_hammer.rs",
+    "../../src/indicators/candle_kicking.rs", "../../src/indicators/candle_kicking_by_length.rs",
+    "../../src/indicators/candle_ladder_bottom.rs",
+    "../../src/indicators/candle_long_legged_doji.rs", "../../src/indicators/candle_long_line.rs",
+    "../../src/indicators/candle_marubozu.rs", "../../src/indicators/candle_mat_hold.rs",
+    "../../src/indicators/candle_matching_low.rs",
+    "../../src/indicators/candle_morning_doji_star.rs",
+    "../../src/indicators/candle_morning_star.rs", "../../src/indicators/candle_on_neck.rs",
+    "../../src/indicators/candle_piercing.rs", "../../src/indicators/candle_rickshawman.rs",
+    "../../src/indicators/candle_rise_fall_three_methods.rs",
+    "../../src/indicators/candle_separating_lines.rs",
+    "../../src/indicators/candle_shooting_star.rs", "../../src/indicators/candle_short_line.rs",
+    "../../src/indicators/candle_spinning_top.rs", "../../src/indicators/candle_stalled_pattern.rs",
+    "../../src/indicators/candle_stick_sandwich.rs", "../../src/indicators/candle_takuri.rs",
+    "../../src/indicators/candle_tasuki_gap.rs", "../../src/indicators/candle_three_black_crows.rs",
+    "../../src/indicators/candle_three_inside.rs",
+    "../../src/indicators/candle_three_line_strike.rs",
+    "../../src/indicators/candle_three_outside.rs",
+    "../../src/indicators/candle_three_stars_in_south.rs",
+    "../../src/indicators/candle_three_white_soldiers.rs",
+    "../../src/indicators/candle_thrusting.rs", "../../src/indicators/candle_tri_star.rs",
+    "../../src/indicators/candle_two_crows.rs", "../../src/indicators/candle_unique_three_river.rs",
+    "../../src/indicators/candle_up_down_side_gap_three_methods.rs",
+    "../../src/indicators/candle_upside_gap_two_crows.rs", "../../src/indicators/donchian.rs",
+    "../../src/indicators/fast_stochastic_oscillator.rs", "../../src/indicators/rolling_maximum.rs",
+    "../../src/indicators/rolling_minimum.rs", "../../src/indicators/rolling_midpoint.rs",
+    "../../src/indicators/rolling_midprice.rs", "../../src/indicators/rolling_min_max.rs",
+    "../../src/indicators/stochastic_oscillator.rs", "../../src/indicators/williams_percent_r.rs",
+    "../../src/indicators/klinger_volume_oscillator.rs", "../../src/indicators/moving_average.rs",
+    "../../src/indicators/rolling_conditional_value_at_risk.rs",
+    "../../src/indicators/rolling_kelly_criterion.rs",
+    "../../src/indicators/rolling_linear_regression.rs",
+    "../../src/indicators/rolling_linear_regression_angle.rs",
+    "../../src/indicators/rolling_linear_regression_intercept.rs",
+    "../../src/indicators/rolling_linear_regression_slope.rs",
+    "../../src/indicators/rolling_omega_ratio.rs", "../../src/indicators/rolling_profit_factor.rs",
+    "../../src/indicators/rolling_time_series_forecast.rs",
+    "../../src/indicators/rolling_treynor_ratio.rs", "../../src/indicators/rolling_value_at_risk.rs"
+  ],
+  "compile": [
+    ["cargo", "test", "--locked", "--release", "-p", "taflow", "--test", "feed_parity", "--no-run"]
+  ],
+  "tests": [
+    {
+      "command": ["cargo", "test", "--locked", "--release", "-p", "taflow", "--no-fail-fast", "--test", "feed_parity", "--"],
+      "results": "cargo",
+      "only": ["{test}"],
+      "files": ["main.rs", "cases.rs", "subjects.rs"],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF14-R1",
+      "rule": "R1: bulk, chunks, tick and replay give the same bits and the same NaN places.",
+      "source": "https://github.com/kimnt93/taflow/issues/13, Notes",
+      "allowed": "CandleHammer with a NaN high on bar 8 and a hammer on bar 300: 0 on bar 300 in one slice, in chunks of 200 and 101, bar by bar and after a reset",
+      "refused": "the same series: 0 on bar 300 in one slice and 100 in chunks of 200 and 101",
+      "tests": ["taf14_r1_every_way_gives_the_same_bits"]
+    },
+    {
+      "id": "TAF14-R2",
+      "rule": "An empty chunk changes nothing.",
+      "source": "https://github.com/kimnt93/taflow/issues/13, Notes",
+      "allowed": "RollingLinearRegression(3) on [1, 2, 3, 4]: value 4, and 4 after an empty chunk",
+      "refused": "the same state: value None after an empty chunk",
+      "tests": ["taf14_r2_an_empty_chunk_changes_nothing"]
+    },
+    {
+      "id": "TAF14-R3",
+      "rule": "`value` agrees with the last history element.",
+      "source": "https://github.com/kimnt93/taflow/issues/13, Notes",
+      "allowed": "RollingKellyCriterion(2) on [1, 2, NaN]: the history ends with NaN and value is None",
+      "refused": "the same series: value 1, the result of the bar before",
+      "tests": ["taf14_r3_the_value_is_the_last_element_of_the_history"]
+    },
+    {
+      "id": "TAF14-R4",
+      "rule": "A state after `reset` equals a new one.",
+      "source": "AGENTS.md: `reset(&mut self)` that restores fresh-state behavior",
+      "allowed": "CandleDoji after 20 bars and a reset: value None, no signal on the next 10 bars, then the signals of a new state",
+      "refused": "the same state: a signal on the first bar after the reset",
+      "tests": ["taf14_r4_a_state_after_a_reset_is_a_new_one"]
+    },
+    {
+      "id": "TAF14-R5",
+      "rule": "Of 0.0 and -0.0 in a window the newest is the extremum, in bulk, in chunks and bar by bar.",
+      "source": "https://github.com/kimnt93/taflow/issues/13, the decision on the sign of a zero in the comments",
+      "allowed": "RollingMaximum(2) on [1, 0.0, -0.0]: the last maximum is -0.0 in one slice and bar by bar",
+      "refused": "the same series: 0.0 in one slice and -0.0 bar by bar",
+      "tests": ["taf14_r5_the_newest_of_two_zeros_is_the_extremum"]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF14-F1",
+      "file": "../../src/indicators/candle_hammer.rs",
+      "find": "        self.near_sum = near_sum;\n        self.value",
+      "replace": "        self.near_sum = near_sum * (1.0 + 1e-9);\n        self.value",
+      "noticed_by": ["TAF14-R1"]
+    },
+    {
+      "id": "TAF14-F2",
+      "file": "../../src/indicators/candle_doji.rs",
+      "find": "sum + cr_highlow_scalar(h, l)",
+      "replace": "sum + h - l",
+      "noticed_by": ["TAF14-R1"]
+    },
+    {
+      "id": "TAF14-F3",
+      "file": "../../src/indicators/candle_three_inside.rs",
+      "find": "        self.body_long_sum = body_long_sum;\n",
+      "replace": "        self.body_long_sum = self\n            .candles\n            .iter()\n            .take(10)\n            .map(|candle| candle.body())\n            .sum();\n",
+      "noticed_by": ["TAF14-R1"]
+    },
+    {
+      "id": "TAF14-F4",
+      "file": "../../src/stream/regression.rs",
+      "find": "        let prologue = n.min(period - 1);\n",
+      "replace": "        let prologue = n.min(period - 1);\n        last = None;\n",
+      "noticed_by": ["TAF14-R2"]
+    },
+    {
+      "id": "TAF14-F5",
+      "file": "../../src/indicators/rolling_kelly_criterion.rs",
+      "find": "            self.value = None;\n            return None;",
+      "replace": "            return None;",
+      "noticed_by": ["TAF14-R3"]
+    },
+    {
+      "id": "TAF14-F6",
+      "file": "../../src/indicators/klinger_volume_oscillator.rs",
+      "find": "(!self.oscillator_output.is_nan())",
+      "replace": "(!self.signal_output.is_nan())",
+      "noticed_by": ["TAF14-R3"]
+    },
+    {
+      "id": "TAF14-F7",
+      "file": "../../src/indicators/candle_long_legged_doji.rs",
+      "find": "        self.head = 0;\n        self.len = 0;\n        self.sum = 0.0;",
+      "replace": "        self.head = 0;\n        self.len = 0;",
+      "noticed_by": ["TAF14-R4"]
+    },
+    {
+      "id": "TAF14-F8",
+      "file": "../../src/indicators/klinger_volume_oscillator.rs",
+      "find": "        self.signal_average.reset();\n",
+      "replace": "",
+      "noticed_by": ["TAF14-R4"]
+    },
+    {
+      "id": "TAF14-F9",
+      "file": "../../src/stream/vhgw.rs",
+      "find": "!beats(prefix, value)",
+      "replace": "beats(value, prefix)",
+      "noticed_by": ["TAF14-R5"]
+    },
+    {
+      "id": "TAF14-F10",
+      "file": "../../src/stream/vhgw.rs",
+      "find": "if beats(tail, prefix) { tail } else { prefix }",
+      "replace": "if beats(prefix, tail) { prefix } else { tail }",
+      "noticed_by": ["TAF14-R5"]
+    }
+  ]
+}

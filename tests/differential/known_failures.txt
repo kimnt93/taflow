@@ -5,31 +5,6 @@
 # Every output is silent.
 BreakOfStructureChangeOfCharacter | varies | any | default | 56:81bd52d1be | each bar counts as a swing, also one without: no event with a length above 1
 
-# Rule R1: one bar at a time, in chunks and at once are not the same.
-CandleDoji | chunks append value | spike | * | 66:850e962cf2 | the sum of ten ranges is added in another order in bulk, seen after a huge price
-CandleHammer | chunks | nan nan-start signal-at-cut after-nan after-infinity after-spike | * | 1386:93646ab960 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleHammer | value | signal-at-cut | * | 1:73ea476d08 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleLongLeggedDoji | chunks append value | spike | * | 84:1c4e188cb5 | the sum of ten ranges is added in another order in bulk, seen after a huge price
-CandleRickshawman | chunks append value | spike | * | 48:eb8e15844e | the sum of ten ranges is added in another order in bulk, seen after a huge price
-CandleStickSandwich | chunks | after-nan after-infinity after-spike | * | 41:d531437764 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleStickSandwich | value | signal-at-cut | * | 1:73ea476d08 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleThreeInside | chunks | after-nan after-infinity after-spike | * | 22:0601ae009b | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleThreeInside | value | signal-at-cut | * | 1:73ea476d08 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleThreeStarsInSouth | chunks | after-nan after-infinity after-spike | * | 33:22b592f1f5 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-CandleThreeStarsInSouth | value | signal-at-cut | * | 1:73ea476d08 | a chunk builds the sums again from the last 64 bars, so a bad value before them is gone; in bulk it stays
-KlingerVolumeOscillator | value | random ties flat zero-volume nan nan-one-input infinity infinity-one-input spike spike-one-input long after-nan after-infinity after-spike | * | 474:1d9e80d5f6 | value stays None until the signal line starts, but the history has the oscillator
-RollingConditionalValueAtRisk | value | nan nan-one-input infinity infinity-one-input after-nan after-infinity | * | 58:eae9c88e05 | value is a number while the window holds a NaN, but the history has NaN
-RollingKellyCriterion | value | nan nan-one-input infinity infinity-one-input after-nan after-infinity | * | 42:cb40d61675 | value is a number while the window holds a NaN, but the history has NaN
-RollingLinearRegression | empty | * | * | 48:89c0742cb3 | value becomes None after an empty chunk
-RollingLinearRegressionAngle | empty | * | * | 48:1f6b58f665 | value becomes None after an empty chunk
-RollingLinearRegressionIntercept | empty | * | * | 48:7a8fa7393c | value becomes None after an empty chunk
-RollingLinearRegressionSlope | empty | * | * | 48:897a1b5dda | value becomes None after an empty chunk
-RollingOmegaRatio | value | nan nan-one-input infinity infinity-one-input after-nan after-infinity | * | 66:ef9d3e78f2 | value is a number while the window holds a NaN, but the history has NaN
-RollingProfitFactor | value | nan nan-one-input infinity infinity-one-input after-nan after-infinity | * | 42:8adaf8355d | value is a number while the window holds a NaN, but the history has NaN
-RollingTimeSeriesForecast | empty | * | * | 48:03b9b0402f | value becomes None after an empty chunk
-RollingTreynorRatio | value | nan nan-one-input infinity infinity-one-input after-nan after-infinity | * | 42:b84c1df468 | value is a number while the window holds a NaN, but the history has NaN
-RollingValueAtRisk | value | nan nan-one-input infinity infinity-one-input after-nan after-infinity | * | 58:eae9c88e05 | value is a number while the window holds a NaN, but the history has NaN
-
 # Metrics: from_equity is not from_returns of the same series.
 AverageDrawdown.from_equity | equity | recovery | * | 2:6b3184e3a1 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
 Beta.from_equity | equity | still-benchmark | * | 2:b31a8f8115 | a benchmark of constant growth: the rounding of the equity leaves a spread that is not zero
