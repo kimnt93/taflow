@@ -10,7 +10,8 @@ import inspect
 import numpy as np
 
 BARS = 600
-# With this seed every candle pattern and every chart pattern occurs.
+# With this seed and the planted bars every class gives a signal, so also every
+# candle pattern and every chart pattern. A test of the archive checks it.
 SEED = 1619
 
 # The series for an argument whose name is not the name of a series.
@@ -68,8 +69,12 @@ CLASSES = {
         "RollingVarianceRatio",
     ),
 }
-# Its default window is longer than the series.
-PARAMETERS = {"FracDiff": {"threshold": 0.01}}
+# The default window of the first is longer than the series. The second gives
+# no signal in 0.1.2 with its default `swing_length` of 5.
+PARAMETERS = {
+    "FracDiff": {"threshold": 0.01},
+    "BreakOfStructureChangeOfCharacter": {"swing_length": 1},
+}
 
 
 # Rare candle patterns: open, high, low and close from the previous close.
@@ -123,6 +128,10 @@ PLANTED_CANDLES = (
     ((0, 0, -6.5, -3), (-1, -0.9, -7, -2.5), (-2.5, -2.5, -2.8, -2.8)),
     # upside gap two crows
     ((0, 3.1, -0.1, 3), (4, 4.1, 3.5, 3.6), (4.4, 4.5, 3.2, 3.3)),
+    # tasuki gap
+    ((0, 1.1, -0.1, 1), (1.6, 2.7, 1.5, 2.6), (2.2, 2.3, 1.1, 1.2)),
+    # upside gap three methods
+    ((0, 2.1, -0.1, 2), (2.5, 3.6, 2.4, 3.5), (3, 3.1, 0.9, 1)),
 )
 # The turning points of bat, butterfly, cypher, crab, gartley and shark. Each
 # row starts with a rise, so that the next point is a turning point as well.
@@ -230,6 +239,9 @@ def series_names(cls: type) -> list[str]:
     name = cls.__name__
     if name == "ActiveZoneList":
         return ["high", "low", "close"]
+    if name == "Crossover":
+        # The close never crosses above the benchmark.
+        return ["close", "open"]
     kind = next((key for key, names in CLASSES.items() if name in names), None)
     chosen = []
     _self, *arguments = inspect.signature(cls.extend).parameters.values()

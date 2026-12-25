@@ -29,6 +29,30 @@ def test_every_indicator_class_is_in_the_archive():
     assert len(classes) >= 394
 
 
+def says_something(name):
+    """Tell whether one output of a class holds two different numbers."""
+    keys = MANIFEST["classes"][name]["outputs"]
+    outputs = [ARRAYS[f"output/{name}/{key}"] for key in keys]
+    return any(np.unique(o[o == o]).size > 1 for o in outputs)
+
+
+def test_every_class_gives_a_signal_on_the_series():
+    """A class that always returned one constant would pass otherwise."""
+    silent = [n for n in MANIFEST["classes"] if not says_something(n)]
+    assert silent == []
+
+
+def test_the_series_is_a_clean_market():
+    series = {k[6:]: v for k, v in ARRAYS.items() if k.startswith("input/")}
+    assert all(np.isfinite(values).all() for values in series.values())
+    opened, high, low, close = (
+        series[key] for key in ("open", "high", "low", "close")
+    )
+    assert (high >= np.maximum(opened, close)).all()
+    assert (low <= np.minimum(opened, close)).all()
+    assert (low > 0).all()
+
+
 def test_the_talib_classes_are_in_the_archive():
     assert set(MANIFEST["talib"]) <= set(MANIFEST["classes"])
     assert len(MANIFEST["talib"]) >= 150
@@ -103,6 +127,28 @@ OLD = {"0": np.array([np.nan, 1.0, 2.0, 0.0])}
 def test_a_changed_output_is_found(new, expected):
     (difference,) = compare_outputs(OLD, new, None)
     assert expected in difference
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ((OLD["0"], OLD["0"]), (OLD["0"], OLD["0"].tolist())),
+        ({"up": OLD["0"]}, {"up": OLD["0"].tolist()}),
+        ((OLD["0"], OLD["0"]), [OLD["0"], OLD["0"]]),
+    ],
+    ids=["list in a tuple", "list in a dict", "list for a tuple"],
+)
+def test_a_list_in_place_of_an_array_is_found(monkeypatch, old, new):
+    class Bands:
+        def extend(self):
+            return self
+
+    monkeypatch.setattr(taflow.indicators, "Bands", Bands, raising=False)
+    returns = []
+    for result in (old, new):
+        Bands.compute = lambda self, result=result: result
+        returns.append(golden_outputs.run_class("Bands", {}, [])[0])
+    assert returns[0] != returns[1]
 
 
 def test_equal_bits_pass_whatever_the_nan_holds():

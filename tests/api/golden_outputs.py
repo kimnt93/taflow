@@ -78,18 +78,20 @@ def _active_zone_list(
 def run_class(
     name: str, parameters: dict, inputs: list[np.ndarray]
 ) -> tuple[str, dict[str, np.ndarray]]:
-    """Run one indicator class; return the kind of its result and arrays."""
+    """Run one indicator class; return the types of its result and arrays."""
     state = getattr(taflow.indicators, name)(**parameters)
     if name == "ActiveZoneList":
         return "scripted", _active_zone_list(state, *inputs)
     result = state.extend(*inputs).compute()
     if isinstance(result, dict):
-        return "dict", {key: np.asarray(item) for key, item in result.items()}
-    if isinstance(result, tuple):
-        return "tuple", {
-            str(place): np.asarray(item) for place, item in enumerate(result)
-        }
-    return type(result).__name__, {"0": np.asarray(result)}
+        kind, items = "dict of ", result
+    elif isinstance(result, tuple):
+        kind, items = "tuple of ", dict(enumerate(result))
+    else:
+        kind, items = "", {0: result}
+    types = ", ".join(type(item).__name__ for item in items.values())
+    outputs = {str(key): np.asarray(item) for key, item in items.items()}
+    return kind + types, outputs
 
 
 def _missing_places(array: np.ndarray) -> np.ndarray:
