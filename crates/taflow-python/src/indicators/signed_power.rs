@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::SignedPower;
@@ -13,11 +14,11 @@ pub struct SignedPowerOperator {
 #[pymethods]
 impl SignedPowerOperator {
     #[new]
-    fn new(exponent: f64) -> Self {
-        Self {
-            inner: SignedPower::new(exponent),
+    fn new(exponent: f64) -> PyResult<Self> {
+        Ok(Self {
+            inner: SignedPower::try_new(exponent).map_err(py_value_error)?,
             outputs: Vec::new(),
-        }
+        })
     }
 
     fn append(&mut self, input: f64) -> f64 {

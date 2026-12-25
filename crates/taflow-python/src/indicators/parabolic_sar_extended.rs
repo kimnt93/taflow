@@ -1,6 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
-use crate::state_api::push_option;
+use crate::state_api::{push_option, py_value_error};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -25,9 +25,9 @@ impl ParabolicSarExtended {
         accelerationinitshort: f64,
         accelerationshort: f64,
         accelerationmaxshort: f64,
-    ) -> Self {
-        Self {
-            inner: taflow::indicators::ParabolicSarExtended::new(
+    ) -> PyResult<Self> {
+        Ok(Self {
+            inner: taflow::indicators::ParabolicSarExtended::try_new(
                 startvalue,
                 offsetonreverse,
                 accelerationinitlong,
@@ -36,9 +36,10 @@ impl ParabolicSarExtended {
                 accelerationinitshort,
                 accelerationshort,
                 accelerationmaxshort,
-            ),
+            )
+            .map_err(py_value_error)?,
             outputs: Vec::new(),
-        }
+        })
     }
 
     fn append(&mut self, high: f64, low: f64) -> Option<f64> {
@@ -56,8 +57,11 @@ impl ParabolicSarExtended {
         if high.len() != low.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.detach(|| self.inner.extend_slice_into(high, low, &mut self.outputs));
-        Ok(())
+        py.detach(|| {
+            self.inner
+                .try_extend_slice_into(high, low, &mut self.outputs)
+        })
+        .map_err(py_value_error)
     }
 
     #[getter]

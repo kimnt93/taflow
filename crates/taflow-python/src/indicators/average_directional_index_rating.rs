@@ -43,8 +43,8 @@ impl AverageDirectionalIndexRating {
             ));
         }
         let outputs = &mut self.outputs;
-        py.detach(|| self.inner.extend_slices_into(high, low, close, outputs));
-        Ok(())
+        py.detach(|| self.inner.try_extend_slices_into(high, low, close, outputs))
+            .map_err(py_value_error)
     }
 
     #[getter]

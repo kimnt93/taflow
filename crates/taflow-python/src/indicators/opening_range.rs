@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{OpeningRange as State, OpeningRangeValue};
@@ -22,13 +23,13 @@ pub struct OpeningRange {
 impl OpeningRange {
     #[new]
     #[pyo3(signature = (bars=30))]
-    fn new(bars: usize) -> Self {
-        Self {
-            inner: State::new(bars),
+    fn new(bars: usize) -> PyResult<Self> {
+        Ok(Self {
+            inner: State::try_new(bars).map_err(py_value_error)?,
             high: Vec::new(),
             low: Vec::new(),
             breakout: Vec::new(),
-        }
+        })
     }
     fn append(&mut self, high: f64, low: f64, close: f64, anchor: bool) -> (f64, f64, i32) {
         let value = self.inner.append(high, low, close, anchor);

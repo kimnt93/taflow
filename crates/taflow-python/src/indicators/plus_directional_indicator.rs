@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -40,8 +41,8 @@ impl PlusDirectionalIndicator {
         }
         let outputs = &mut self.outputs;
         let inner = &mut self.inner;
-        py.detach(|| inner.extend_slices_into(h, l, c, outputs));
-        Ok(())
+        py.detach(|| inner.try_extend_slices_into(h, l, c, outputs))
+            .map_err(py_value_error)
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
         to_py_array(py, self.outputs.clone())

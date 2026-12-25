@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -42,9 +43,9 @@ impl AverageDirectionalIndex {
         }
         py.detach(|| {
             self.inner
-                .extend_slices_into(high, low, close, &mut self.output)
-        });
-        Ok(())
+                .try_extend_slices_into(high, low, close, &mut self.output)
+        })
+        .map_err(py_value_error)
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
         PyArray1::from_vec(py, self.output.clone())
