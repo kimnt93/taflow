@@ -163,13 +163,86 @@ fn bands(close: &[f64]) -> taflow::TaResult<()> {
 - `append` and `value` return `None` while a scalar state is warming up.
 - Bulk vectors contain `f64::NAN` at aligned warm-up positions.
 - Invalid periods and configuration return `TaError`.
-- Misaligned slice inputs return `TaError::LengthMismatch` when the method is
-  fallible.
+- Slices of different length return `TaError::LengthMismatch` before anything
+  changes: the state, its value and the output vectors stay as they were.
 - `reset` restores fresh behavior while retaining reusable allocations owned by
   the state.
 
 Use `?` to propagate errors or match on `TaError` when an application needs
 parameter-specific handling.
+
+### Limits of the configuration
+
+A constructor returns a state or `TaError::InvalidParameter`, which has the name
+of the parameter as Python spells it, its value and the reason.
+
+- **Sizes.** A period, a lag, a number of buckets or any other number that sizes
+  a window is at most 2^24: 16,777,216 is accepted, 16,777,217 is refused. The
+  same limit holds for `Window::new`, for `window + 2 * max_lag` of
+  `RollingLeadLagCrossCorrelation`, and for the number of weights of `FracDiff`.
+- **Sizes made of several windows** are at most 2^27 values in total. The periods
+  from `min_period` to `max_period` of `VariablePeriodMovingAverage` add up to at
+  most that, `RollingCointegration` takes at most 11,584 lags, and
+  `RollingGrangerCausality` a lag of at most 5,792.
+- **NaN** is refused in every parameter.
+- **An infinity** stays when its outputs are of the same kind (finite, infinite,
+  flag) as with 1e300 and they are not all NaN. These parameters take one, and
+  all others refuse it:
+
+| Class | `f64::INFINITY` | `f64::NEG_INFINITY` |
+|---|---|---|
+| `CumulativeSumControlChart`, `FracDiff`, `OrderBlock` | `threshold` | |
+| `InverseFisherTransform` | `scale` | `scale` |
+| `JurikMovingAverage` | `phase` | `phase` |
+| `KalmanHedgeRatio` | `observation_variance` | |
+| `ParabolicSar` | `acceleration`, `maximum` | |
+| `ParabolicSarExtended` | `start_value` and the six accelerations | |
+| `RollingOmegaRatio` | `threshold` | `threshold` |
+| `RollingVariance` | `nbdev` | `nbdev` |
+| `SignedPower` | `exponent` | `exponent` |
+| `Squeeze` | `bb_std`, `kc_scalar` | |
+| `SqueezePro` | `bb_std`, `kc_scalar_wide` | |
+
+Where an infinity is refused, a large finite number such as `1e300` is accepted
+if the parameter has no smaller range. For `KalmanHedgeRatio` a finite number only
+comes near the outputs of an infinite `observation_variance`.
+
+### Methods and constructors that refuse
+
+Five states had a bulk method that cut its slices to the shortest one, and three
+states had a constructor that took everything. They keep these, marked
+`#[deprecated]` since 0.2.0, with the same results. Use the new ones:
+
+| State | Deprecated | Use |
+|---|---|---|
+| `AverageDirectionalIndex`, `AverageDirectionalIndexRating`, `PlusDirectionalIndicator` | `extend_slices_into` | `try_extend_slices_into` |
+| `ParabolicSar`, `ParabolicSarExtended` | `extend_slice_into` | `try_extend_slice_into` |
+| `ParabolicSar`, `ParabolicSarExtended`, `OpeningRange` | `new` | `try_new` |
+
+`SignedPower` has `try_new` too. Its `new` is not deprecated, and lets a NaN
+exponent through.
+
+```rust
+use taflow::indicators::{AverageDirectionalIndex, ParabolicSar};
+use taflow::TaError;
+
+fn refused(high: &[f64], low: &[f64], close: &[f64]) -> taflow::TaResult<()> {
+    let mut state = AverageDirectionalIndex::new(14)?;
+    let mut output = Vec::new();
+
+    let short = &low[..low.len() / 2];
+    let answer = state.try_extend_slices_into(high, short, close, &mut output);
+    assert!(matches!(answer, Err(TaError::LengthMismatch { .. })));
+    assert!(output.is_empty());
+
+    state.try_extend_slices_into(high, low, close, &mut output)?;
+    assert_eq!(output.len(), high.len());
+
+    assert!(ParabolicSar::try_new(f64::NAN, 0.2).is_err());
+    assert!(AverageDirectionalIndex::new(16_777_217).is_err());
+    Ok(())
+}
+```
 
 ## Metric reference
 
