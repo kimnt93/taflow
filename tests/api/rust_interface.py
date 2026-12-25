@@ -32,6 +32,7 @@ RUST_PATH = re.compile(r"\b[a-z_]\w*(?:::\w+)+")
 DECLARATION = re.compile(
     r"\bpub (?:struct|enum|union|trait|type) (\w+(?:::\w+)+)"
 )
+SECOND_PATH = re.compile(r"pub use (\S+) as (\S+)")
 INSTALL = (
     f"rustup toolchain install {NIGHTLY} --profile minimal && "
     f"cargo install cargo-public-api --version {TOOL_VERSION} --locked"
@@ -65,6 +66,90 @@ def require_tools() -> None:
             )
 
 
+def namespaces(item: dict | None) -> tuple[str, ...]:
+    """Say where the name of an item counts; unknown (None) is everywhere."""
+    if item is None:
+        return ("type", "value", "macro")
+    ((kind, inner),) = item["inner"].items()
+    if kind in {"function", "constant", "static"}:
+        return ("value",)
+    if kind in {"macro", "proc_macro"}:
+        return ("macro",)
+    # A tuple or unit struct is a value as well: `Unit` and `Tuple(1)`.
+    has_value = kind == "struct" and "plain" not in inner["kind"]
+    if kind == "variant" or has_value:
+        return ("type", "value")
+    return ("type",)
+
+
+def follow_globs(crate: dict) -> None:
+    """Put the items that a `pub use ...::*` gives in the place of that line.
+
+    As in Rust, a name of the module itself wins over a glob, and a name that
+    two globs give to different items is not usable. The listing tool knows
+    neither rule. A glob of another crate stays as it is. The description has
+    no private names, so one that hides a name of a glob goes unseen here; the
+    compiler warns about it, and `make lint` refuses warnings.
+    """
+    index = {int(number): item for number, item in crate["index"].items()}
+
+    def use_of(number: int) -> dict:
+        return index[number]["inner"].get("use", {})
+
+    def behind(number: int | None) -> int | str | None:
+        """Follow re-exports to an item, or to the source of a foreign one."""
+        while number in index and use_of(number):
+            use = use_of(number)
+            number = use["source"] if use["id"] is None else use["id"]
+        return number
+
+    def children(number: int) -> list[int]:
+        ((kind, inner),) = index[number]["inner"].items()
+        items = inner["variants" if kind == "enum" else "items"]
+        return [child for child in items if child in index]
+
+    def is_followed(number: int) -> bool:
+        target = index.get(behind(number), {"inner": {}})["inner"]
+        return bool(use_of(number).get("is_glob")) and (
+            "module" in target or "enum" in target
+        )
+
+    def keys(number: int) -> list[tuple[str, str]]:
+        use = use_of(number)
+        if use.get("is_glob"):
+            return [("glob", use["source"])]
+        name = use["name"] if use else index[number]["name"]
+        return [(s, name) for s in namespaces(index.get(behind(number)))]
+
+    def names(parent: int, seen: tuple[int, ...] = ()) -> dict:
+        """Map every name to its item, or to None when it is not usable."""
+        own, given = {}, {}
+        for child in children(parent):
+            target = behind(child)
+            if not is_followed(child):
+                own.update(dict.fromkeys(keys(child), child))
+            elif target not in (*seen, parent):
+                for key, item in names(target, (*seen, parent)).items():
+                    if behind(given.setdefault(key, item)) != behind(item):
+                        given[key] = None
+        return given | own
+
+    followed = {}
+    for number, item in index.items():
+        if "module" in item["inner"] and any(
+            map(is_followed, children(number))
+        ):
+            own = [c for c in children(number) if not is_followed(c)]
+            given = [
+                found
+                for key, found in names(number).items()
+                if found is not None and key == keys(found)[0]
+            ]
+            followed[number] = list(dict.fromkeys(own + given))
+    for number, items in followed.items():
+        index[number]["inner"]["module"]["items"] = items
+
+
 def describe_crate(package: str, source: Path) -> Path:
     """Let rustdoc describe one crate of the checkout `source` as JSON."""
     target = source / "target" / "public-api"
@@ -74,7 +159,13 @@ def describe_crate(package: str, source: Path) -> Path:
         *("-Zunstable-options", "--output-format=json", "--cap-lints=allow"),
         cwd=source,
     )
-    return target / "doc" / f"{package.replace('-', '_')}.json"
+    written = target / "doc" / f"{package.replace('-', '_')}.json"
+    crate = json.loads(written.read_text(encoding="utf-8"))
+    follow_globs(crate)
+    # A second file: Cargo takes its own for up to date and keeps it.
+    description = target / f"{package}.json"
+    description.write_text(json.dumps(crate), encoding="utf-8")
+    return description
 
 
 def list_items(description: Path) -> list[str]:
@@ -110,8 +201,7 @@ def public_paths(description: Path) -> dict[str, str]:
     """Map every public path of a type or trait to one path of that item.
 
     The numbers that rustdoc gives to items decide what is one item, so two
-    types that only share a name stay two. A `pub use ...::*` is not followed:
-    a path that exists only through it is compared by its spelling.
+    types that only share a name stay two. `follow_globs` comes first.
     """
     crate = json.loads(description.read_text(encoding="utf-8"))
     index = crate["index"]
@@ -172,6 +262,25 @@ def public_items(
     return list_items(description) + others, paths
 
 
+def merged_types(old: list[str], paths: dict[str, str]) -> list[str]:
+    """Name the different types of `old` whose paths now lead to one type.
+
+    Two aliases (`pub type`) of one type never were different types.
+    """
+    second = {m[2]: m[1] for m in map(SECOND_PATH.fullmatch, old) if m}
+    leads: dict[str, dict[str, str]] = {}
+    for match in filter(None, map(DECLARATION.search, old)):
+        path = match[1]
+        if path in paths and "pub type " not in match[0]:
+            types = leads.setdefault(paths[path], {})
+            types.setdefault(second.get(path, path), path)
+    return [
+        f"{' and '.join(sorted(types.values()))}\n    are now one type"
+        for types in leads.values()
+        if len(types) > 1
+    ]
+
+
 def compare_items(
     old: list[str], new: list[str], paths: dict[str, str]
 ) -> tuple[list[str], list[str]]:
@@ -188,14 +297,14 @@ def compare_items(
         match = DECLARATION.search(item)
         return bool(match and match[1] in paths and match[1] not in declared)
 
-    # A new path of a type has its own declaration beside the `pub use` line.
+    # A new path of a type has its own declaration beside `pub use A as B`.
     added = [
         item
         for item in new
-        if not item.startswith("pub use ")
+        if not SECOND_PATH.fullmatch(item)
         and (respell(item, paths) not in known or is_new_path(item))
     ]
-    breaks = []
+    breaks = merged_types(old, paths)
     for item in old:
         spelled = respell(item, paths)
         if spelled in current:

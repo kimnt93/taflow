@@ -99,35 +99,51 @@ def test_private_fields_are_not_part_of_the_interface():
 def described(tmp_path, tree):
     """Return the paths of a made-up crate from a description like rustdoc's.
 
-    In `tree` a dict is a module, a number declares a type, and a number in a
-    list is a re-export of that type.
+    In `tree` a dict is a module, a number declares an item, and a number in a
+    list is a re-export of that item. A lowercase name with a number is a
+    function, any other an enum. `"*": ["mode"]` is `pub use mode::*`; a name
+    that is no module of the tree belongs to another crate.
     """
-    index = {}
+    index, modules, globs = {}, {}, []
 
     def add(number, name, inner):
         index[str(number)] = {"name": name, "inner": inner}
         return number
 
+    def add_use(source, name, number):
+        use = {"source": source, "name": name, "id": number}
+        inner = {"use": {**use, "is_glob": number is None}}
+        return add(100 + len(index), None, inner)
+
     def add_module(name, tree):
         items = []
         for key, value in tree.items():
-            number = 100 + len(index)
-            if isinstance(value, dict):
-                number = add_module(key, value)
+            kind = "function" if key.islower() else "enum"
+            declared = {kind: {"variants": []}}
+            if key == "*":
+                items += [add_use(source, source, None) for source in value]
+                globs.extend(items[-len(value) :])
+            elif isinstance(value, dict):
+                items.append(add_module(key, value))
             elif isinstance(value, list):
-                use = {"name": key, "id": value[0], "is_glob": False}
-                add(number, None, {"use": use})
+                items.append(add_use(key, key, value[0]))
                 index.setdefault(
-                    str(value[0]), {"name": key, "inner": {"enum": {}}}
+                    str(value[0]), {"name": key, "inner": declared}
                 )
             else:
-                number = add(value, key, {"enum": {}})
-            items.append(number)
-        return add(100 + len(index), name, {"module": {"items": items}})
+                items.append(add(value, key, declared))
+        modules[name] = add(
+            100 + len(index), name, {"module": {"items": items}}
+        )
+        return modules[name]
 
-    root = add_module("made_up", tree)
+    crate = {"root": add_module("made_up", tree), "index": index}
+    for number in globs:
+        use = index[str(number)]["inner"]["use"]
+        use["id"] = modules.get(use["source"])
+    rust_interface.follow_globs(crate)
     path = tmp_path / "made_up.json"
-    path.write_text(json.dumps({"root": root, "index": index}))
+    path.write_text(json.dumps(crate))
     return rust_interface.public_paths(path)
 
 
@@ -211,6 +227,115 @@ def test_a_type_of_the_same_name_does_not_stand_in(tmp_path):
     paths = described(tmp_path, tree)
     (broken,) = rust_interface.compare_items(TWO_PATHS, new, paths)[0]
     assert broken.startswith("pub fn made_up::run")
+
+
+@pytest.mark.parametrize(
+    ("tree", "leads_to"),
+    [
+        pytest.param({"*": ["mode"]}, 1, id="module"),
+        pytest.param({"*": ["a"], "a": {"*": ["mode"]}}, 1, id="two steps"),
+        pytest.param({"*": ["a"], "a": {"Mode": [1]}}, 1, id="re-export"),
+        pytest.param(
+            {"*": ["a"], "a": {"*": ["b", "mode"]}, "b": {"*": ["a"]}},
+            1,
+            id="circle",
+        ),
+        pytest.param({"*": ["mode"], "Mode": 2}, 2, id="own name wins"),
+        pytest.param({"*": ["mode"], "Mode": [2]}, 2, id="own import wins"),
+        pytest.param(
+            {"*": ["mode", "a"], "a": {"Mode": 2}}, None, id="ambiguous"
+        ),
+        pytest.param(
+            {"*": ["b", "mode"], "a": {"Mode": 2}, "b": {"*": ["a", "mode"]}},
+            None,
+            id="ambiguous one step away",
+        ),
+        pytest.param(
+            {"*": ["mode", "a"], "a": {"Mode": [1]}}, 1, id="same item twice"
+        ),
+        pytest.param({"*": ["elsewhere"]}, None, id="another crate"),
+    ],
+)
+def test_a_glob_gives_what_rust_gives(tmp_path, tree, leads_to):
+    """`leads_to` is the item behind `made_up::Mode`; `mode::Mode` is 1."""
+    tree = {**tree, "mode": {"Mode": 1}, "first": {"Mode": [1]}}
+    paths = described(tmp_path, {**tree, "second": {"Mode": [2]}})
+    expected = {1: paths["made_up::first::Mode"], None: None}
+    expected[2] = paths["made_up::second::Mode"]
+    assert paths.get("made_up::Mode") == expected[leads_to]
+
+
+def test_a_module_does_not_hide_the_function_of_a_glob():
+    """`pub mod run; pub use run::*;` gives the module and the function."""
+    use = {"source": "run", "name": "run", "id": 1, "is_glob": True}
+    index = {
+        "0": {"name": "made_up", "inner": {"module": {"items": [1, 2]}}},
+        "1": {"name": "run", "inner": {"module": {"items": [3, 4]}}},
+        "2": {"name": None, "inner": {"use": use}},
+        "3": {"name": "run", "inner": {"function": {}}},
+        "4": {"name": "Run", "inner": {"enum": {"variants": []}}},
+    }
+    rust_interface.follow_globs({"index": index})
+    assert index["0"]["inner"]["module"]["items"] == [1, 3, 4]
+
+
+def test_a_glob_of_an_enum_gives_its_variants():
+    use = {"source": "Mode", "name": "Mode", "id": 1, "is_glob": True}
+    index = {
+        "0": {"name": "made_up", "inner": {"module": {"items": [1, 2, 4]}}},
+        "1": {"name": "Mode", "inner": {"enum": {"variants": [3, 5]}}},
+        "2": {"name": None, "inner": {"use": use}},
+        "3": {"name": "Fast", "inner": {"variant": {}}},
+        "4": {"name": "Slow", "inner": {"enum": {"variants": []}}},
+        "5": {"name": "Slow", "inner": {"variant": {}}},
+    }
+    rust_interface.follow_globs({"index": index})
+    assert index["0"]["inner"]["module"]["items"] == [1, 4, 3]
+
+
+def test_a_glob_that_gives_the_old_paths_is_no_break(tmp_path):
+    paths = described(tmp_path, {"*": ["mode"], "mode": {"Mode": 1}})
+    new = moved(TWO_PATHS, "made_up::Mode")
+    assert rust_interface.compare_items(TWO_PATHS, new, paths) == ([], [])
+
+
+# Two types of one shape. `Down` has a second path in `gap`.
+TWO_TYPES = [
+    "pub struct made_up::Up",
+    "pub fn made_up::Up::new() -> made_up::Up",
+    "pub struct made_up::Down",
+    "pub fn made_up::Down::new() -> made_up::Down",
+    "pub struct made_up::gap::Down",
+    "pub use made_up::Down as made_up::gap::Down",
+]
+
+
+def test_two_types_that_become_one_are_a_break(tmp_path):
+    tree = {"Up": 1, "Down": [1], "gap": {"Down": [1]}}
+    new = [
+        *(item for item in TWO_TYPES if "Down::new" not in item),
+        "pub use made_up::Down as made_up::Up",
+    ]
+    paths = described(tmp_path, tree)
+    breaks, _ = rust_interface.compare_items(TWO_TYPES, new, paths)
+    assert breaks == ["made_up::Down and made_up::Up\n    are now one type"]
+    with pytest.raises(regenerate.Refused):
+        regenerate.updated_items(TWO_TYPES, new, paths)
+
+
+def test_two_names_of_one_alias_are_no_break(tmp_path):
+    """Two aliases of the same type never were two types."""
+    old = ["pub type made_up::Price = f64", "pub type made_up::Size = f64"]
+    new = [*old, "pub use made_up::Price as made_up::Size"]
+    paths = described(tmp_path, {"Price": 1, "Size": [1]})
+    assert rust_interface.compare_items(old, new, paths) == ([], [])
+
+
+def test_an_item_of_another_crate_is_an_addition():
+    """The listing names it `pub use`, as this file does with a second path."""
+    new = [*OLD, "pub use made_up::Float"]
+    assert rust_interface.compare_items(OLD, new, {}) == ([], [new[-1]])
+    assert rust_interface.compare_items(new, OLD, {})[0]
 
 
 def test_an_addition_only_asks_to_regenerate():
