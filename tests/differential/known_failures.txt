@@ -114,8 +114,8 @@ MinusDirectionalIndicator | talib | random ties small-prices two-decimals quiet 
 MinusDirectionalMovement | talib | * | together-1 | period 1: 0 on the first bar, TA-Lib gives NaN
 MoneyFlowIndex | talib | flat zero-volume quiet | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 drawn-5 | 0/0 without any money flow: 100, TA-Lib gives 0
 MoneyFlowIndex | talib | ties | together-2 drawn-4 | 0/0 without any money flow: 100, TA-Lib gives 0
-MovingAverageConvergenceDivergenceExtended | talib | long | equal-periods drawn-2 | opposite sign when both periods are equal; drawn-2: rounding of a value near zero
-MovingAverageConvergenceDivergenceExtended | talib | random ties small-prices two-decimals quiet | equal-periods | opposite sign when both periods are equal and the average types are not
+MovingAverageConvergenceDivergenceExtended | talib | long | drawn-2 | rounding of a value near zero
+MovingAverageConvergenceDivergenceExtended | talib | random ties small-prices two-decimals quiet long | equal-periods | opposite sign when both periods are equal and the average types are not
 PercentagePriceOscillator | talib | long | drawn-2 | rounding of a value near zero
 PlusDirectionalIndicator | talib | random ties small-prices two-decimals quiet long | together-1 | period 1: 100 times the value of TA-Lib
 PlusDirectionalMovement | talib | * | together-1 | period 1: 0 on the first bar, TA-Lib gives NaN
