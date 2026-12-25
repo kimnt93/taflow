@@ -1,0 +1,133 @@
+# class | checks | data | parameters | reason
+#
+# README.md explains the lines. `*` stands for all of the class.
+
+# Every output is silent.
+BreakOfStructureChangeOfCharacter | varies | any | default | each bar counts as a swing, also one without: no event with a length above 1
+
+# Rule R1: one bar at a time, in chunks and at once are not the same.
+Aroon | chunks append value | nan | * | the window keeps or drops a NaN in another way in bulk than bar by bar
+Aroon | chunks append value | nan-one-input | default together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+AroonOscillator | chunks append value | nan | * | the window keeps or drops a NaN in another way in bulk than bar by bar
+AroonOscillator | chunks append value | nan-one-input | default together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+CandleDoji | append value | spike | * | the sum of ten ranges is added in another order in bulk, seen after a huge price
+CandleLongLeggedDoji | chunks append value | spike | * | the sum of ten ranges is added in another order in bulk, seen after a huge price
+CandleRickshawman | append value | spike | * | the sum of ten ranges is added in another order in bulk, seen after a huge price
+Donchian | append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+Donchian | chunks append value | nan nan-one-input | default together-2 together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+FastStochasticOscillator | append value | nan-start | default together-2 together-5 apart-1 apart-2 apart-3 average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-8 | the window keeps or drops a NaN in another way in bulk than bar by bar
+FastStochasticOscillator | chunks append value | nan nan-one-input | default together-2 together-3 together-5 apart-1 apart-2 apart-3 average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 | the window keeps or drops a NaN in another way in bulk than bar by bar
+KlingerVolumeOscillator | value | random ties flat zero-volume nan nan-one-input infinity spike long | * | value stays None until the signal line starts, but the history has the oscillator
+RollingConditionalValueAtRisk | value | nan nan-one-input infinity | * | value is a number while the window holds a NaN, but the history has NaN
+RollingKellyCriterion | value | nan nan-one-input infinity | * | value is a number while the window holds a NaN, but the history has NaN
+RollingLinearRegression | empty | random ties flat nan nan-one-input nan-start infinity spike long returns | * | value becomes None after an empty chunk
+RollingLinearRegressionAngle | empty | random ties flat nan nan-one-input nan-start infinity spike long returns | * | value becomes None after an empty chunk
+RollingLinearRegressionIntercept | empty | random ties flat nan nan-one-input nan-start infinity spike long returns | * | value becomes None after an empty chunk
+RollingLinearRegressionSlope | empty | random ties flat nan nan-one-input nan-start infinity spike long returns | * | value becomes None after an empty chunk
+RollingMaximum | chunks append value | nan nan-one-input | default together-2 together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMaximum | chunks append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMaximumIndex | chunks append value | nan | default | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMidpoint | chunks append value | nan nan-one-input | default together-2 together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMidpoint | chunks append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMidprice | append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMidprice | chunks | nan-start | default | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMidprice | chunks append value | nan nan-one-input | default together-2 together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinMax | append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinMax | chunks | nan-start | default together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinMax | chunks append value | nan nan-one-input | default together-2 together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinMaxIndex | chunks append value | nan | default together-3 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinMaxIndex | chunks append value | nan-one-input | default together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinimum | chunks append value | nan nan-one-input | default together-2 together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinimum | chunks append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinimumIndex | chunks append value | nan | default together-3 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingMinimumIndex | chunks append value | nan-one-input | default together-3 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+RollingOmegaRatio | value | nan nan-one-input infinity | * | value is a number while the window holds a NaN, but the history has NaN
+RollingProfitFactor | value | nan nan-one-input infinity | * | value is a number while the window holds a NaN, but the history has NaN
+RollingTimeSeriesForecast | empty | random ties flat nan nan-one-input nan-start infinity spike long returns | * | value becomes None after an empty chunk
+RollingTreynorRatio | value | nan nan-one-input infinity | * | value is a number while the window holds a NaN, but the history has NaN
+RollingValueAtRisk | value | nan nan-one-input infinity | * | value is a number while the window holds a NaN, but the history has NaN
+StochasticOscillator | append value | nan-start | default together-2 together-5 apart-1 apart-2 apart-3 average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-8 | the window keeps or drops a NaN in another way in bulk than bar by bar
+StochasticOscillator | chunks append value | nan-one-input | default together-2 together-3 together-5 apart-1 apart-2 apart-3 average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 | the window keeps or drops a NaN in another way in bulk than bar by bar
+StochasticRelativeStrengthIndex | chunks append value | nan infinity | default apart-1 apart-3 average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 | the window keeps or drops a NaN of the RSI in another way in bulk than bar by bar
+StochasticRelativeStrengthIndex | chunks append value | nan-one-input | apart-2 | the window keeps or drops a NaN of the RSI in another way in bulk than bar by bar
+WilliamsPercentR | chunks append value | nan nan-one-input | * | the window keeps or drops a NaN in another way in bulk than bar by bar
+WilliamsPercentR | chunks append value | nan-start | default together-2 together-5 | the window keeps or drops a NaN in another way in bulk than bar by bar
+
+# Metrics: from_equity is not from_returns of the same series.
+CoefficientOfDetermination.from_equity | equity | gains losses | * | constant growth: the rounding of the equity leaves a spread that is not zero
+DeflatedSharpeRatio.from_equity | equity | gains losses | * | constant growth: the rounding of the equity leaves a spread that is not zero
+MetricPipeline.from_equity | equity | gains losses | * | constant growth: the rounding of the equity leaves a spread that is not zero
+ProbabilisticSharpeRatio.from_equity | equity | gains losses | * | constant growth: the rounding of the equity leaves a spread that is not zero
+SharpeRatio.from_equity | equity | gains losses | * | constant growth: the rounding of the equity leaves a spread that is not zero
+TreynorRatio.from_equity | equity | gains losses | * | constant growth: the rounding of the equity leaves a spread that is not zero
+
+# Rule R5: another result than TA-Lib.
+BollingerBands | talib | quiet | together-2 average-3 average-7 average-8 raised | near-zero variance of a still window: the sliding sums round in another way
+BollingerBands | talib | small-prices | together-2 | near-zero variance of a still window: the sliding sums round in another way
+CandleConcealBabySwall | talib | candles edge | * | other rule: the body and not the shadows of the last candle must cover the one before
+CandleCounterAttack | talib | edge | * | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
+CandleEngulfing | talib | ties candles | * | equal ends: another signal than the 80 or 0 of TA-Lib
+CandleHarami | talib | ties quiet candles | * | equal ends: 0, TA-Lib gives 80
+CandleHaramiCross | talib | ties quiet candles | * | equal ends: 0, TA-Lib gives 80
+CandleHikkake | talib | edge | * | a signal confirmed before the first output bar is confirmed again
+CandleHikkakeModified | talib | edge | * | the first signal, on bars 10 to 12, is missing
+CandleIdenticalThreeCrows | talib | candles edge | * | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
+CandleMatchingLow | talib | candles edge | * | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
+CandleOnNeck | talib | edge | * | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
+CandleRiseFallThreeMethods | talib | edge | * | the last bit of the average body decides
+CandleSeparatingLines | talib | edge | * | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
+CandleStickSandwich | talib | edge | * | the last bit decides: abs(a - b) <= t, TA-Lib compares a with b - t and b + t
+CandleThreeBlackCrows | talib | candles | * | other rule: equal ends count, and another rule for the bar before
+CandleThreeLineStrike | talib | candles | * | other rule: a fourth candle that only touches the ends counts
+CandleThreeOutside | talib | ties candles | * | other rule: equal ends count as engulfing
+CandleThreeStarsInSouth | talib | candles | * | other rule for the second candle: its open and its low
+CandleThreeWhiteSoldiers | talib | candles edge | * | the average for near and far ends one bar later
+CommodityChannelIndex | talib | quiet | default together-2 drawn-2 drawn-3 drawn-4 drawn-5 | still window: a rounding error divided by a rounding error, or by zero
+CommodityChannelIndex | talib | ties | together-2 | still window: a rounding error divided by a rounding error, or by zero
+IntradayMomentumIndex | talib | flat | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 drawn-5 | 0/0 without any move: 50, TA-Lib gives NaN
+IntradayMomentumIndex | talib | quiet | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 | 0/0 without any move: 50, TA-Lib gives NaN
+IntradayMomentumIndex | talib | ties | together-2 drawn-2 drawn-3 drawn-4 | 0/0 without any move: 50, TA-Lib gives NaN
+MinusDirectionalIndicator | talib | random ties small-prices two-decimals quiet long | together-1 | period 1: 100 times the value of TA-Lib
+MinusDirectionalMovement | talib | * | together-1 | period 1: 0 on the first bar, TA-Lib gives NaN
+MoneyFlowIndex | talib | flat zero-volume quiet | default together-2 drawn-1 drawn-2 drawn-3 drawn-4 drawn-5 | 0/0 without any money flow: 100, TA-Lib gives 0
+MoneyFlowIndex | talib | ties | together-2 drawn-4 | 0/0 without any money flow: 100, TA-Lib gives 0
+MovingAverageConvergenceDivergenceExtended | talib | long | equal-periods drawn-2 | opposite sign when both periods are equal; drawn-2: rounding of a value near zero
+MovingAverageConvergenceDivergenceExtended | talib | random ties small-prices two-decimals quiet | equal-periods | opposite sign when both periods are equal and the average types are not
+PercentagePriceOscillator | talib | long | drawn-2 | rounding of a value near zero
+PlusDirectionalIndicator | talib | random ties small-prices two-decimals quiet long | together-1 | period 1: 100 times the value of TA-Lib
+PlusDirectionalMovement | talib | * | together-1 | period 1: 0 on the first bar, TA-Lib gives NaN
+RollingBeta | talib | random small-prices two-decimals quiet long | together-2 drawn-1 drawn-3 | two returns that are almost equal: TAFlow takes their variance as zero
+StochasticRelativeStrengthIndex | talib | long | average-2 average-5 | rounding of a value near zero
+StochasticRelativeStrengthIndex | talib | quiet | default reversed average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 drawn-3 drawn-4 drawn-5 | still RSI: its last bit decides whether the range is zero
+StochasticRelativeStrengthIndex | talib | ties | default reversed average-0 average-1 average-2 average-3 average-4 average-5 average-6 average-7 average-8 drawn-3 drawn-4 | still RSI: its last bit decides whether the range is zero
+UltimateOscillator | talib | random ties small-prices two-decimals quiet long | reversed drawn-1 drawn-3 drawn-4 drawn-5 | the periods are sorted by TA-Lib and not by TAFlow
+
+# TA-Lib refuses parameters that TAFlow takes.
+AbsolutePriceOscillator | talib-refuses | * | together-1 | period 1
+AverageDirectionalIndex | talib-refuses | * | together-1 | period 1
+AverageDirectionalIndexRating | talib-refuses | * | together-1 | period 1
+DirectionalMovementIndex | talib-refuses | * | together-1 | period 1
+MesaAdaptiveMovingAverage | talib-refuses | * | raised | a fast limit of 1
+ParabolicSar | talib-refuses | * | negative | a negative factor
+ParabolicSarExtended | talib-refuses | * | negative | a negative factor
+PercentagePriceOscillator | talib-refuses | * | together-1 | period 1
+RollingMaximum | talib-refuses | * | together-1 | period 1
+RollingMaximumIndex | talib-refuses | * | together-1 | period 1
+RollingMidpoint | talib-refuses | * | together-1 | period 1
+RollingMidprice | talib-refuses | * | together-1 | period 1
+RollingMinMax | talib-refuses | * | together-1 | period 1
+RollingMinMaxIndex | talib-refuses | * | together-1 | period 1
+RollingMinimum | talib-refuses | * | together-1 | period 1
+RollingMinimumIndex | talib-refuses | * | together-1 | period 1
+RollingSum | talib-refuses | * | together-1 | period 1
+TripleExponentialAverage | talib-refuses | * | negative raised | a volume factor below 0 or above 1
+
+# TAFlow refuses parameters that TA-Lib takes.
+DoubleExponentialMovingAverage | taflow-refuses | * | together-1 | period 1
+RollingBeta | taflow-refuses | * | together-1 | period 1
+RollingCorrelation | taflow-refuses | * | together-1 | period 1
+RollingVariance | taflow-refuses | * | together-1 | period 1
+TripleExponentialAverage | taflow-refuses | * | together-1 | period 1
+TripleExponentialMovingAverage | taflow-refuses | * | together-1 | period 1
+TripleExponentialRateOfChange | taflow-refuses | * | together-1 | period 1
+VariablePeriodMovingAverage | taflow-refuses | * | reversed drawn-3 | the least period is above the largest
