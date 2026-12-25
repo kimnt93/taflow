@@ -303,8 +303,8 @@
     {
       "id": "TAF07-F7",
       "file": "../src/stream/pattern.rs",
-      "find": "inner_top <= top && inner_bottom >= bottom {\n        80",
-      "replace": "inner_top <= top && inner_bottom >= bottom {\n        100",
+      "find": "20 * strict as i32",
+      "replace": "20 * inside as i32",
       "noticed_by": [
         "TAF07-R6"
       ]
@@ -312,8 +312,8 @@
     {
       "id": "TAF07-F8",
       "file": "../src/stream/pattern.rs",
-      "find": "inner_top <= top && inner_bottom >= bottom {",
-      "replace": "inner_top <= top && inner_bottom > bottom {",
+      "find": "& (inner_bottom >= bottom)",
+      "replace": "& (inner_bottom > bottom)",
       "noticed_by": [
         "TAF07-R6"
       ]
@@ -321,8 +321,8 @@
     {
       "id": "TAF07-F9",
       "file": "../src/stream/pattern.rs",
-      "find": "inner_top < top && inner_bottom > bottom {",
-      "replace": "inner_top < top && inner_bottom >= bottom {",
+      "find": "(inner_top < top) & (inner_bottom > bottom)",
+      "replace": "(inner_top < top) & (inner_bottom >= bottom)",
       "noticed_by": [
         "TAF07-R6"
       ]

@@ -143,12 +143,16 @@ impl CandleHaramiCross {
             let current_close = close_window[11];
             let long = ca_realbody_scalar(BODY_LONG, body_long_sum, previous_open, previous_close);
             let doji = ca_highlow_scalar(BODY_DOJI, body_doji_sum, high_window[11], low_window[11]);
-            *output = ((previous_close - previous_open).abs() > long
-                && (current_close - current_open).abs() <= doji) as i32
-                * containment_score(
+            let sizes_fit = ((previous_close - previous_open).abs() > long)
+                & ((current_close - current_open).abs() <= doji);
+            *output = if sizes_fit {
+                containment_score(
                     (previous_open, previous_close),
                     (current_open, current_close),
-                );
+                )
+            } else {
+                0
+            };
 
             body_long_sum += cr_realbody_scalar(previous_open, previous_close)
                 - cr_realbody_scalar(open_window[0], close_window[0]);
