@@ -60,16 +60,47 @@ def talib_classes() -> set[str]:
     }
 
 
+def updated_intended(
+    manifest: dict, arrays: dict, intended: golden_outputs.Intended
+) -> golden_outputs.Intended:
+    """Store the outputs of each listed class once for its issue.
+
+    `updated_archive` refuses a class that changed again under the same issue.
+    """
+    classes, outputs = {}, {}
+    for name, issue in intended.issues.items():
+        if name not in manifest["classes"]:
+            raise Refused(f"{name}: intended to change, but not in 0.1.2")
+        case = intended.manifest["classes"].get(name)
+        found = intended.arrays
+        if case is None or case["issue"] != issue:
+            case = manifest["classes"][name]
+            returns, new = golden_outputs.run_case(name, case, arrays)
+            case = {
+                **case,
+                "returns": returns,
+                "outputs": list(new),
+                "issue": issue,
+            }
+            found = {f"output/{name}/{key}": new[key] for key in new}
+        classes[name] = case
+        for key in case["outputs"]:
+            outputs[f"output/{name}/{key}"] = found[f"output/{name}/{key}"]
+    return golden_outputs.Intended(
+        intended.issues, {"classes": classes}, outputs
+    )
+
+
 def updated_archive(
-    manifest: dict, arrays: dict, names: set[str]
+    manifest: dict,
+    arrays: dict,
+    names: set[str],
+    intended: golden_outputs.Intended,
 ) -> tuple[dict, dict]:
     """Return the archive with those of the classes `names` that it lacks."""
-    intended = golden_outputs.load_intended_changes()
     breaks = []
     for name in manifest["classes"]:
-        reason = golden_outputs.judge(
-            name, golden_outputs.check_class(name, manifest, arrays), intended
-        )
+        reason = golden_outputs.judge(name, manifest, arrays, intended)
         if reason:
             breaks.append(f"{name}: {reason}")
     refuse(breaks)
@@ -118,8 +149,15 @@ def golden_part(create: bool, source: Path) -> dict[Path, bytes]:
     names = python_interface.indicator_classes(
         python_interface.dump_interface()
     )
-    new = golden_outputs.archive_to_bytes(*updated_archive(*old, names))
-    return {golden_outputs.ARCHIVE: new}
+    before = golden_outputs.load_intended()
+    intended = updated_intended(*old, before)
+    new = updated_archive(*old, names, intended)
+    files = {golden_outputs.ARCHIVE: golden_outputs.archive_to_bytes(*new)}
+    if intended.issues or before.manifest["classes"]:
+        files[golden_outputs.INTENDED_ARCHIVE] = (
+            golden_outputs.archive_to_bytes(intended.manifest, intended.arrays)
+        )
+    return files
 
 
 def rust_part(create: bool, source: Path) -> dict[Path, bytes]:
