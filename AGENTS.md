@@ -219,6 +219,10 @@ Then follow this order:
    duplicate implementations, and imports of those removed symbols. Do not keep
    deprecated forwarding wrappers unless the user explicitly requires a
    compatibility transition that overrides this file.
+   Exception, the transition from 0.1.2: while the version is 0.x, every public
+   name, parameter, default and output of 0.1.2 stays. When a rename would drop
+   one, keep the old name as a deprecated wrapper that only forwards to the
+   canonical class.
 
 After editing, scan the changed indicator again. Adapt the names in these
 commands to the class being changed:
@@ -360,6 +364,10 @@ git diff --check
 ```
 
 Generated reports and README claims must agree with those results.
+
+`tests/api` fails when a public name, parameter, default or output of 0.1.2
+changes. Fix the code, not the baseline; after an addition, run
+`uv run python tests/api/regenerate.py` (see `tests/api/README.md`).
 
 ## Repository-wide naming and binding normalization
 
