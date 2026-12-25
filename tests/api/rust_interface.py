@@ -18,7 +18,7 @@ PACKAGES = ("taflow", "taflow-metrics")
 # The format of the listing depends on both versions.
 NIGHTLY = "nightly-2026-12-01"
 TOOL_VERSION = "0.53.0"
-# Only a nightly compiler can name these. They follow private fields.
+# Only a nightly compiler can name these.
 UNSTABLE_TRAITS = (
     "core::marker::Forget",
     "core::marker::Freeze",
@@ -82,11 +82,21 @@ def list_items(description: Path) -> list[str]:
         *("--include", "function-parameter-names"),
         cwd=ROOT,
     )
-    return [
-        item
-        for item in dict.fromkeys(listing.splitlines())
-        if not any(f" {trait} for " in item for trait in UNSTABLE_TRAITS)
-    ]
+    return clean_items(listing.splitlines())
+
+
+def clean_items(items: list[str]) -> list[str]:
+    """Take out what follows the private fields and no user can see."""
+    kept = {}
+    for item in items:
+        if any(f" {trait} for " in item for trait in UNSTABLE_TRAITS):
+            continue
+        # Without parameters (`impl<T>`) the conditions of an automatic
+        # implementation name types of private fields, and always hold.
+        if item.startswith("impl "):
+            item = item.partition(" where ")[0]
+        kept[item] = None
+    return list(kept)
 
 
 def public_items(package: str, source: Path = ROOT) -> list[str]:
@@ -148,7 +158,7 @@ def main() -> int:
             print(f"  broken: {item}")
         for item in additions:
             print(f"  added: {item}")
-        if additions:
+        if additions and not breaks:
             prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") else ""
             print(f"{prefix}{advice(package, additions)}")
     return int(failed)
