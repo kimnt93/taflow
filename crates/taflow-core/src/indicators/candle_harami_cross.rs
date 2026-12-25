@@ -13,13 +13,6 @@ impl Candle {
     fn body(self) -> f64 {
         (self.c - self.o).abs()
     }
-    fn color(self) -> i32 {
-        if self.c >= self.o {
-            1
-        } else {
-            -1
-        }
-    }
 }
 /// Stateful CandleHaramiCross candle recognizer.
 /// Consumes causal OHLC bars and returns an aligned pattern score.
@@ -66,12 +59,8 @@ impl CandleHaramiCross {
             self.body_doji_sum +=
                 cr_highlow_scalar(h, l) - cr_highlow_scalar(self.candles[1].h, self.candles[1].l);
             Some(
-                (prev.body() > long
-                    && cur.body() <= doji
-                    && cur.o.max(cur.c) < prev.o.max(prev.c)
-                    && cur.o.min(cur.c) > prev.o.min(prev.c)) as i32
-                    * -prev.color()
-                    * 100,
+                (prev.body() > long && cur.body() <= doji) as i32
+                    * containment_score((prev.o, prev.c), (o, c)),
             )
         } else {
             // Warm-up: seed the sums exactly like the batch prologue.
@@ -154,16 +143,12 @@ impl CandleHaramiCross {
             let current_close = close_window[11];
             let long = ca_realbody_scalar(BODY_LONG, body_long_sum, previous_open, previous_close);
             let doji = ca_highlow_scalar(BODY_DOJI, body_doji_sum, high_window[11], low_window[11]);
-            *output = (((previous_close - previous_open).abs() > long
-                && (current_close - current_open).abs() <= doji
-                && current_open.max(current_close) < previous_open.max(previous_close)
-                && current_open.min(current_close) > previous_open.min(previous_close))
-                as i32)
-                * if previous_close >= previous_open {
-                    -100
-                } else {
-                    100
-                };
+            *output = ((previous_close - previous_open).abs() > long
+                && (current_close - current_open).abs() <= doji) as i32
+                * containment_score(
+                    (previous_open, previous_close),
+                    (current_open, current_close),
+                );
 
             body_long_sum += cr_realbody_scalar(previous_open, previous_close)
                 - cr_realbody_scalar(open_window[0], close_window[0]);

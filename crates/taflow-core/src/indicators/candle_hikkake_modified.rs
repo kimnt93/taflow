@@ -34,7 +34,7 @@ impl CandleHikkakeModified {
     /// Returns the computed value, aligned history, or a validation error.
     pub fn new() -> Self {
         Self {
-            candles: VecDeque::with_capacity(8),
+            candles: VecDeque::with_capacity(7),
             index: 0,
             pending: None,
             near_sum: 0.0,
@@ -52,11 +52,12 @@ impl CandleHikkakeModified {
         self.index += 1;
         let mut result = 0;
         let mut new_pattern = false;
-        // Deque holds bars i-8..=i-1; bar j maps to index 8 - (i - j).
-        if i >= 10 && self.candles.len() == 8 {
-            let a = self.candles[5]; // bar i-3
-            let b = self.candles[6]; // bar i-2
-            let c = self.candles[7]; // bar i-1
+        // Deque holds bars i-7..=i-1; bar j maps to index 7 - (i - j). Bars 7 to 9
+        // give no output, but a setup on them can be confirmed later.
+        if self.candles.len() == 7 {
+            let a = self.candles[4]; // bar i-3
+            let b = self.candles[5]; // bar i-2
+            let c = self.candles[6]; // bar i-1
             if c.high < b.high && c.low > b.low && b.high < a.high && b.low > a.low {
                 let near = ca_highlow_scalar(NEAR, self.near_sum, b.high, b.low);
                 if high < c.high && low < c.low && b.close <= b.low + near {
@@ -83,13 +84,13 @@ impl CandleHikkakeModified {
                 }
             }
             // Slide the sum exactly like the batch loop: sum += cr(bar) - cr(bar - 5).
-            self.near_sum += cr_highlow_scalar(self.candles[6].high, self.candles[6].low)
-                - cr_highlow_scalar(self.candles[1].high, self.candles[1].low);
-        } else if (3..8).contains(&i) {
+            self.near_sum += cr_highlow_scalar(b.high, b.low)
+                - cr_highlow_scalar(self.candles[0].high, self.candles[0].low);
+        } else if i < 5 {
             // Warm-up: seed the sum exactly like the batch prologue.
             self.near_sum += cr_highlow_scalar(high, low);
         }
-        if self.candles.len() == 8 {
+        if self.candles.len() == 7 {
             self.candles.pop_front();
         }
         self.candles.push_back(current);
@@ -124,7 +125,7 @@ impl CandleHikkakeModified {
         output: &mut Vec<i32>,
     ) -> TaResult<()> {
         /// Bars the ring spans; after this many appends it holds only slice bars.
-        const PROLOGUE: usize = 8;
+        const PROLOGUE: usize = 7;
         let len = validate_ohlc(open, high, low, close)?;
         output.reserve(len);
         let prologue = len.min(PROLOGUE);
@@ -146,12 +147,6 @@ impl CandleHikkakeModified {
         for (slot, i) in scores.iter_mut().zip(PROLOGUE..len) {
             let bar = index;
             index += 1;
-            // `bar >= PROLOGUE` here, so the `(3..8)` warm-up seeding branch of
-            // `append` is unreachable: bars 8 and 9 simply do nothing.
-            if bar < 10 {
-                value = None;
-                continue;
-            }
             let (first_high, first_low) = (high[i - 3], low[i - 3]);
             let (second_high, second_low, second_close) = (high[i - 2], low[i - 2], close[i - 2]);
             let (third_high, third_low) = (high[i - 1], low[i - 1]);
@@ -192,8 +187,8 @@ impl CandleHikkakeModified {
             // Slide the sum exactly like `append`: `+= cr(i-2) - cr(i-7)`.
             near_sum += cr_highlow_scalar(second_high, second_low)
                 - cr_highlow_scalar(high[i - 7], low[i - 7]);
-            value = Some(result);
-            *slot = result;
+            value = (bar >= 10).then_some(result);
+            *slot = value.unwrap_or(0);
         }
         self.index = index;
         self.pending = pending;

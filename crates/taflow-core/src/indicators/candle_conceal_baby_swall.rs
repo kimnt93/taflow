@@ -28,7 +28,7 @@ impl Candle {
 /// Consumes causal OHLC bars and returns an aligned pattern score.
 pub struct CandleConcealBabySwall {
     candles: VecDeque<Candle>,
-    shadow_sum: [f64; 2],
+    shadow_sum: [f64; 3],
     value: Option<i32>,
 }
 impl Default for CandleConcealBabySwall {
@@ -45,7 +45,7 @@ impl CandleConcealBabySwall {
     pub fn new() -> Self {
         Self {
             candles: VecDeque::with_capacity(13),
-            shadow_sum: [0.0; 2],
+            shadow_sum: [0.0; 3],
             value: None,
         }
     }
@@ -63,11 +63,14 @@ impl CandleConcealBabySwall {
             let cnd = self.candles[12]; // bar i-1
             let s0 = ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[0], a.h, a.l);
             let s1 = ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[1], b.h, b.l);
+            let s2 = ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[2], cnd.h, cnd.l);
             // Slide sums exactly like the batch loop: sum += cr(bar) - cr(bar - 10).
             self.shadow_sum[0] += cr_highlow_scalar(a.h, a.l)
                 - cr_highlow_scalar(self.candles[0].h, self.candles[0].l);
             self.shadow_sum[1] += cr_highlow_scalar(b.h, b.l)
                 - cr_highlow_scalar(self.candles[1].h, self.candles[1].l);
+            self.shadow_sum[2] += cr_highlow_scalar(cnd.h, cnd.l)
+                - cr_highlow_scalar(self.candles[2].h, self.candles[2].l);
             Some(
                 (a.color() == -1
                     && b.color() == -1
@@ -78,9 +81,10 @@ impl CandleConcealBabySwall {
                     && b.upper() < s1
                     && b.lower() < s1
                     && cnd.o.max(cnd.c) < b.o.min(b.c)
+                    && cnd.upper() > s2
                     && cnd.h > b.c
-                    && cur.o >= cnd.h
-                    && cur.c <= cnd.l) as i32
+                    && cur.h > cnd.h
+                    && cur.l < cnd.l) as i32
                     * 100,
             )
         } else {
@@ -91,6 +95,9 @@ impl CandleConcealBabySwall {
             }
             if (1..11).contains(&i) {
                 self.shadow_sum[1] += cr_highlow_scalar(h, l);
+            }
+            if (2..12).contains(&i) {
+                self.shadow_sum[2] += cr_highlow_scalar(h, l);
             }
             None
         };
@@ -149,12 +156,18 @@ impl CandleConcealBabySwall {
             .zip(&low[1..11])
             .map(|(&h, &l)| cr_highlow_scalar(h, l))
             .sum::<f64>();
+        let mut shadow2 = high[2..12]
+            .iter()
+            .zip(&low[2..12])
+            .map(|(&h, &l)| cr_highlow_scalar(h, l))
+            .sum::<f64>();
         for i in LOOKBACK..len {
             let a = i - 3;
             let b = i - 2;
             let cnd = i - 1;
             let s0 = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow0, high[a], low[a]);
             let s1 = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow1, high[b], low[b]);
+            let s2 = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow2, high[cnd], low[cnd]);
             output[start + i] = (candle_color(open[a], close[a]) == -1
                 && candle_color(open[b], close[b]) == -1
                 && candle_color(open[cnd], close[cnd]) == -1
@@ -164,16 +177,19 @@ impl CandleConcealBabySwall {
                 && upper_shadow(open[b], high[b], close[b]) < s1
                 && lower_shadow(open[b], low[b], close[b]) < s1
                 && open[cnd].max(close[cnd]) < open[b].min(close[b])
+                && upper_shadow(open[cnd], high[cnd], close[cnd]) > s2
                 && high[cnd] > close[b]
-                && open[i] >= high[cnd]
-                && close[i] <= low[cnd]) as i32
+                && high[i] > high[cnd]
+                && low[i] < low[cnd]) as i32
                 * 100;
             shadow0 +=
                 cr_highlow_scalar(high[a], low[a]) - cr_highlow_scalar(high[i - 13], low[i - 13]);
             shadow1 +=
                 cr_highlow_scalar(high[b], low[b]) - cr_highlow_scalar(high[i - 12], low[i - 12]);
+            shadow2 += cr_highlow_scalar(high[cnd], low[cnd])
+                - cr_highlow_scalar(high[i - 11], low[i - 11]);
         }
-        self.shadow_sum = [shadow0, shadow1];
+        self.shadow_sum = [shadow0, shadow1, shadow2];
         self.candles.extend((len - LOOKBACK..len).map(|i| Candle {
             o: open[i],
             h: high[i],
@@ -195,7 +211,7 @@ impl CandleConcealBabySwall {
     /// Reset the persistent state and clear the latest value.
     pub fn reset(&mut self) {
         self.candles.clear();
-        self.shadow_sum = [0.0; 2];
+        self.shadow_sum = [0.0; 3];
         self.value = None;
     }
 }

@@ -64,7 +64,7 @@ impl CandleCounterAttack {
             let out = (prev.color() != cur.color()
                 && prev.body() > body_prev
                 && cur.body() > body_cur
-                && (cur.c - prev.c).abs() <= equal) as i32
+                && is_near(cur.c, prev.c, equal)) as i32
                 * cur.color()
                 * 100;
             // Slide sums exactly like the batch loop: sum += cr(bar) - cr(bar - period).
@@ -168,7 +168,7 @@ impl CandleCounterAttack {
             *out = (prev.color() != cur.color()
                 && prev.body() > body_prev
                 && cur.body() > body_cur
-                && (cur.c - prev.c).abs() <= equal) as i32
+                && is_near(cur.c, prev.c, equal)) as i32
                 * cur.color()
                 * 100;
             equal_sum += cr_highlow_scalar(prev.h, prev.l) - cr_highlow_scalar(highs[5], lows[5]);

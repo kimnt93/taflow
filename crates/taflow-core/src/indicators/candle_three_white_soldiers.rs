@@ -69,10 +69,10 @@ impl CandleThreeWhiteSoldiers {
             let shadow0 = ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[0], a.h, a.l);
             let shadow1 = ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[1], b.h, b.l);
             let shadow2 = ca_highlow_scalar(SHADOW_VERY_SHORT, self.shadow_sum[2], h, l);
-            let near1 = ca_highlow_scalar(NEAR, self.near_sum[0], b.h, b.l);
-            let near2 = ca_highlow_scalar(NEAR, self.near_sum[1], h, l);
-            let far1 = ca_highlow_scalar(FAR, self.far_sum[0], b.h, b.l);
-            let far2 = ca_highlow_scalar(FAR, self.far_sum[1], h, l);
+            let near1 = ca_highlow_scalar(NEAR, self.near_sum[0], a.h, a.l);
+            let near2 = ca_highlow_scalar(NEAR, self.near_sum[1], b.h, b.l);
+            let far1 = ca_highlow_scalar(FAR, self.far_sum[0], a.h, a.l);
+            let far2 = ca_highlow_scalar(FAR, self.far_sum[1], b.h, b.l);
             let body_short = ca_realbody_scalar(BODY_SHORT, self.body_short_sum, o, c);
             let pattern = a.color() == 1
                 && b.color() == 1
@@ -96,14 +96,14 @@ impl CandleThreeWhiteSoldiers {
                 - cr_highlow_scalar(self.candles[1].h, self.candles[1].l);
             self.shadow_sum[2] +=
                 cr_highlow_scalar(h, l) - cr_highlow_scalar(self.candles[2].h, self.candles[2].l);
-            self.near_sum[0] += cr_highlow_scalar(b.h, b.l)
+            self.near_sum[0] += cr_highlow_scalar(a.h, a.l)
+                - cr_highlow_scalar(self.candles[5].h, self.candles[5].l);
+            self.near_sum[1] += cr_highlow_scalar(b.h, b.l)
                 - cr_highlow_scalar(self.candles[6].h, self.candles[6].l);
-            self.near_sum[1] +=
-                cr_highlow_scalar(h, l) - cr_highlow_scalar(self.candles[7].h, self.candles[7].l);
-            self.far_sum[0] += cr_highlow_scalar(b.h, b.l)
+            self.far_sum[0] += cr_highlow_scalar(a.h, a.l)
+                - cr_highlow_scalar(self.candles[5].h, self.candles[5].l);
+            self.far_sum[1] += cr_highlow_scalar(b.h, b.l)
                 - cr_highlow_scalar(self.candles[6].h, self.candles[6].l);
-            self.far_sum[1] +=
-                cr_highlow_scalar(h, l) - cr_highlow_scalar(self.candles[7].h, self.candles[7].l);
             self.body_short_sum +=
                 cr_realbody_scalar(o, c) - cr_realbody_scalar(self.candles[2].o, self.candles[2].c);
             Some((pattern) as i32 * 100)
@@ -115,11 +115,11 @@ impl CandleThreeWhiteSoldiers {
                     self.shadow_sum[k] += cr_highlow_scalar(h, l);
                 }
             }
-            if (6..11).contains(&i) {
+            if (5..10).contains(&i) {
                 self.near_sum[0] += cr_highlow_scalar(h, l);
                 self.far_sum[0] += cr_highlow_scalar(h, l);
             }
-            if (7..12).contains(&i) {
+            if (6..11).contains(&i) {
                 self.near_sum[1] += cr_highlow_scalar(h, l);
                 self.far_sum[1] += cr_highlow_scalar(h, l);
             }
@@ -181,9 +181,9 @@ impl CandleThreeWhiteSoldiers {
         let mut near_sum = [0.0; 2];
         let mut far_sum = [0.0; 2];
         for offset in 0..2 {
-            let sum = high[6 + offset..11 + offset]
+            let sum = high[5 + offset..10 + offset]
                 .iter()
-                .zip(&low[6 + offset..11 + offset])
+                .zip(&low[5 + offset..10 + offset])
                 .fold(0.0, |sum, (&high, &low)| sum + cr_highlow_scalar(high, low));
             near_sum[offset] = sum;
             far_sum[offset] = sum;
@@ -226,10 +226,10 @@ impl CandleThreeWhiteSoldiers {
             let shadow0 = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow_sum[0], a.h, a.l);
             let shadow1 = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow_sum[1], b.h, b.l);
             let shadow2 = ca_highlow_scalar(SHADOW_VERY_SHORT, shadow_sum[2], current.h, current.l);
-            let near1 = ca_highlow_scalar(NEAR, near_sum[0], b.h, b.l);
-            let near2 = ca_highlow_scalar(NEAR, near_sum[1], current.h, current.l);
-            let far1 = ca_highlow_scalar(FAR, far_sum[0], b.h, b.l);
-            let far2 = ca_highlow_scalar(FAR, far_sum[1], current.h, current.l);
+            let near1 = ca_highlow_scalar(NEAR, near_sum[0], a.h, a.l);
+            let near2 = ca_highlow_scalar(NEAR, near_sum[1], b.h, b.l);
+            let far1 = ca_highlow_scalar(FAR, far_sum[0], a.h, a.l);
+            let far2 = ca_highlow_scalar(FAR, far_sum[1], b.h, b.l);
             let body_short = ca_realbody_scalar(BODY_SHORT, body_short_sum, current.o, current.c);
             *output = ((a.color() == 1
                 && b.color() == 1
@@ -255,13 +255,13 @@ impl CandleThreeWhiteSoldiers {
             shadow_sum[2] += cr_highlow_scalar(current.h, current.l)
                 - cr_highlow_scalar(high_window[2], low_window[2]);
             near_sum[0] +=
+                cr_highlow_scalar(a.h, a.l) - cr_highlow_scalar(high_window[5], low_window[5]);
+            near_sum[1] +=
                 cr_highlow_scalar(b.h, b.l) - cr_highlow_scalar(high_window[6], low_window[6]);
-            near_sum[1] += cr_highlow_scalar(current.h, current.l)
-                - cr_highlow_scalar(high_window[7], low_window[7]);
             far_sum[0] +=
+                cr_highlow_scalar(a.h, a.l) - cr_highlow_scalar(high_window[5], low_window[5]);
+            far_sum[1] +=
                 cr_highlow_scalar(b.h, b.l) - cr_highlow_scalar(high_window[6], low_window[6]);
-            far_sum[1] += cr_highlow_scalar(current.h, current.l)
-                - cr_highlow_scalar(high_window[7], low_window[7]);
             body_short_sum += cr_realbody_scalar(current.o, current.c)
                 - cr_realbody_scalar(open_window[2], close_window[2]);
         }

@@ -9,6 +9,12 @@ struct Candle {
     low: f64,
     close: f64,
 }
+/// Tells whether a bar opens in the body of the bar before it, or near it.
+#[inline(always)]
+fn opens_near(open: f64, previous_open: f64, previous_close: f64, near: f64) -> bool {
+    open >= previous_open.min(previous_close) - near
+        && open <= previous_open.max(previous_close) + near
+}
 impl Candle {
     fn color(self) -> i32 {
         if self.close >= self.open {
@@ -73,21 +79,12 @@ impl CandleThreeLineStrike {
             } else {
                 b.close < a.close && c.close < b.close
             };
-            let opens = if color == 1 {
-                b.open >= a.open.min(a.close)
-                    && b.open <= a.close + near_a
-                    && c.open >= b.open.min(b.close)
-                    && c.open <= b.close + near_b
-            } else {
-                b.open <= a.open.max(a.close)
-                    && b.open >= a.close - near_a
-                    && c.open <= b.open.max(b.close)
-                    && c.open >= b.close - near_b
-            };
+            let opens = opens_near(b.open, a.open, a.close, near_a)
+                && opens_near(c.open, b.open, b.close, near_b);
             let strike = if color == 1 {
-                open >= c.close && close <= a.open
+                open > c.close && close < a.open
             } else {
-                open <= c.close && close >= a.open
+                open < c.close && close > a.open
             };
             // Slide sums exactly like the batch loop: sum += cr(bar) - cr(bar - 5).
             self.near_sum[0] += cr_highlow_scalar(a.high, a.low)
@@ -171,22 +168,13 @@ impl CandleThreeLineStrike {
                 if progressive {
                     let near_a = ca_highlow_scalar(NEAR, near_a_sum, a_high, a_low);
                     let near_b = ca_highlow_scalar(NEAR, near_b_sum, b_high, b_low);
-                    let opens = if color == 1 {
-                        b_open >= a_open.min(a_close)
-                            && b_open <= a_close + near_a
-                            && c_open >= b_open.min(b_close)
-                            && c_open <= b_close + near_b
-                    } else {
-                        b_open <= a_open.max(a_close)
-                            && b_open >= a_close - near_a
-                            && c_open <= b_open.max(b_close)
-                            && c_open >= b_close - near_b
-                    };
+                    let opens = opens_near(b_open, a_open, a_close, near_a)
+                        && opens_near(c_open, b_open, b_close, near_b);
                     if opens {
                         let strike = if color == 1 {
-                            open[i] >= c_close && close[i] <= a_open
+                            open[i] > c_close && close[i] < a_open
                         } else {
-                            open[i] <= c_close && close[i] >= a_open
+                            open[i] < c_close && close[i] > a_open
                         };
                         score = strike as i32 * color * 100;
                     }

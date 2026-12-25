@@ -58,7 +58,7 @@ impl CandleMatchingLow {
             self.equal_sum += cr_highlow_scalar(prev.h, prev.l)
                 - cr_highlow_scalar(self.candles[0].h, self.candles[0].l);
             Some(
-                (prev.color() == -1 && cur.color() == -1 && (cur.c - prev.c).abs() <= equal) as i32
+                (prev.color() == -1 && cur.color() == -1 && is_near(cur.c, prev.c, equal)) as i32
                     * 100,
             )
         } else {
@@ -135,7 +135,7 @@ impl CandleMatchingLow {
                 c: closes[6],
             };
             let equal = ca_highlow_scalar(EQUAL, equal_sum, prev.h, prev.l);
-            *out = (prev.color() == -1 && cur.color() == -1 && (cur.c - prev.c).abs() <= equal)
+            *out = (prev.color() == -1 && cur.color() == -1 && is_near(cur.c, prev.c, equal))
                 as i32
                 * 100;
             equal_sum += cr_highlow_scalar(prev.h, prev.l) - cr_highlow_scalar(highs[0], lows[0]);

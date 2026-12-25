@@ -60,17 +60,17 @@ impl CandleHikkake {
             {
                 self.pending = Some((i, -100, second.low));
                 result = -100;
-            } else if i >= 5 {
-                if let Some((setup, direction, threshold)) = self.pending {
-                    if i - setup <= 3
-                        && ((direction > 0 && close > threshold)
-                            || (direction < 0 && close < threshold))
-                    {
-                        result = direction + direction.signum() * 100;
-                        self.pending = None;
-                    } else if i - setup > 3 {
-                        self.pending = None;
-                    }
+            } else if let Some((setup, direction, threshold)) = self.pending {
+                // Also on bars 3 and 4, which give no output yet: a setup is
+                // confirmed once.
+                if i - setup <= 3
+                    && ((direction > 0 && close > threshold)
+                        || (direction < 0 && close < threshold))
+                {
+                    result = direction + direction.signum() * 100;
+                    self.pending = None;
+                } else if i - setup > 3 {
+                    self.pending = None;
                 }
             }
         }
@@ -140,17 +140,15 @@ impl CandleHikkake {
             } else if inside && this_high > second_high && this_low > second_low {
                 pending = Some((bar, -100, second_low));
                 result = -100;
-            } else if bar >= 5 {
-                if let Some((setup, direction, threshold)) = pending {
-                    if bar - setup <= 3
-                        && ((direction > 0 && close[i] > threshold)
-                            || (direction < 0 && close[i] < threshold))
-                    {
-                        result = direction + direction.signum() * 100;
-                        pending = None;
-                    } else if bar - setup > 3 {
-                        pending = None;
-                    }
+            } else if let Some((setup, direction, threshold)) = pending {
+                if bar - setup <= 3
+                    && ((direction > 0 && close[i] > threshold)
+                        || (direction < 0 && close[i] < threshold))
+                {
+                    result = direction + direction.signum() * 100;
+                    pending = None;
+                } else if bar - setup > 3 {
+                    pending = None;
                 }
             }
             value = (bar >= 5).then_some(result);

@@ -71,7 +71,7 @@ impl CandleStickSandwich {
                     && second.color() == 1
                     && current.color() == -1
                     && second.low > first.close
-                    && (close - first.close).abs() <= equal) as i32)
+                    && is_near(close, first.close, equal)) as i32)
                     * 100,
             )
         } else {
@@ -137,15 +137,14 @@ impl CandleStickSandwich {
             .zip(close.windows(LOOKBACK + 1))
             .zip(&mut output[start + LOOKBACK..])
         {
+            let equal = ca_highlow_scalar(EQUAL, equal_sum, highs[5], lows[5]);
             // `&` and not `&&`: these conditions are close to a coin toss, and a
             // branch on each costs more than all the arithmetic.
             *out = ((candle_color(opens[5], closes[5]) == -1)
                 & (candle_color(opens[6], closes[6]) == 1)
                 & (candle_color(opens[7], closes[7]) == -1)
                 & (lows[6] > closes[5])
-                & ((closes[7] - closes[5]).abs()
-                    <= ca_highlow_scalar(EQUAL, equal_sum, highs[5], lows[5])))
-                as i32
+                & is_near(closes[7], closes[5], equal)) as i32
                 * 100;
             equal_sum +=
                 cr_highlow_scalar(highs[5], lows[5]) - cr_highlow_scalar(highs[0], lows[0]);

@@ -1,3 +1,4 @@
+use super::candle_every_way_test::{mirrored, values, Cents};
 use super::candle_hikkake::CandleHikkake;
 
 #[test]
@@ -49,4 +50,32 @@ fn bulk_chunks_and_pending_continuation_match_scalar() {
         chunked.append(105.0, 106.0, 103.0, 105.5),
         scalar.append(105.0, 106.0, 103.0, 105.5)
     );
+}
+
+fn values_on_every_way(bars: &[Cents]) -> Vec<Option<i32>> {
+    values(
+        CandleHikkake::new,
+        CandleHikkake::append,
+        CandleHikkake::extend_slices_into,
+        CandleHikkake::value,
+        bars,
+    )
+}
+
+/// The setup on bar 2 or 3 is confirmed before the first output, on bar 5, and
+/// TA-Lib 0.7.1 confirms a setup once.
+#[test]
+fn a_setup_is_confirmed_once_also_in_the_warm_up() {
+    let bars = [
+        [10007, 10092, 9927, 10012],
+        [10017, 10018, 9936, 10016],
+        [10023, 10023, 9991, 10016],
+        [10021, 10046, 9920, 10000],
+        [9920, 10000, 9874, 9899],
+        [9899, 9921, 9874, 9920],
+    ];
+    let signal = values_on_every_way(&bars)[bars.len() - 1];
+    assert_eq!(signal, Some(0));
+    let mirrored = values_on_every_way(&mirrored(&bars));
+    assert_eq!(mirrored[bars.len() - 1], Some(0));
 }

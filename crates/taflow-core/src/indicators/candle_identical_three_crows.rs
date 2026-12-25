@@ -84,8 +84,8 @@ impl CandleIdenticalThreeCrows {
                     && a.lower() < shadow0
                     && b.lower() < shadow1
                     && cur.lower() < shadow2
-                    && (b.o - a.c).abs() <= equal0
-                    && (cur.o - b.c).abs() <= equal1) as i32
+                    && is_near(b.o, a.c, equal0)
+                    && is_near(cur.o, b.c, equal1)) as i32
                     * -100,
             )
         } else {
@@ -193,8 +193,8 @@ impl CandleIdenticalThreeCrows {
                 && a.lower() < shadow0
                 && b.lower() < shadow1
                 && cur.lower() < shadow2
-                && (b.o - a.c).abs() <= equal0
-                && (cur.o - b.c).abs() <= equal1) as i32
+                && is_near(b.o, a.c, equal0)
+                && is_near(cur.o, b.c, equal1)) as i32
                 * -100;
             shadow_sum[0] += cr_highlow_scalar(a.h, a.l) - cr_highlow_scalar(highs[0], lows[0]);
             shadow_sum[1] += cr_highlow_scalar(b.h, b.l) - cr_highlow_scalar(highs[1], lows[1]);

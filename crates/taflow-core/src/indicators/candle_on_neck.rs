@@ -70,7 +70,7 @@ impl CandleOnNeck {
                     && prev.body() > long
                     && cur.color() == 1
                     && cur.o < prev.l
-                    && (cur.c - prev.l).abs() <= equal) as i32
+                    && is_near(cur.c, prev.l, equal)) as i32
                     * -100,
             )
         } else {
@@ -160,7 +160,7 @@ impl CandleOnNeck {
                 && prev.body() > long
                 && cur.color() == 1
                 && cur.o < prev.l
-                && (cur.c - prev.l).abs() <= equal) as i32
+                && is_near(cur.c, prev.l, equal)) as i32
                 * -100;
             equal_sum += cr_highlow_scalar(prev.h, prev.l) - cr_highlow_scalar(highs[5], lows[5]);
             body_long_sum +=
