@@ -40,7 +40,7 @@ impl SchaffTrendCycleOperator {
         let stc = &mut self.stc;
         let macd = &mut self.macd;
         let stoch = &mut self.stoch;
-        py.allow_threads(|| inner.extend_slices_into(close, stc, macd, stoch));
+        py.detach(|| inner.extend_slices_into(close, stc, macd, stoch));
         Ok(())
     }
 

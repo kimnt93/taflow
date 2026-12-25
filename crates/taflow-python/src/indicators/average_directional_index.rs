@@ -39,7 +39,7 @@ impl AverageDirectionalIndex {
                 "high, low, and close must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, &mut self.output)
         });

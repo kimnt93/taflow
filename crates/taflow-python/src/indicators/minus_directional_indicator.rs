@@ -37,7 +37,7 @@ impl MinusDirectionalIndicator {
         if h.len() != l.len() || h.len() != c.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| self.inner.extend_slices_into(h, l, c, &mut self.outputs))
+        py.detach(|| self.inner.extend_slices_into(h, l, c, &mut self.outputs))
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         Ok(())
     }

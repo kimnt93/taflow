@@ -46,7 +46,7 @@ impl MoneyFlowIndex {
         let close = close.as_slice()?;
         let volume = volume.as_slice()?;
         let outputs = &mut self.outputs;
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, volume, outputs)
         })

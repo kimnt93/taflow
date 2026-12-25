@@ -34,7 +34,7 @@ impl LowerLowOperator {
         }
         let inner = &mut self.inner;
         let outputs = &mut self.outputs;
-        py.allow_threads(|| inner.extend_slices_into(high, low, outputs))
+        py.detach(|| inner.extend_slices_into(high, low, outputs))
             .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
         Ok(())
     }

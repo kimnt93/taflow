@@ -32,7 +32,7 @@ impl PremiumDiscount {
     fn extend(&mut self, py: Python<'_>, close: PyReadonlyArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
         let (inner, zones, equilibrium) = (&mut self.inner, &mut self.zones, &mut self.equilibrium);
-        py.allow_threads(|| inner.extend_slice_into(close, zones, equilibrium));
+        py.detach(|| inner.extend_slice_into(close, zones, equilibrium));
         Ok(())
     }
 

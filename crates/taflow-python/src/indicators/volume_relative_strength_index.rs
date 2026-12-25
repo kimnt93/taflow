@@ -28,7 +28,7 @@ impl VolumeRelativeStrengthIndex {
 
     fn extend(&mut self, py: Python<'_>, volume: PyReadonlyArray1<f64>) -> PyResult<()> {
         let volume = volume.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &value in volume {
                 self.append(value);
             }

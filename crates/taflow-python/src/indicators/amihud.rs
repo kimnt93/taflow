@@ -37,7 +37,7 @@ impl AmihudOperator {
         if close.len() != volume.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&close, &volume) in close.iter().zip(volume) {
                 self.append(close, volume);
             }

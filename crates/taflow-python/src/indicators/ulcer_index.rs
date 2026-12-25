@@ -25,7 +25,7 @@ impl UlcerIndexOperator {
     }
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             input.iter().for_each(|&value| {
                 self.append(value);
             })

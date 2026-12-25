@@ -36,7 +36,7 @@ impl RollingBeta {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(input0, input1, &mut self.outputs)
         })

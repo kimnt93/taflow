@@ -34,7 +34,7 @@ impl WeightedClose {
         let high = high.as_slice()?;
         let low = low.as_slice()?;
         let close = close.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, &mut self.outputs)
         })

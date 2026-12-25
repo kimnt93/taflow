@@ -34,7 +34,7 @@ impl LowestSinceOperator {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             condition.iter().zip(input).for_each(|(&c, &x)| {
                 self.append(c, x);
             })

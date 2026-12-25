@@ -47,7 +47,7 @@ impl KlingerVolumeOscillator {
             volume.as_slice()?,
         );
         let (inner, oscillator, signal) = (&mut self.inner, &mut self.oscillator, &mut self.signal);
-        py.allow_threads(|| {
+        py.detach(|| {
             inner
                 .extend_slice_into(high, low, close, volume, oscillator, signal)
                 .map_err(|error| PyValueError::new_err(error.to_string()))

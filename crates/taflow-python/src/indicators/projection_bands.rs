@@ -23,7 +23,7 @@ impl ProjectionBands {
     }
     fn extend(&mut self, py: Python<'_>, x: PyReadonlyArray1<f64>) -> PyResult<()> {
         let x = x.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &a in x {
                 self.append(a);
             }

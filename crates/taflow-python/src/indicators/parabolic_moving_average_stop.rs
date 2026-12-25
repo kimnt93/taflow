@@ -46,7 +46,7 @@ impl ParabolicMovingAverageStop {
     ) -> PyResult<()> {
         let (high, low, close) = (high.as_slice()?, low.as_slice()?, close.as_slice()?);
         let (inner, stops, trends) = (&mut self.inner, &mut self.stops, &mut self.trends);
-        py.allow_threads(|| {
+        py.detach(|| {
             inner
                 .extend_slice_into(high, low, close, stops, trends)
                 .map_err(|error| PyValueError::new_err(error.to_string()))

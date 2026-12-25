@@ -38,7 +38,7 @@ impl MesaAdaptiveMovingAverage {
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
         let (mamas, famas) = (&mut self.mamas, &mut self.famas);
-        py.allow_threads(|| {
+        py.detach(|| {
             mamas.reserve(input.len());
             famas.reserve(input.len());
             for input in input.iter().copied() {

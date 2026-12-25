@@ -41,7 +41,7 @@ impl DemandIndex {
                 "OHLCV inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (((h, l), c), v) in high.iter().zip(low).zip(close).zip(volume) {
                 self.append(*h, *l, *c, *v);
             }

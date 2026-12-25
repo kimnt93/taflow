@@ -41,7 +41,7 @@ impl CandleLongLine {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
         let outputs = &mut self.outputs;
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(open, high, low, close, outputs)
         })

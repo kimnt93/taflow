@@ -27,7 +27,7 @@ impl Turnover {
     #[pyo3(name = "from_weights")]
     fn load_weights(&mut self, py: Python<'_>, weights: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let weights = weights.as_slice()?;
-        py.allow_threads(|| self.inner.from_weights(weights))
+        py.detach(|| self.inner.from_weights(weights))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -38,7 +38,7 @@ impl Turnover {
 
     fn extend(&mut self, py: Python<'_>, weights: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let weights = weights.as_slice()?;
-        py.allow_threads(|| self.inner.extend(weights))
+        py.detach(|| self.inner.extend(weights))
             .map(|_| ())
             .map_err(value_error)
     }

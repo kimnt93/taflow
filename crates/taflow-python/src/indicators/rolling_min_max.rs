@@ -36,7 +36,7 @@ impl RollingMinMax {
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
         let (minimums, maximums) = (&mut self.minimums, &mut self.maximums);
-        py.allow_threads(|| self.inner.extend_slices_into(input, minimums, maximums));
+        py.detach(|| self.inner.extend_slices_into(input, minimums, maximums));
         Ok(())
     }
 

@@ -43,7 +43,7 @@ impl GartleyPattern {
                 "OHLC inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for index in 0..length {
                 self.append(open[index], high[index], low[index], close[index]);
             }

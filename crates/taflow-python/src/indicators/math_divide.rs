@@ -31,7 +31,7 @@ impl MathDivide {
         let (l, r) = (left.as_slice()?, right.as_slice()?);
         let inner = &mut self.inner;
         let outputs = &mut self.outputs;
-        py.allow_threads(|| inner.extend_slices_into(l, r, outputs))
+        py.detach(|| inner.extend_slices_into(l, r, outputs))
             .map_err(crate::state_api::py_value_error)
     }
     #[getter]

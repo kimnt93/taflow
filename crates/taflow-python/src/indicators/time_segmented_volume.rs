@@ -34,7 +34,7 @@ impl TimeSegmentedVolume {
                 "close and volume must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (&a, &b) in c.iter().zip(v) {
                 self.append(a, b);
             }

@@ -36,7 +36,7 @@ impl CandleSeparatingLines {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
         let outputs = &mut self.outputs;
-        py.allow_threads(|| self.inner.extend_slices_into(o, h, l, c, outputs))
+        py.detach(|| self.inner.extend_slices_into(o, h, l, c, outputs))
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         Ok(())
     }

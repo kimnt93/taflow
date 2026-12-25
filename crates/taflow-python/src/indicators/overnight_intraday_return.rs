@@ -56,7 +56,7 @@ impl OvernightIntradayReturn {
                 "OHLCV and timestamp must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for i in 0..o.len() {
                 self.append(o[i], h[i], l[i], c[i], v[i], t[i]);
             }

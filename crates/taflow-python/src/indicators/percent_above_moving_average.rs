@@ -36,7 +36,7 @@ impl PercentAboveMovingAverage {
                 "breadth inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for i in 0..above_moving_average_count.len() {
                 self.append(above_moving_average_count[i], universe_size[i]);
             }

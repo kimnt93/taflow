@@ -31,7 +31,7 @@ impl SharpeRatio {
     #[pyo3(name = "from_returns")]
     fn load_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let returns = returns.as_slice()?;
-        py.allow_threads(|| self.inner.from_returns(returns))
+        py.detach(|| self.inner.from_returns(returns))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -43,7 +43,7 @@ impl SharpeRatio {
         log_returns: PyReadonlyArray1<'_, f64>,
     ) -> PyResult<()> {
         let log_returns = log_returns.as_slice()?;
-        py.allow_threads(|| self.inner.from_log_returns(log_returns))
+        py.detach(|| self.inner.from_log_returns(log_returns))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -51,7 +51,7 @@ impl SharpeRatio {
     #[pyo3(name = "from_equity")]
     fn load_equity(&mut self, py: Python<'_>, equity: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let equity = equity.as_slice()?;
-        py.allow_threads(|| self.inner.from_equity(equity))
+        py.detach(|| self.inner.from_equity(equity))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -64,7 +64,7 @@ impl SharpeRatio {
         initial_capital: f64,
     ) -> PyResult<()> {
         let pnl = pnl.as_slice()?;
-        py.allow_threads(|| self.inner.from_pnl(pnl, initial_capital))
+        py.detach(|| self.inner.from_pnl(pnl, initial_capital))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -75,7 +75,7 @@ impl SharpeRatio {
 
     fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.extend(values))
+        py.detach(|| self.inner.extend(values))
             .map(|_| ())
             .map_err(value_error)
     }

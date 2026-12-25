@@ -36,7 +36,7 @@ impl MovingAverage {
         let values = values.as_slice()?;
         let inner = &mut self.inner;
         let output = &mut self.output;
-        py.allow_threads(|| inner.extend_slice_into(values, output));
+        py.detach(|| inner.extend_slice_into(values, output));
         Ok(())
     }
 

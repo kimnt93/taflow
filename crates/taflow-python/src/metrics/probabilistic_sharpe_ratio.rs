@@ -36,7 +36,7 @@ impl ProbabilisticSharpeRatio {
     #[pyo3(name = "from_returns")]
     fn load_returns(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_returns(values))
+        py.detach(|| self.inner.from_returns(values))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -48,7 +48,7 @@ impl ProbabilisticSharpeRatio {
         values: PyReadonlyArray1<'_, f64>,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_log_returns(values))
+        py.detach(|| self.inner.from_log_returns(values))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -56,7 +56,7 @@ impl ProbabilisticSharpeRatio {
     #[pyo3(name = "from_equity")]
     fn load_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_equity(values))
+        py.detach(|| self.inner.from_equity(values))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -69,7 +69,7 @@ impl ProbabilisticSharpeRatio {
         initial_capital: f64,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_pnl(values, initial_capital))
+        py.detach(|| self.inner.from_pnl(values, initial_capital))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -80,7 +80,7 @@ impl ProbabilisticSharpeRatio {
 
     fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.extend(values))
+        py.detach(|| self.inner.extend(values))
             .map(|_| ())
             .map_err(value_error)
     }

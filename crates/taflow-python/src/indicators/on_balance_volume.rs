@@ -30,7 +30,7 @@ impl OnBalanceVolume {
         volume: PyReadonlyArray1<f64>,
     ) -> PyResult<()> {
         let (close, volume) = (close.as_slice()?, volume.as_slice()?);
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(close, volume, &mut self.outputs)
         })

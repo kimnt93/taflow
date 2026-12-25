@@ -22,7 +22,7 @@ impl MathCeil {
     }
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let i = input.as_slice()?;
-        py.allow_threads(|| self.inner.extend_slice_into(i, &mut self.output));
+        py.detach(|| self.inner.extend_slice_into(i, &mut self.output));
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {

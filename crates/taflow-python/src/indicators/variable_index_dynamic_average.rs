@@ -34,7 +34,7 @@ impl VariableIndexDynamicAverage {
         let close = close.as_slice()?;
         let inner = &mut self.inner;
         let output = &mut self.output;
-        py.allow_threads(|| inner.extend_slice_into(close, output));
+        py.detach(|| inner.extend_slice_into(close, output));
         Ok(())
     }
 

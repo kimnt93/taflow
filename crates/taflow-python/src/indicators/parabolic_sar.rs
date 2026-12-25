@@ -36,7 +36,7 @@ impl ParabolicSar {
         if high.len() != low.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| self.inner.extend_slice_into(high, low, &mut self.outputs));
+        py.detach(|| self.inner.extend_slice_into(high, low, &mut self.outputs));
         Ok(())
     }
 

@@ -36,7 +36,7 @@ impl Alpha {
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
-        py.allow_threads(|| self.inner.from_returns(primary, benchmark))
+        py.detach(|| self.inner.from_returns(primary, benchmark))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -50,7 +50,7 @@ impl Alpha {
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
-        py.allow_threads(|| self.inner.from_log_returns(primary, benchmark))
+        py.detach(|| self.inner.from_log_returns(primary, benchmark))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -64,7 +64,7 @@ impl Alpha {
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
-        py.allow_threads(|| self.inner.from_equity(primary, benchmark))
+        py.detach(|| self.inner.from_equity(primary, benchmark))
             .map(|_| ())
             .map_err(value_error)
     }
@@ -80,7 +80,7 @@ impl Alpha {
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner.from_pnl(
                 primary,
                 benchmark,
@@ -104,7 +104,7 @@ impl Alpha {
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
-        py.allow_threads(|| self.inner.extend(primary, benchmark))
+        py.detach(|| self.inner.extend(primary, benchmark))
             .map(|_| ())
             .map_err(value_error)
     }

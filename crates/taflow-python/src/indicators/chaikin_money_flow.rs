@@ -44,7 +44,7 @@ impl ChaikinMoneyFlowOperator {
         if high.len() != low.len() || high.len() != close.len() || high.len() != volume.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for (((&h, &l), &c), &v) in high.iter().zip(low).zip(close).zip(volume) {
                 self.append(h, l, c, v);
             }

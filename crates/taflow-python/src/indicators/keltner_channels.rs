@@ -50,7 +50,7 @@ impl KeltnerChannelsOperator {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             high.iter().zip(low).zip(close).for_each(|((&h, &l), &c)| {
                 self.append(h, l, c);
             })

@@ -44,7 +44,7 @@ impl SmoothedTrendChannel {
     ) -> PyResult<()> {
         let (high, low, close) = (high.as_slice()?, low.as_slice()?, close.as_slice()?);
         let (inner, lower, upper) = (&mut self.inner, &mut self.lower, &mut self.upper);
-        py.allow_threads(|| {
+        py.detach(|| {
             inner
                 .extend_slice_into(high, low, close, lower, upper)
                 .map_err(|e| PyValueError::new_err(e.to_string()))

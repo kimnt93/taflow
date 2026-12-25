@@ -37,7 +37,7 @@ impl LinearRegressionChannel {
     }
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &value in input {
                 self.append(value);
             }

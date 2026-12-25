@@ -56,7 +56,7 @@ impl HeikinAshi {
         let high_output = &mut self.high;
         let low_output = &mut self.low;
         let close_output = &mut self.close;
-        py.allow_threads(|| {
+        py.detach(|| {
             inner.extend_slices_into(
                 open,
                 high,

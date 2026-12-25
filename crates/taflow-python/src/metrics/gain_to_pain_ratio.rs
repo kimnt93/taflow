@@ -26,7 +26,7 @@ impl GainToPainRatio {
     #[pyo3(name = "from_returns")]
     fn load_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let returns = returns.as_slice()?;
-        py.allow_threads(|| self.inner.from_returns(returns))
+        py.detach(|| self.inner.from_returns(returns))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
@@ -38,7 +38,7 @@ impl GainToPainRatio {
         values: PyReadonlyArray1<'_, f64>,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_log_returns(values))
+        py.detach(|| self.inner.from_log_returns(values))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
@@ -46,7 +46,7 @@ impl GainToPainRatio {
     #[pyo3(name = "from_equity")]
     fn load_equity(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_equity(values))
+        py.detach(|| self.inner.from_equity(values))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
@@ -59,7 +59,7 @@ impl GainToPainRatio {
         initial_capital: f64,
     ) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.from_pnl(values, initial_capital))
+        py.detach(|| self.inner.from_pnl(values, initial_capital))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
@@ -72,7 +72,7 @@ impl GainToPainRatio {
 
     fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
-        py.allow_threads(|| self.inner.extend(values))
+        py.detach(|| self.inner.extend(values))
             .map(|_| ())
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }

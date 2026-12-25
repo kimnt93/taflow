@@ -29,7 +29,7 @@ impl RollSpreadOperator {
 
     fn extend(&mut self, py: Python<'_>, price: PyReadonlyArray1<f64>) -> PyResult<()> {
         let price = price.as_slice()?;
-        py.allow_threads(|| {
+        py.detach(|| {
             for &price in price {
                 self.append(price);
             }

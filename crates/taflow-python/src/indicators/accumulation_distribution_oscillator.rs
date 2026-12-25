@@ -45,7 +45,7 @@ impl AccumulationDistributionOscillator {
         {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, volume, &mut self.outputs)
         })

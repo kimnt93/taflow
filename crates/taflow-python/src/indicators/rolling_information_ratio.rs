@@ -33,7 +33,7 @@ impl RollingInformationRatioOperator {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             input.iter().zip(benchmark).for_each(|(&x, &b)| {
                 self.append(x, b);
             })

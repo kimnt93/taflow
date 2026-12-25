@@ -46,7 +46,7 @@ impl CommodityChannelIndex {
         let close = close.as_slice()?;
         let outputs = &mut self.outputs;
         let inner = &mut self.inner;
-        py.allow_threads(|| {
+        py.detach(|| {
             let values = inner.extend_slice(high, low, close)?;
             outputs.extend(values.into_iter().map(|value| value.unwrap_or(f64::NAN)));
             Ok(())

@@ -41,7 +41,7 @@ impl MinusDirectionalMovement {
         }
         let outputs = &mut self.outputs;
         let inner = &mut self.inner;
-        py.allow_threads(|| {
+        py.detach(|| {
             outputs.extend(
                 high.iter()
                     .zip(low)

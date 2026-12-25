@@ -34,7 +34,7 @@ impl EntryExitOperator {
                 "inputs must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             entry.iter().zip(exit).for_each(|(&e, &x)| {
                 self.append(e, x);
             })

@@ -80,7 +80,7 @@ impl SessionRange {
                 "OHLCV and timestamp must have equal lengths",
             ));
         }
-        py.allow_threads(|| {
+        py.detach(|| {
             for index in 0..open.len() {
                 self.append(
                     open[index],
