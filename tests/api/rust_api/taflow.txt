@@ -386,6 +386,7 @@ pub fn taflow::indicators::AverageDirectionalIndex::append(&mut self, high: f64,
 pub fn taflow::indicators::AverageDirectionalIndex::extend_slices_into(&mut self, high: &[f64], low: &[f64], close: &[f64], output: &mut alloc::vec::Vec<f64>)
 pub fn taflow::indicators::AverageDirectionalIndex::new(period: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::AverageDirectionalIndex::reset(&mut self)
+pub fn taflow::indicators::AverageDirectionalIndex::try_extend_slices_into(&mut self, high: &[f64], low: &[f64], close: &[f64], output: &mut alloc::vec::Vec<f64>) -> taflow::error::TaResult<()>
 pub fn taflow::indicators::AverageDirectionalIndex::value(&self) -> core::option::Option<f64>
 impl core::marker::Send for taflow::indicators::AverageDirectionalIndex
 impl core::marker::Sync for taflow::indicators::AverageDirectionalIndex
@@ -398,6 +399,7 @@ pub fn taflow::indicators::AverageDirectionalIndexRating::append(&mut self, high
 pub fn taflow::indicators::AverageDirectionalIndexRating::extend_slices_into(&mut self, high: &[f64], low: &[f64], close: &[f64], output: &mut alloc::vec::Vec<f64>)
 pub fn taflow::indicators::AverageDirectionalIndexRating::new(period: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::AverageDirectionalIndexRating::reset(&mut self)
+pub fn taflow::indicators::AverageDirectionalIndexRating::try_extend_slices_into(&mut self, high: &[f64], low: &[f64], close: &[f64], output: &mut alloc::vec::Vec<f64>) -> taflow::error::TaResult<()>
 pub fn taflow::indicators::AverageDirectionalIndexRating::value(&self) -> core::option::Option<f64>
 impl core::marker::Send for taflow::indicators::AverageDirectionalIndexRating
 impl core::marker::Sync for taflow::indicators::AverageDirectionalIndexRating
@@ -4698,6 +4700,7 @@ pub fn taflow::indicators::OpeningRange::append(&mut self, high: f64, low: f64, 
 pub fn taflow::indicators::OpeningRange::extend_slice_into(&mut self, high: &[f64], low: &[f64], close: &[f64], anchor: &[bool], output_high: &mut alloc::vec::Vec<f64>, output_low: &mut alloc::vec::Vec<f64>, breakout: &mut alloc::vec::Vec<i32>) -> core::result::Result<(), taflow::error::TaError>
 pub fn taflow::indicators::OpeningRange::new(bars: usize) -> Self
 pub fn taflow::indicators::OpeningRange::reset(&mut self)
+pub fn taflow::indicators::OpeningRange::try_new(bars: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::OpeningRange::value(&self) -> core::option::Option<taflow::indicators::OpeningRangeValue>
 impl core::clone::Clone for taflow::indicators::OpeningRange
 pub fn taflow::indicators::OpeningRange::clone(&self) -> Self
@@ -4872,6 +4875,8 @@ pub fn taflow::indicators::ParabolicSar::append(&mut self, high: f64, low: f64) 
 pub fn taflow::indicators::ParabolicSar::extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut alloc::vec::Vec<f64>)
 pub fn taflow::indicators::ParabolicSar::new(acceleration: f64, maximum: f64) -> Self
 pub fn taflow::indicators::ParabolicSar::reset(&mut self)
+pub fn taflow::indicators::ParabolicSar::try_extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut alloc::vec::Vec<f64>) -> taflow::error::TaResult<()>
+pub fn taflow::indicators::ParabolicSar::try_new(acceleration: f64, maximum: f64) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::ParabolicSar::value(&self) -> core::option::Option<f64>
 impl core::clone::Clone for taflow::indicators::ParabolicSar
 pub fn taflow::indicators::ParabolicSar::clone(&self) -> Self
@@ -4890,6 +4895,8 @@ pub fn taflow::indicators::ParabolicSarExtended::append(&mut self, high: f64, lo
 pub fn taflow::indicators::ParabolicSarExtended::extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut alloc::vec::Vec<f64>)
 pub fn taflow::indicators::ParabolicSarExtended::new(start_value: f64, offset_on_reverse: f64, acceleration_init_long: f64, acceleration_long: f64, acceleration_max_long: f64, acceleration_init_short: f64, acceleration_short: f64, acceleration_max_short: f64) -> Self
 pub fn taflow::indicators::ParabolicSarExtended::reset(&mut self)
+pub fn taflow::indicators::ParabolicSarExtended::try_extend_slice_into(&mut self, high: &[f64], low: &[f64], output: &mut alloc::vec::Vec<f64>) -> taflow::error::TaResult<()>
+pub fn taflow::indicators::ParabolicSarExtended::try_new(start_value: f64, offset_on_reverse: f64, acceleration_init_long: f64, acceleration_long: f64, acceleration_max_long: f64, acceleration_init_short: f64, acceleration_short: f64, acceleration_max_short: f64) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::ParabolicSarExtended::value(&self) -> core::option::Option<f64>
 impl core::clone::Clone for taflow::indicators::ParabolicSarExtended
 pub fn taflow::indicators::ParabolicSarExtended::clone(&self) -> Self
@@ -4988,6 +4995,7 @@ pub fn taflow::indicators::PlusDirectionalIndicator::append(&mut self, high: f64
 pub fn taflow::indicators::PlusDirectionalIndicator::extend_slices_into(&mut self, high: &[f64], low: &[f64], close: &[f64], output: &mut alloc::vec::Vec<f64>)
 pub fn taflow::indicators::PlusDirectionalIndicator::new(period: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::PlusDirectionalIndicator::reset(&mut self)
+pub fn taflow::indicators::PlusDirectionalIndicator::try_extend_slices_into(&mut self, high: &[f64], low: &[f64], close: &[f64], output: &mut alloc::vec::Vec<f64>) -> taflow::error::TaResult<()>
 pub fn taflow::indicators::PlusDirectionalIndicator::value(&self) -> core::option::Option<f64>
 impl core::marker::Send for taflow::indicators::PlusDirectionalIndicator
 impl core::marker::Sync for taflow::indicators::PlusDirectionalIndicator
@@ -6760,6 +6768,7 @@ impl taflow::indicators::SignedPower
 pub fn taflow::indicators::SignedPower::append(&mut self, input: f64) -> f64
 pub fn taflow::indicators::SignedPower::new(exponent: f64) -> Self
 pub fn taflow::indicators::SignedPower::reset(&mut self)
+pub fn taflow::indicators::SignedPower::try_new(exponent: f64) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::SignedPower::value(&self) -> core::option::Option<f64>
 impl core::clone::Clone for taflow::indicators::SignedPower
 pub fn taflow::indicators::SignedPower::clone(&self) -> Self
