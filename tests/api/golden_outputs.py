@@ -1,0 +1,180 @@
+"""The outputs of every indicator class of 0.1.2, and their comparison.
+
+The archive holds the inputs as well: a new numpy may draw other numbers from
+the same seed, and the outputs would then differ for no reason of taflow.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import platform
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+import taflow.indicators
+
+ARCHIVE = Path(__file__).with_name("golden_250740e.npz")
+INTENDED_CHANGES = Path(__file__).with_name("intended_changes.json")
+MANIFEST = "manifest"
+# The relative and the absolute difference that is allowed; None: no bit.
+Tolerance = Optional[tuple[float, float]]
+# Another architecture has its own sin, exp and their like. These are the
+# tolerances of scripts/verification/correctness.py.
+OTHER_ARCHITECTURE = (1e-8, 1e-10)
+# Rust computes these two with functions of the C library whose last bit
+# differs between glibc 2.39 and 2.43. They are not in the TA-Lib set.
+LAST_BIT = (2 * np.finfo(np.float64).eps, 0.0)
+LIBRARY_ROUNDING = {"MathAcosh": LAST_BIT, "MathAsinh": LAST_BIT}
+
+
+def same_architecture() -> bool:
+    """Tell whether this computer has the architecture of the baseline."""
+    return platform.machine().lower() in {"x86_64", "amd64"}
+
+
+def tolerance_of(name: str) -> Tolerance:
+    if same_architecture():
+        return LIBRARY_ROUNDING.get(name)
+    return OTHER_ARCHITECTURE
+
+
+def load_archive(path: Path = ARCHIVE) -> tuple[dict, dict[str, np.ndarray]]:
+    """Return the manifest and the arrays of the archive."""
+    with np.load(path, allow_pickle=False) as archive:
+        arrays = {name: archive[name] for name in archive.files}
+    return json.loads(arrays.pop(MANIFEST).tobytes()), arrays
+
+
+def archive_to_bytes(manifest: dict, arrays: dict[str, np.ndarray]) -> bytes:
+    text = json.dumps(manifest, sort_keys=True).encode()
+    buffer = io.BytesIO()
+    np.savez_compressed(
+        buffer, **{MANIFEST: np.frombuffer(text, np.uint8)}, **arrays
+    )
+    return buffer.getvalue()
+
+
+def _active_zone_list(
+    zones: object, high: np.ndarray, low: np.ndarray, close: np.ndarray
+) -> dict[str, np.ndarray]:
+    """Drive the one class that has no `extend`: zones come and go."""
+    indexes, flags, sizes = [], [], []
+    for bar, (top, bottom, price) in enumerate(zip(high, low, close)):
+        if bar % 3 == 0:
+            # Above the price, so that a later bar reaches the zone.
+            indexes.append(zones.add(top + 1.0, bottom + 1.0))
+        flags.append(np.atleast_1d(zones.advance(price, max_age=20)))
+        sizes.append(zones.size)
+    return {
+        "indexes": np.asarray(indexes),
+        "flags": np.concatenate(flags),
+        "sizes": np.asarray(sizes),
+    }
+
+
+def run_class(
+    name: str, parameters: dict, inputs: list[np.ndarray]
+) -> tuple[str, dict[str, np.ndarray]]:
+    """Run one indicator class; return the kind of its result and arrays."""
+    state = getattr(taflow.indicators, name)(**parameters)
+    if name == "ActiveZoneList":
+        return "scripted", _active_zone_list(state, *inputs)
+    result = state.extend(*inputs).compute()
+    if isinstance(result, dict):
+        return "dict", {key: np.asarray(item) for key, item in result.items()}
+    if isinstance(result, tuple):
+        return "tuple", {
+            str(place): np.asarray(item) for place, item in enumerate(result)
+        }
+    return type(result).__name__, {"0": np.asarray(result)}
+
+
+def _missing_places(array: np.ndarray) -> np.ndarray:
+    if array.dtype.kind == "f":
+        return np.isnan(array)
+    return np.zeros(array.shape, dtype=bool)
+
+
+def compare_array(
+    old: np.ndarray, new: np.ndarray, tolerance: Tolerance
+) -> str | None:
+    """Return how two arrays differ, or None.
+
+    The sign and payload of a NaN are left out: no caller sees them and the
+    compiler gives no promise about them.
+    """
+    if old.dtype != new.dtype:
+        return f"dtype was {old.dtype}, is {new.dtype}"
+    if old.shape != new.shape:
+        return f"shape was {old.shape}, is {new.shape}"
+    missing = _missing_places(old)
+    moved = missing != _missing_places(new)
+    if moved.any():
+        return f"NaN places differ, first at {int(np.argmax(moved))}"
+    if tolerance and old.dtype.kind == "f":
+        rtol, atol = tolerance
+        differs = ~np.isclose(new, old, rtol, atol, equal_nan=True)
+    else:
+        # `!=` alone would take -0.0 for 0.0.
+        differs = (old != new) | (np.signbit(old) != np.signbit(new))
+        differs &= ~missing
+    if not differs.any():
+        return None
+    place = int(np.argmax(differs))
+    return (
+        f"{int(differs.sum())} of {old.size} values differ, first at "
+        f"{place}: {old.flat[place]!r} became {new.flat[place]!r}"
+    )
+
+
+def compare_outputs(
+    old: dict[str, np.ndarray],
+    new: dict[str, np.ndarray],
+    tolerance: Tolerance,
+) -> list[str]:
+    """Return how the outputs of one class differ."""
+    if list(old) != list(new):
+        return [f"outputs were {list(old)}, are {list(new)}"]
+    found = []
+    for key in old:
+        difference = compare_array(old[key], new[key], tolerance)
+        if difference:
+            found.append(f"output {key}: {difference}")
+    return found
+
+
+def check_class(
+    name: str, manifest: dict, arrays: dict[str, np.ndarray]
+) -> list[str]:
+    """Run one class of the archive on this build and compare it."""
+    case = manifest["classes"][name]
+    returns, outputs = run_class(
+        name,
+        case["parameters"],
+        [arrays[f"input/{key}"] for key in case["inputs"]],
+    )
+    if returns != case["returns"]:
+        return [f"compute() returned {case['returns']}, returns {returns}"]
+    old = {key: arrays[f"output/{name}/{key}"] for key in case["outputs"]}
+    return compare_outputs(old, outputs, tolerance_of(name))
+
+
+def load_intended_changes(path: Path = INTENDED_CHANGES) -> dict[str, str]:
+    """Return the classes that changed on purpose, each with its issue."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def judge(name: str, differences: list[str], intended: dict) -> str | None:
+    """Return why this class fails, or None.
+
+    An entry in the list of intended changes must stay true: one that has no
+    difference to excuse would hide the next change.
+    """
+    if name not in intended:
+        return "\n".join(differences) or None
+    if differences:
+        return None
+    return f"listed for {intended[name]}, but its outputs no longer differ"
