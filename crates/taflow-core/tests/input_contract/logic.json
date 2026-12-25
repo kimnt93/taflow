@@ -71,7 +71,9 @@
         "taflow",
         "--no-fail-fast",
         "--lib",
-        "--"
+        "--",
+        "input_contract_test",
+        "frac_diff_test"
       ],
       "results": "cargo",
       "only": [
