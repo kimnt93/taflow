@@ -4,7 +4,8 @@
 //! TA-Lib latest-wins index variants. Roughly three comparisons per element,
 //! independent of the window length, and bit-exact safe: the emitted values
 //! are always elements of the input, never re-derived arithmetic. A window
-//! that holds a NaN gets NaN.
+//! that holds a NaN gets NaN. Of equal values the newest is the extremum, which
+//! shows for 0.0 and -0.0 only: the one-bar states keep the newest too.
 //!
 //! Layout convention: `out[k]` describes the window `input[k..k + period]`,
 //! so `out` must have length `input.len() - period + 1`. Callers keep their
@@ -45,24 +46,16 @@ fn tile_len(period: usize, bytes_per_element: usize) -> usize {
 
 /// Writes the maximum of every full window into `out`, NaN when it holds a NaN.
 pub(crate) fn sliding_max_into(input: &[f64], period: usize, out: &mut [f64]) {
-    sliding_extremum_tiled(
-        input,
-        period,
-        out,
-        tile_len(period, 8),
-        |candidate, best| candidate > best,
-    );
+    sliding_extremum_tiled(input, period, out, tile_len(period, 8), |older, newer| {
+        older > newer
+    });
 }
 
 /// Writes the minimum of every full window into `out`, NaN when it holds a NaN.
 pub(crate) fn sliding_min_into(input: &[f64], period: usize, out: &mut [f64]) {
-    sliding_extremum_tiled(
-        input,
-        period,
-        out,
-        tile_len(period, 8),
-        |candidate, best| candidate < best,
-    );
+    sliding_extremum_tiled(input, period, out, tile_len(period, 8), |older, newer| {
+        older < newer
+    });
 }
 
 /// Writes the latest-wins index of the window maximum into `out`.
@@ -82,12 +75,15 @@ pub(crate) fn sliding_argmin_latest_into(input: &[f64], period: usize, out: &mut
 }
 
 /// Value-only vHGW driven over `period`-aligned tiles of `tile` window starts.
+///
+/// `beats` says whether an older value is better than a newer one, so that the
+/// newer one wins a tie. Every comparison below puts the older value first.
 fn sliding_extremum_tiled(
     input: &[f64],
     period: usize,
     out: &mut [f64],
     tile: usize,
-    replaces: impl Fn(f64, f64) -> bool + Copy,
+    beats: impl Fn(f64, f64) -> bool + Copy,
 ) {
     debug_assert!(period >= 1);
     debug_assert!(input.len() >= period);
@@ -107,10 +103,10 @@ fn sliding_extremum_tiled(
         let sub = &input[start..start + sub_len];
         let scratch = &mut suffix[..sub_len];
         let tile_out = &mut out[start..start + sub_len - period + 1];
-        extremum_of_run(sub, period, scratch, tile_out, replaces);
+        extremum_of_run(sub, period, scratch, tile_out, beats);
         // Looked for last, when the kernel has brought the tile into the cache.
         if holds_nan(sub) {
-            extremum_between_nans(sub, period, scratch, tile_out, replaces);
+            extremum_between_nans(sub, period, scratch, tile_out, beats);
         }
         start += tile;
     }
@@ -123,7 +119,7 @@ fn extremum_between_nans(
     period: usize,
     scratch: &mut [f64],
     out: &mut [f64],
-    replaces: impl Fn(f64, f64) -> bool + Copy,
+    beats: impl Fn(f64, f64) -> bool + Copy,
 ) {
     out.fill(f64::NAN);
     for run in runs_without_nan(input, period) {
@@ -132,7 +128,7 @@ fn extremum_between_nans(
             period,
             &mut scratch[run.clone()],
             &mut out[run.start..=run.end - period],
-            replaces,
+            beats,
         );
     }
 }
@@ -146,23 +142,21 @@ fn extremum_of_run(
     period: usize,
     scratch: &mut [f64],
     out: &mut [f64],
-    replaces: impl Fn(f64, f64) -> bool + Copy,
+    beats: impl Fn(f64, f64) -> bool + Copy,
 ) {
-    fill_block_suffix(input, period, scratch, replaces);
-    let mut prefix = input[0];
-    let mut position_in_block = 0usize;
-    for (i, &value) in input.iter().enumerate() {
-        if position_in_block == 0 || replaces(value, prefix) {
-            prefix = value;
-        }
-        position_in_block += 1;
-        if position_in_block == period {
-            position_in_block = 0;
-        }
-        if i + 1 >= period {
-            let k = i + 1 - period;
-            let tail = scratch[k];
-            out[k] = if replaces(prefix, tail) { prefix } else { tail };
+    fill_block_suffix(input, period, scratch, beats);
+    // The first window is the first block. Each later one ends in a block of its
+    // own: the start of that block, and what is left of the block before it.
+    out[0] = scratch[0];
+    let blocks = input[period..].chunks(period);
+    let tails = scratch[1..].chunks(period);
+    for ((block, tails), out) in blocks.zip(tails).zip(out[1..].chunks_mut(period)) {
+        let mut prefix = block[0];
+        for ((&value, &tail), slot) in block.iter().zip(tails).zip(out) {
+            if !beats(prefix, value) {
+                prefix = value;
+            }
+            *slot = if beats(tail, prefix) { tail } else { prefix };
         }
     }
 }
@@ -254,7 +248,7 @@ fn fill_block_suffix(
     input: &[f64],
     period: usize,
     suffix: &mut [f64],
-    replaces: impl Fn(f64, f64) -> bool,
+    beats: impl Fn(f64, f64) -> bool,
 ) {
     let len = input.len();
     let mut block_start = 0usize;
@@ -264,7 +258,7 @@ fn fill_block_suffix(
         suffix[block_end - 1] = running;
         for j in (block_start..block_end - 1).rev() {
             let value = input[j];
-            if replaces(value, running) {
+            if beats(value, running) {
                 running = value;
             }
             suffix[j] = running;
@@ -284,7 +278,7 @@ fn fill_block_suffix_indexed(
     period: usize,
     suffix_value: &mut [f64],
     suffix_index: &mut [usize],
-    replaces: impl Fn(f64, f64) -> bool,
+    beats: impl Fn(f64, f64) -> bool,
 ) {
     let len = input.len();
     let mut block_start = 0usize;
@@ -296,7 +290,7 @@ fn fill_block_suffix_indexed(
         suffix_index[block_end - 1] = running_index;
         for j in (block_start..block_end - 1).rev() {
             let value = input[j];
-            if replaces(value, running_value) {
+            if beats(value, running_value) {
                 running_value = value;
                 running_index = j;
             }
@@ -328,7 +322,10 @@ mod tests {
                 let decreasing: Vec<f64> = (0..len).map(|i| (len - i) as f64).collect();
                 let constant = vec![42.5_f64; len];
                 let quantized: Vec<f64> = (0..len).map(|i| ((i * 7) % 5) as f64).collect();
-                for data in [random, increasing, decreasing, constant, quantized] {
+                let zeros = (0..len)
+                    .map(|i| if (i * 7) % 5 < 2 { 0.0 } else { -0.0 })
+                    .collect();
+                for data in [random, increasing, decreasing, constant, quantized, zeros] {
                     cases.push((data, period));
                 }
             }

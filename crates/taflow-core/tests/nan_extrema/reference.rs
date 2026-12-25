@@ -39,28 +39,14 @@ fn places(window: &[f64], side: Side) -> Vec<usize> {
 
 /// The extremum of the window that ends at `bar`: NaN if the window holds one.
 ///
-/// The first `bulk` bars were made from a whole slice, the others one by one.
-/// It matters only for 0.0 and -0.0, which are equal: which one is the answer.
-fn extremum(series: &[f64], width: usize, bar: usize, side: Side, bulk: usize) -> Option<f64> {
+/// Of equal values the newest is the answer, which matters only for 0.0 and -0.0.
+fn extremum(series: &[f64], width: usize, bar: usize, side: Side) -> Option<f64> {
     let window = window(series, width, bar)?;
     if holds_nan(window) {
         return Some(f64::NAN);
     }
     let places = places(window, side);
-    if bar >= bulk {
-        return Some(window[places[places.len() - 1]]);
-    }
-    // The slice is cut into blocks of one period, from the start of the stretch
-    // without a NaN. The part of the window in the older block wins a tie with
-    // its newest place, the part in the newer block has its oldest one.
-    let first = bar + 1 - width;
-    let clean = series[..first]
-        .iter()
-        .rev()
-        .take_while(|value| !value.is_nan());
-    let older = width - clean.count() % width;
-    let old = places.iter().rfind(|&&place| place < older);
-    Some(window[*old.unwrap_or(&places[0])])
+    Some(window[places[places.len() - 1]])
 }
 
 /// The index that TA-Lib's machine tracks, started again after each NaN.
@@ -146,7 +132,6 @@ fn stochastic(
     [high, low, close]: [&[f64]; 3],
     width: usize,
     averages: &[Average],
-    bulk: usize,
 ) -> Vec<Option<Row>> {
     let fresh = || averages.iter().copied().map(average).collect::<Vec<_>>();
     let lookback = width - 1
@@ -157,8 +142,8 @@ fn stochastic(
     let mut stages = fresh();
     (0..close.len())
         .map(|bar| {
-            let highest = extremum(high, width, bar, Side::Highest, bulk)?;
-            let lowest = extremum(low, width, bar, Side::Lowest, bulk)?;
+            let highest = extremum(high, width, bar, Side::Highest)?;
+            let lowest = extremum(low, width, bar, Side::Lowest)?;
             let mut row = None;
             if highest.is_nan() || lowest.is_nan() {
                 stages = fresh();
@@ -191,15 +176,10 @@ fn relative_strength(close: &[f64], period: usize) -> Vec<f64> {
 }
 
 /// Every bar of a class as the rules want it: `None` in the warm-up of a tick.
-pub fn expected(
-    class: Class,
-    parameters: &Parameters,
-    bars: [&[f64]; 3],
-    bulk: usize,
-) -> Vec<Option<Row>> {
+pub fn expected(class: Class, parameters: &Parameters, bars: [&[f64]; 3]) -> Vec<Option<Row>> {
     let [high, low, close] = bars;
     let width = parameters.period;
-    let of = |series: &[f64], bar, side| extremum(series, width, bar, side, bulk);
+    let of = |series: &[f64], bar, side| extremum(series, width, bar, side);
     let each = |row: &dyn Fn(usize) -> Option<Row>| (0..close.len()).map(row).collect::<Vec<_>>();
     let single = |value: f64| [value, 0.0, 0.0];
     match class {
@@ -259,18 +239,13 @@ pub fn expected(
             .map(|(lowest, highest)| Some([lowest, highest, 0.0]))
             .collect(),
         Class::FastStochasticOscillator | Class::StochasticOscillator => {
-            stochastic(bars, width, &parameters.averages[..class.averages()], bulk)
+            stochastic(bars, width, &parameters.averages[..class.averages()])
         }
         Class::StochasticRelativeStrengthIndex => {
             let rsi = relative_strength(close, parameters.rsi);
             let mut rows = vec![None; close.len() - rsi.len()];
             let averages = &parameters.averages[..1];
-            rows.extend(stochastic(
-                [&rsi, &rsi, &rsi],
-                width,
-                averages,
-                bulk.saturating_sub(parameters.rsi),
-            ));
+            rows.extend(stochastic([&rsi, &rsi, &rsi], width, averages));
             rows
         }
     }
