@@ -13,7 +13,7 @@ import numpy as np
 BODIES = (0, 1, 4, 20, 90)
 SHADOWS = (0, 1, 3, 25, 80)
 START = 10_000
-PLANT_EVERY = 23
+PLANT_EVERY = 11
 # Patterns too rare to wait for: open, high, low and close of each bar, in
 # cents from the close before the pattern.
 RARE = {
@@ -35,6 +35,8 @@ RARE = {
         (-230, -190, -290, -280),
         (-180, -180, -300, -300),
     ),
+    "counter attack": ((0, 10, -310, -300), (-600, -290, -610, -300)),
+    "in neck": ((0, 10, -310, -300), (-400, -290, -410, -298)),
     "kicking": ((0, 0, -250, -250), (60, 350, 60, 350)),
     "ladder bottom": (
         (0, 10, -210, -200),
@@ -50,6 +52,8 @@ RARE = {
         (400, 410, 350, 360),
         (380, 610, 370, 600),
     ),
+    "on neck": ((0, 10, -310, -300), (-400, -300, -410, -310)),
+    "piercing": ((0, 10, -310, -300), (-400, -90, -410, -100)),
     "rising three methods": (
         (0, 420, -10, 400),
         (360, 370, 310, 320),
@@ -57,15 +61,42 @@ RARE = {
         (280, 290, 230, 240),
         (260, 610, 250, 600),
     ),
+    "stick sandwich": (
+        (0, 10, -310, -300),
+        (-280, -90, -285, -100),
+        (-50, -40, -310, -300),
+    ),
+    "three line strike": (
+        (0, 110, -10, 100),
+        (50, 210, 40, 200),
+        (150, 310, 140, 300),
+        (350, 360, -60, -50),
+    ),
     "three stars in the south": (
         (0, 0, -650, -300),
         (-100, -90, -700, -250),
         (-250, -250, -280, -280),
     ),
+    "three stars in the south, higher low": (
+        (0, 0, -650, -300),
+        (-100, -90, -600, -250),
+        (-250, -250, -280, -280),
+    ),
+    "thrusting": ((0, 10, -310, -300), (-400, -190, -410, -200)),
+    "two crows": (
+        (0, 310, -10, 300),
+        (400, 410, 350, 360),
+        (390, 400, 140, 150),
+    ),
     "unique three river": (
         (0, 10, -310, -300),
         (-100, -90, -400, -200),
         (-300, -240, -310, -250),
+    ),
+    "upside gap three methods": (
+        (0, 310, -10, 300),
+        (400, 610, 390, 600),
+        (500, 510, 90, 150),
     ),
     "upside gap two crows": (
         (0, 310, -10, 300),
@@ -78,8 +109,10 @@ Bar = tuple[int, int, int, int]
 # make: X is 0, A is 1, and the legs between them have the ratios.
 HARMONIC = {
     "bat": (0.0, 1.0, 0.55, 0.82, 0.115),
+    "butterfly": (0.0, 1.0, 0.2, 0.68, -0.4),
     "crab": (0.0, 1.0, 0.5, 0.925, -0.6),
     "cypher": (0.0, 1.0, 0.5, 1.75, 0.376),
+    "gartley": (0.0, 1.0, 0.382, 0.76, 0.214),
     "shark": (0.0, 1.0, -0.3, 2.17, 0.0),
 }
 LEG_BARS = 4
@@ -119,15 +152,16 @@ def make_candles(rng: np.random.Generator, bars: int) -> dict[str, np.ndarray]:
     """Draw candles and plant the rare patterns, each up and down."""
     shapes = [*RARE.values()]
     draws = _draws(rng, bars)
-    chosen = rng.integers(0, 2 * len(shapes), bars).tolist()
     candles: list[Bar] = [(START, START + 5, START - 5, START + 2)]
     while len(candles) < bars:
         bar = len(candles)
         if bar % PLANT_EVERY:
             candles.append(_next_bar(candles[-1], draws[bar]))
             continue
-        shape = shapes[chosen[bar] // 2]
-        close, sign = candles[-1][3], 1 if chosen[bar] % 2 else -1
+        # In turn, so that a series of any seed has each of them equally often.
+        turn, upwards = divmod(bar // PLANT_EVERY, 2)
+        shape = shapes[turn % len(shapes)]
+        close, sign = candles[-1][3], 1 if upwards else -1
         for offsets in shape:
             opened, high, low, end = (close + sign * part for part in offsets)
             candles.append((opened, max(high, low), min(high, low), end))

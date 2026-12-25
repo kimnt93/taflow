@@ -40,13 +40,22 @@ a case that passes, or names something that does not exist.
 
 ## Another seed
 
-The seed is fixed, and the last line of the pytest output has it. To look for
-new differences on other series:
+The seed is fixed, and the summary of the pytest output has it. To look for new
+differences on other series:
 
 ```bash
 TAFLOW_DIFFERENTIAL_SEED=7 uv run pytest -q tests/differential
 ```
 
-A line then stands for its class and check with any data and parameters.
-Look before you add one: another seed also shows patterns that never occur on
-its candles, and values near zero that differ in the tenth decimal.
+A line then stands for its class and check with any data and parameters. Every
+difference that is left deserves a look: find the cause, and make a small series
+that shows it with the fixed seed before you add its line.
+
+Only a tolerance explains these reports, so they have no line:
+
+- against TA-Lib on the `long` series: `AbsolutePriceOscillator`,
+  `AccumulationDistributionOscillator` and `StochasticOscillator`;
+- `Alpha.from_equity` on the `spike` series.
+
+Each result is the small difference of large numbers, so the tolerance relative
+to it is narrower than the rounding of what it is made of.
