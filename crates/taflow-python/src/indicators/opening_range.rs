@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{OpeningRange as State, OpeningRangeValue};
 
@@ -38,10 +39,10 @@ impl OpeningRange {
     }
     fn extend(
         &mut self,
-        high: PyReadonlyArray1<f64>,
-        low: PyReadonlyArray1<f64>,
-        close: PyReadonlyArray1<f64>,
-        anchor: PyReadonlyArray1<bool>,
+        high: AlignedArray1<f64>,
+        low: AlignedArray1<f64>,
+        close: AlignedArray1<f64>,
+        anchor: AlignedArray1<bool>,
     ) -> PyResult<()> {
         let (high, low, close, anchor) = (
             high.as_slice()?,

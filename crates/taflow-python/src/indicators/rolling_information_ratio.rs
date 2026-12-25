@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::stream::RollingInformationRatio;
 #[pyclass]
@@ -24,8 +25,8 @@ impl RollingInformationRatioOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        input: PyReadonlyArray1<f64>,
-        benchmark: PyReadonlyArray1<f64>,
+        input: AlignedArray1<f64>,
+        benchmark: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (input, benchmark) = (input.as_slice()?, benchmark.as_slice()?);
         if input.len() != benchmark.len() {

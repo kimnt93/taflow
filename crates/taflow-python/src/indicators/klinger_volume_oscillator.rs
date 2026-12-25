@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::{KlingerVolumeOscillator as State, KlingerVolumeOscillatorValue};
@@ -35,10 +36,10 @@ impl KlingerVolumeOscillator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        high: PyReadonlyArray1<f64>,
-        low: PyReadonlyArray1<f64>,
-        close: PyReadonlyArray1<f64>,
-        volume: PyReadonlyArray1<f64>,
+        high: AlignedArray1<f64>,
+        low: AlignedArray1<f64>,
+        close: AlignedArray1<f64>,
+        volume: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (high, low, close, volume) = (
             high.as_slice()?,

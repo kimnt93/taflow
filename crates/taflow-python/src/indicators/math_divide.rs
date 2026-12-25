@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::MathDivide as State;
 
@@ -25,8 +26,8 @@ impl MathDivide {
     fn extend(
         &mut self,
         py: Python<'_>,
-        left: PyReadonlyArray1<f64>,
-        right: PyReadonlyArray1<f64>,
+        left: AlignedArray1<f64>,
+        right: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (l, r) = (left.as_slice()?, right.as_slice()?);
         let inner = &mut self.inner;

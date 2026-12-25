@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{
     RollingLeadLagCrossCorrelation as State, RollingLeadLagCrossCorrelationValue,
@@ -35,8 +36,8 @@ impl RollingLeadLagCrossCorrelation {
     fn extend(
         &mut self,
         py: Python<'_>,
-        left: PyReadonlyArray1<f64>,
-        right: PyReadonlyArray1<f64>,
+        left: AlignedArray1<f64>,
+        right: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (left, right) = (left.as_slice()?, right.as_slice()?);
         if left.len() != right.len() {

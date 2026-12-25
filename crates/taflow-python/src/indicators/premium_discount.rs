@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{PremiumDiscount as State, PremiumDiscountValue};
 
@@ -29,7 +30,7 @@ impl PremiumDiscount {
         (value.zone, value.equilibrium)
     }
 
-    fn extend(&mut self, py: Python<'_>, close: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, close: AlignedArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
         let (inner, zones, equilibrium) = (&mut self.inner, &mut self.zones, &mut self.equilibrium);
         py.detach(|| inner.extend_slice_into(close, zones, equilibrium));

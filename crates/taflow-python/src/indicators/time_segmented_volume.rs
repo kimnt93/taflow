@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::TimeSegmentedVolume as State;
 #[pyclass]
@@ -25,8 +26,8 @@ impl TimeSegmentedVolume {
     fn extend(
         &mut self,
         py: Python<'_>,
-        c: PyReadonlyArray1<f64>,
-        v: PyReadonlyArray1<f64>,
+        c: AlignedArray1<f64>,
+        v: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (c, v) = (c.as_slice()?, v.as_slice()?);
         if c.len() != v.len() {

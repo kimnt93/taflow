@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::ProjectionBands as State;
 #[pyclass]
@@ -21,7 +22,7 @@ impl ProjectionBands {
         self.output.push(v.unwrap_or(f64::NAN));
         v
     }
-    fn extend(&mut self, py: Python<'_>, x: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, x: AlignedArray1<f64>) -> PyResult<()> {
         let x = x.as_slice()?;
         py.detach(|| {
             for &a in x {

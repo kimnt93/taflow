@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{TomDeMarkSequential as State, TomDeMarkSequentialValue};
 
@@ -29,7 +30,7 @@ impl TomDeMarkSequential {
         value.map(|value| (value.buy, value.sell))
     }
 
-    fn extend(&mut self, close: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, close: AlignedArray1<f64>) -> PyResult<()> {
         self.inner
             .extend_slice_into(close.as_slice()?, &mut self.buy, &mut self.sell);
         Ok(())

@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::CupAndHandle as State;
 #[pyclass]
@@ -24,10 +25,10 @@ impl CupAndHandle {
     fn extend(
         &mut self,
         py: Python<'_>,
-        a: PyReadonlyArray1<f64>,
-        b: PyReadonlyArray1<f64>,
-        c: PyReadonlyArray1<f64>,
-        d: PyReadonlyArray1<f64>,
+        a: AlignedArray1<f64>,
+        b: AlignedArray1<f64>,
+        c: AlignedArray1<f64>,
+        d: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (a, b, c, d) = (a.as_slice()?, b.as_slice()?, c.as_slice()?, d.as_slice()?);
         if [a.len(), b.len(), c.len(), d.len()]

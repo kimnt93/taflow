@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::BullishPercentIndex as State;
 #[pyclass]
@@ -24,8 +25,8 @@ impl BullishPercentIndex {
     fn extend(
         &mut self,
         py: Python<'_>,
-        on_buy_signal_count: PyReadonlyArray1<f64>,
-        universe_size: PyReadonlyArray1<f64>,
+        on_buy_signal_count: AlignedArray1<f64>,
+        universe_size: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (on_buy_signal_count, universe_size) =
             (on_buy_signal_count.as_slice()?, universe_size.as_slice()?);

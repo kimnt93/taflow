@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::UpDownCaptureRatio as State, NanPolicy};
@@ -30,8 +30,8 @@ impl UpDownCaptureRatio {
     fn load_returns(
         &mut self,
         py: Python<'_>,
-        primary: PyReadonlyArray1<'_, f64>,
-        benchmark: PyReadonlyArray1<'_, f64>,
+        primary: AlignedArray1<'_, f64>,
+        benchmark: AlignedArray1<'_, f64>,
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
@@ -44,8 +44,8 @@ impl UpDownCaptureRatio {
     fn load_log_returns(
         &mut self,
         py: Python<'_>,
-        primary: PyReadonlyArray1<'_, f64>,
-        benchmark: PyReadonlyArray1<'_, f64>,
+        primary: AlignedArray1<'_, f64>,
+        benchmark: AlignedArray1<'_, f64>,
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
@@ -58,8 +58,8 @@ impl UpDownCaptureRatio {
     fn load_equity(
         &mut self,
         py: Python<'_>,
-        primary: PyReadonlyArray1<'_, f64>,
-        benchmark: PyReadonlyArray1<'_, f64>,
+        primary: AlignedArray1<'_, f64>,
+        benchmark: AlignedArray1<'_, f64>,
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;
@@ -72,8 +72,8 @@ impl UpDownCaptureRatio {
     fn load_pnl(
         &mut self,
         py: Python<'_>,
-        primary: PyReadonlyArray1<'_, f64>,
-        benchmark: PyReadonlyArray1<'_, f64>,
+        primary: AlignedArray1<'_, f64>,
+        benchmark: AlignedArray1<'_, f64>,
         initial_capital: f64,
         benchmark_initial_capital: f64,
     ) -> PyResult<()> {
@@ -98,8 +98,8 @@ impl UpDownCaptureRatio {
     fn extend(
         &mut self,
         py: Python<'_>,
-        primary: PyReadonlyArray1<'_, f64>,
-        benchmark: PyReadonlyArray1<'_, f64>,
+        primary: AlignedArray1<'_, f64>,
+        benchmark: AlignedArray1<'_, f64>,
     ) -> PyResult<()> {
         let primary = primary.as_slice()?;
         let benchmark = benchmark.as_slice()?;

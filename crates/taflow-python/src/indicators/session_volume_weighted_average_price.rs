@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::SessionVolumeWeightedAveragePrice as State;
 #[pyclass]
@@ -26,12 +27,12 @@ impl SessionVolumeWeightedAveragePrice {
     fn extend(
         &mut self,
         py: Python<'_>,
-        o: PyReadonlyArray1<f64>,
-        h: PyReadonlyArray1<f64>,
-        l: PyReadonlyArray1<f64>,
-        c: PyReadonlyArray1<f64>,
-        v: PyReadonlyArray1<f64>,
-        t: PyReadonlyArray1<i64>,
+        o: AlignedArray1<f64>,
+        h: AlignedArray1<f64>,
+        l: AlignedArray1<f64>,
+        c: AlignedArray1<f64>,
+        v: AlignedArray1<f64>,
+        t: AlignedArray1<i64>,
     ) -> PyResult<()> {
         let (o, h, l, c, v, t) = (
             o.as_slice()?,

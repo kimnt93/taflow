@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::ExponentiallyWeightedCorrelation as State;
@@ -24,8 +25,8 @@ impl ExponentiallyWeightedCorrelation {
     fn extend(
         &mut self,
         py: Python<'_>,
-        left: PyReadonlyArray1<f64>,
-        right: PyReadonlyArray1<f64>,
+        left: AlignedArray1<f64>,
+        right: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (a, b) = (left.as_slice()?, right.as_slice()?);
         if a.len() != b.len() {

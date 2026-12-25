@@ -1,6 +1,7 @@
 use crate::conversion::to_py_array;
+use crate::conversion::AlignedArray1;
 use crate::state_api::{push_option, py_value_error};
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::RollingBeta as State;
 
@@ -26,8 +27,8 @@ impl RollingBeta {
     fn extend(
         &mut self,
         py: Python<'_>,
-        input0: PyReadonlyArray1<f64>,
-        input1: PyReadonlyArray1<f64>,
+        input0: AlignedArray1<f64>,
+        input1: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let input0 = input0.as_slice()?;
         let input1 = input1.as_slice()?;

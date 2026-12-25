@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::PercentAboveMovingAverage as State;
 #[pyclass]
@@ -24,8 +25,8 @@ impl PercentAboveMovingAverage {
     fn extend(
         &mut self,
         py: Python<'_>,
-        above_moving_average_count: PyReadonlyArray1<f64>,
-        universe_size: PyReadonlyArray1<f64>,
+        above_moving_average_count: AlignedArray1<f64>,
+        universe_size: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (above_moving_average_count, universe_size) = (
             above_moving_average_count.as_slice()?,

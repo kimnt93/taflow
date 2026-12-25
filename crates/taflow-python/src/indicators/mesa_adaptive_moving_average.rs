@@ -1,6 +1,7 @@
 use crate::conversion::to_py_array;
+use crate::conversion::AlignedArray1;
 use crate::state_api::py_value_error;
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::MesaAdaptiveMovingAverage as State;
 use taflow::stream::StreamingIndicator;
@@ -35,7 +36,7 @@ impl MesaAdaptiveMovingAverage {
         value
     }
 
-    fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
         let (mamas, famas) = (&mut self.mamas, &mut self.famas);
         py.detach(|| {

@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::EntryExit;
 
@@ -25,8 +26,8 @@ impl EntryExitOperator {
     fn extend(
         &mut self,
         py: Python<'_>,
-        entry: PyReadonlyArray1<bool>,
-        exit: PyReadonlyArray1<bool>,
+        entry: AlignedArray1<bool>,
+        exit: AlignedArray1<bool>,
     ) -> PyResult<()> {
         let (entry, exit) = (entry.as_slice()?, exit.as_slice()?);
         if entry.len() != exit.len() {

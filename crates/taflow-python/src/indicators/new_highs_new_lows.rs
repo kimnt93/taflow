@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::NewHighsNewLows as State;
 #[pyclass]
@@ -24,8 +25,8 @@ impl NewHighsNewLows {
     fn extend(
         &mut self,
         py: Python<'_>,
-        new_highs: PyReadonlyArray1<f64>,
-        new_lows: PyReadonlyArray1<f64>,
+        new_highs: AlignedArray1<f64>,
+        new_lows: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (new_highs, new_lows) = (new_highs.as_slice()?, new_lows.as_slice()?);
         if new_highs.len() != new_lows.len() {

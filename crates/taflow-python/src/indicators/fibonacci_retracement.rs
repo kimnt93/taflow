@@ -1,5 +1,6 @@
+use crate::conversion::AlignedArray1;
 use crate::conversion::Columns7;
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::FibonacciRetracement as FibonacciRetracementState;
@@ -59,7 +60,7 @@ impl FibonacciRetracement {
         )
     }
 
-    fn extend(&mut self, py: Python<'_>, close: PyReadonlyArray1<f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, close: AlignedArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
         let inner = &mut self.inner;
         let level_zero = &mut self.level_zero;

@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::indicators::CandleBeltHold as CandleBeltHoldState;
@@ -26,10 +27,10 @@ impl CandleBeltHold {
     fn extend(
         &mut self,
         py: Python<'_>,
-        o: PyReadonlyArray1<f64>,
-        h: PyReadonlyArray1<f64>,
-        l: PyReadonlyArray1<f64>,
-        c: PyReadonlyArray1<f64>,
+        o: AlignedArray1<f64>,
+        h: AlignedArray1<f64>,
+        l: AlignedArray1<f64>,
+        c: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (o, h, l, c) = (o.as_slice()?, h.as_slice()?, l.as_slice()?, c.as_slice()?);
         if o.len() != h.len() || o.len() != l.len() || o.len() != c.len() {

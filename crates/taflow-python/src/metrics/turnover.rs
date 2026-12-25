@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::Turnover as State, NanPolicy};
@@ -25,7 +25,7 @@ impl Turnover {
     }
 
     #[pyo3(name = "from_weights")]
-    fn load_weights(&mut self, py: Python<'_>, weights: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_weights(&mut self, py: Python<'_>, weights: AlignedArray1<'_, f64>) -> PyResult<()> {
         let weights = weights.as_slice()?;
         py.detach(|| self.inner.from_weights(weights))
             .map(|_| ())
@@ -36,7 +36,7 @@ impl Turnover {
         self.inner.append(weight).map_err(value_error)
     }
 
-    fn extend(&mut self, py: Python<'_>, weights: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, weights: AlignedArray1<'_, f64>) -> PyResult<()> {
         let weights = weights.as_slice()?;
         py.detach(|| self.inner.extend(weights))
             .map(|_| ())

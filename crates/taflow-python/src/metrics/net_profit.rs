@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::NetProfit as State, NanPolicy};
@@ -21,7 +21,7 @@ impl NetProfit {
     }
 
     #[pyo3(name = "from_pnl")]
-    fn load_pnl(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_pnl(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_pnl(values))
             .map(|_| ())
@@ -29,7 +29,7 @@ impl NetProfit {
     }
 
     #[pyo3(name = "from_trades")]
-    fn load_trades(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_trades(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.from_trades(values))
             .map(|_| ())
@@ -39,7 +39,7 @@ impl NetProfit {
     fn append(&mut self, value: f64) -> PyResult<Option<f64>> {
         self.inner.append(value).map_err(err)
     }
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let v = values.as_slice()?;
         py.detach(|| self.inner.extend(v)).map(|_| ()).map_err(err)
     }

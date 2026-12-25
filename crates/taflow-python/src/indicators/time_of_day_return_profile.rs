@@ -1,4 +1,5 @@
-use numpy::{ndarray::Array2, PyArray2, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::{ndarray::Array2, PyArray2};
 use pyo3::prelude::*;
 use taflow::indicators::TimeOfDayReturnProfile as State;
 
@@ -48,12 +49,12 @@ impl TimeOfDayReturnProfile {
     fn extend(
         &mut self,
         py: Python<'_>,
-        open: PyReadonlyArray1<f64>,
-        high: PyReadonlyArray1<f64>,
-        low: PyReadonlyArray1<f64>,
-        close: PyReadonlyArray1<f64>,
-        volume: PyReadonlyArray1<f64>,
-        timestamp: PyReadonlyArray1<i64>,
+        open: AlignedArray1<f64>,
+        high: AlignedArray1<f64>,
+        low: AlignedArray1<f64>,
+        close: AlignedArray1<f64>,
+        volume: AlignedArray1<f64>,
+        timestamp: AlignedArray1<i64>,
     ) -> PyResult<()> {
         let (open, high, low, close, volume, timestamp) = (
             open.as_slice()?,

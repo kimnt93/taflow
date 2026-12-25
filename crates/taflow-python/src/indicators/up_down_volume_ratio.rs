@@ -1,4 +1,5 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use crate::conversion::AlignedArray1;
+use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::UpDownVolumeRatio as State;
 #[pyclass]
@@ -24,8 +25,8 @@ impl UpDownVolumeRatio {
     fn extend(
         &mut self,
         py: Python<'_>,
-        advancing_volume: PyReadonlyArray1<f64>,
-        declining_volume: PyReadonlyArray1<f64>,
+        advancing_volume: AlignedArray1<f64>,
+        declining_volume: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (advancing_volume, declining_volume) =
             (advancing_volume.as_slice()?, declining_volume.as_slice()?);

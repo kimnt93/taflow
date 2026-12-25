@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow_metrics::{metrics::SharpeRatio as State, NanPolicy};
@@ -29,7 +29,7 @@ impl SharpeRatio {
     }
 
     #[pyo3(name = "from_returns")]
-    fn load_returns(&mut self, py: Python<'_>, returns: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_returns(&mut self, py: Python<'_>, returns: AlignedArray1<'_, f64>) -> PyResult<()> {
         let returns = returns.as_slice()?;
         py.detach(|| self.inner.from_returns(returns))
             .map(|_| ())
@@ -40,7 +40,7 @@ impl SharpeRatio {
     fn load_log_returns(
         &mut self,
         py: Python<'_>,
-        log_returns: PyReadonlyArray1<'_, f64>,
+        log_returns: AlignedArray1<'_, f64>,
     ) -> PyResult<()> {
         let log_returns = log_returns.as_slice()?;
         py.detach(|| self.inner.from_log_returns(log_returns))
@@ -49,7 +49,7 @@ impl SharpeRatio {
     }
 
     #[pyo3(name = "from_equity")]
-    fn load_equity(&mut self, py: Python<'_>, equity: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn load_equity(&mut self, py: Python<'_>, equity: AlignedArray1<'_, f64>) -> PyResult<()> {
         let equity = equity.as_slice()?;
         py.detach(|| self.inner.from_equity(equity))
             .map(|_| ())
@@ -60,7 +60,7 @@ impl SharpeRatio {
     fn load_pnl(
         &mut self,
         py: Python<'_>,
-        pnl: PyReadonlyArray1<'_, f64>,
+        pnl: AlignedArray1<'_, f64>,
         initial_capital: f64,
     ) -> PyResult<()> {
         let pnl = pnl.as_slice()?;
@@ -73,7 +73,7 @@ impl SharpeRatio {
         self.inner.append(value).map_err(value_error)
     }
 
-    fn extend(&mut self, py: Python<'_>, values: PyReadonlyArray1<'_, f64>) -> PyResult<()> {
+    fn extend(&mut self, py: Python<'_>, values: AlignedArray1<'_, f64>) -> PyResult<()> {
         let values = values.as_slice()?;
         py.detach(|| self.inner.extend(values))
             .map(|_| ())
