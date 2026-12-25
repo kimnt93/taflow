@@ -4,6 +4,22 @@ use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
 
+/// An index, or NaN for `usize::MAX`: the window holds a NaN.
+#[derive(IntoPyObject)]
+enum Index {
+    Bar(usize),
+    Missing(f64),
+}
+
+impl From<usize> for Index {
+    fn from(index: usize) -> Self {
+        match index {
+            usize::MAX => Self::Missing(f64::NAN),
+            bar => Self::Bar(bar),
+        }
+    }
+}
+
 #[pyclass]
 pub struct RollingMinMaxIndex {
     inner: taflow::indicators::RollingMinMaxIndex,
@@ -24,11 +40,10 @@ impl RollingMinMaxIndex {
         })
     }
 
-    fn append(&mut self, input: f64) -> (usize, usize) {
-        let value = self.inner.append(input);
-        self.minimums.push(value.minimum as f64);
-        self.maximums.push(value.maximum as f64);
-        (value.minimum, value.maximum)
+    fn append(&mut self, input: f64) -> Option<(Index, Index)> {
+        self.inner
+            .extend_slices_into(&[input], &mut self.minimums, &mut self.maximums);
+        self.value()
     }
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
@@ -50,10 +65,10 @@ impl RollingMinMaxIndex {
     }
 
     #[getter]
-    fn value(&self) -> Option<(usize, usize)> {
+    fn value(&self) -> Option<(Index, Index)> {
         self.inner
             .value()
-            .map(|value| (value.minimum, value.maximum))
+            .map(|value| (value.minimum.into(), value.maximum.into()))
     }
 
     fn reset(&mut self) {

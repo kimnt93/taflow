@@ -8,7 +8,10 @@ use crate::error::{TaError, TaResult};
 use crate::indicators::{RollingMaximum, RollingMinimum};
 use crate::ma_type::MaType;
 
-use crate::stream::{moving_average_dispatcher::MovingAverageDispatcher, StreamingIndicator};
+use crate::stream::{
+    moving_average_dispatcher::MovingAverageDispatcher, rolling_extrema::holds_nan,
+    StreamingIndicator,
+};
 
 /// One aligned slow %K and slow %D observation.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,7 +24,17 @@ pub struct StochasticOscillatorValue {
     pub slowd: f64,
 }
 
+/// The output while the extrema or the averages have no value after a NaN.
+const MISSING: StochasticOscillatorValue = StochasticOscillatorValue {
+    slowk: f64::NAN,
+    slowd: f64::NAN,
+};
+
 /// Incremental STOCH with amortized constant work per bar.
+///
+/// Both outputs are NaN while the window holds a NaN in high or in low. The
+/// moving averages start again after it, so no output mixes bars from before
+/// and after the gap.
 /// Persistent Rust state or aligned output type for `StochasticOscillator`.
 ///
 /// The state consumes chronological inputs causally, preserves warm-up
@@ -31,6 +44,9 @@ pub struct StochasticOscillator {
     lowest: RollingMinimum,
     slowk: MovingAverageDispatcher,
     slowd: MovingAverageDispatcher,
+    lookback: usize,
+    /// The last full window held a NaN.
+    gap: bool,
     value: Option<StochasticOscillatorValue>,
 }
 
@@ -48,31 +64,51 @@ impl StochasticOscillator {
             lowest: RollingMinimum::new(fastk_period)?,
             slowk: MovingAverageDispatcher::new(slowk_period, slowk_matype)?,
             slowd: MovingAverageDispatcher::new(slowd_period, slowd_matype)?,
+            lookback: (fastk_period - 1)
+                .saturating_add(slowk_matype.lookback(slowk_period))
+                .saturating_add(slowd_matype.lookback(slowd_period)),
+            gap: false,
             value: None,
         })
     }
 
+    #[inline]
+    fn fast_k(highest: f64, lowest: f64, close: f64) -> f64 {
+        let divisor = (highest - lowest) / 100.0;
+        if divisor.abs() >= 1.0e-14 {
+            (close - lowest) / divisor
+        } else {
+            0.0
+        }
+    }
+
+    /// Starts the averages again with the first window after a NaN.
+    #[inline]
+    fn restart_after_gap(&mut self) {
+        if self.gap {
+            self.gap = false;
+            self.slowk.reset();
+            self.slowd.reset();
+        }
+    }
+
     /// Appends one high, low, and close bar.
     pub fn append(&mut self, high: f64, low: f64, close: f64) -> Option<StochasticOscillatorValue> {
-        let fastk =
-            self.highest
-                .append(high)
-                .zip(self.lowest.append(low))
-                .map(|(highest, lowest)| {
-                    let divisor = (highest - lowest) / 100.0;
-                    if divisor.abs() >= 1.0e-14 {
-                        (close - lowest) / divisor
-                    } else {
-                        0.0
-                    }
-                });
-        self.value = fastk
-            .and_then(|fastk| self.slowk.append(fastk))
-            .and_then(|slowk| {
-                self.slowd
-                    .append(slowk)
-                    .map(|slowd| StochasticOscillatorValue { slowk, slowd })
-            });
+        let (highest, lowest) = self.highest.append(high).zip(self.lowest.append(low))?;
+        let value = if highest.is_nan() || lowest.is_nan() {
+            self.gap = true;
+            None
+        } else {
+            self.restart_after_gap();
+            self.slowk
+                .append(Self::fast_k(highest, lowest, close))
+                .and_then(|slowk| {
+                    self.slowd
+                        .append(slowk)
+                        .map(|slowd| StochasticOscillatorValue { slowk, slowd })
+                })
+        };
+        self.value = (self.highest.count() > self.lookback).then(|| value.unwrap_or(MISSING));
         self.value
     }
 
@@ -114,43 +150,59 @@ impl StochasticOscillator {
 
         // Bars before the fast %K window fills emit NaN and feed nothing.
         let unwarmed = (period - 1).saturating_sub(consumed).min(n);
-        // Fast %K in place over the extrema buffer; the warmed bars are then a
-        // contiguous slice.
-        for index in unwarmed..n {
-            let high_extreme = highest[index];
-            let low_extreme = lowest[index];
-            let divisor = (high_extreme - low_extreme) / 100.0;
-            highest[index] = if divisor.abs() >= 1.0e-14 {
-                (close[index] - low_extreme) / divisor
+        slowk_out.resize(slowk_out.len() + unwarmed, f64::NAN);
+        slowd_out.resize(slowd_out.len() + unwarmed, f64::NAN);
+
+        let gaps = holds_nan(&highest[unwarmed..]) || holds_nan(&lowest[unwarmed..]);
+        let is_gap =
+            |highest: &[f64], index: usize| highest[index].is_nan() || lowest[index].is_nan();
+        let mut start = unwarmed;
+        while start < n {
+            if gaps && is_gap(&highest, start) {
+                self.gap = true;
+                slowk_out.push(f64::NAN);
+                slowd_out.push(f64::NAN);
+                start += 1;
+                continue;
+            }
+            let end = if gaps {
+                (start..n)
+                    .find(|&index| is_gap(&highest, index))
+                    .unwrap_or(n)
             } else {
-                0.0
+                n
             };
+            // Fast %K in place over the extrema buffer.
+            let bars = lowest[start..end].iter().zip(&close[start..end]);
+            for (slot, (&lowest, &close)) in highest[start..end].iter_mut().zip(bars) {
+                *slot = Self::fast_k(*slot, lowest, close);
+            }
+            self.average_into(&highest[start..end], slowk_out, slowd_out);
+            start = end;
         }
-        let fastk = &highest[unwarmed..];
-
-        // Slow %K straight into its output cache, then slow %D over the warmed
-        // slow %K values only — exactly the `and_then` chain `append` walks.
-        // Neither stage needs a temporary buffer.
-        let slowk_start = slowk_out.len();
-        slowk_out.resize(slowk_start + unwarmed, f64::NAN);
-        let slowk_unwarmed = Self::drive_until_warm(&mut self.slowk, fastk, slowk_out);
-        let warmed_slowk = slowk_start + unwarmed + slowk_unwarmed;
-        slowd_out.resize(slowd_out.len() + unwarmed + slowk_unwarmed, f64::NAN);
-        let slowd_unwarmed =
-            Self::drive_until_warm(&mut self.slowd, &slowk_out[warmed_slowk..], slowd_out);
-
-        // A bar is emitted only once BOTH stages are warm, matching the
-        // `and_then` chain: slow %K is NaN too while slow %D still warms.
-        let emitted = unwarmed + slowk_unwarmed + slowd_unwarmed;
-        debug_assert!(emitted <= n);
-        slowk_out[warmed_slowk..warmed_slowk + slowd_unwarmed].fill(f64::NAN);
         if n != 0 {
-            self.value = (emitted < n).then(|| StochasticOscillatorValue {
+            self.value = (consumed + n > self.lookback).then(|| StochasticOscillatorValue {
                 slowk: slowk_out[slowk_out.len() - 1],
                 slowd: slowd_out[slowd_out.len() - 1],
             });
         }
         Ok(())
+    }
+
+    /// Slow %K straight into its output cache, then slow %D over the warmed
+    /// slow %K values only — exactly the `and_then` chain [`Self::append`]
+    /// walks. Neither stage needs a temporary buffer.
+    fn average_into(&mut self, fastk: &[f64], slowk_out: &mut Vec<f64>, slowd_out: &mut Vec<f64>) {
+        self.restart_after_gap();
+        let start = slowk_out.len();
+        let slowk_unwarmed = Self::drive_until_warm(&mut self.slowk, fastk, slowk_out);
+        let warmed_slowk = start + slowk_unwarmed;
+        slowd_out.resize(slowd_out.len() + slowk_unwarmed, f64::NAN);
+        let slowd_unwarmed =
+            Self::drive_until_warm(&mut self.slowd, &slowk_out[warmed_slowk..], slowd_out);
+        // A bar is emitted only once BOTH stages are warm, matching the
+        // `and_then` chain: slow %K is NaN too while slow %D still warms.
+        slowk_out[warmed_slowk..warmed_slowk + slowd_unwarmed].fill(f64::NAN);
     }
 
     /// Feeds `inputs` through `state`, appending one `f64` per bar, and returns
@@ -199,6 +251,7 @@ impl StochasticOscillator {
         self.lowest.reset();
         self.slowk.reset();
         self.slowd.reset();
+        self.gap = false;
         self.value = None;
     }
 }

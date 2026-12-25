@@ -39,3 +39,23 @@ fn bulk_matches_scalar_and_preserves_continuation() {
     );
     assert_eq!(bulk.value(), scalar.value());
 }
+
+#[test]
+fn a_window_with_a_nan_has_no_index() {
+    let input = [2.0, 1.0, f64::NAN, 3.0, 3.0, 5.0];
+    let (mut minimum, mut maximum) = (Vec::new(), Vec::new());
+    let mut bulk = RollingMinMaxIndex::new(2).unwrap();
+    bulk.extend_slices_into(&input[..4], &mut minimum, &mut maximum);
+    let none = bulk.value().unwrap();
+    assert_eq!((none.minimum, none.maximum), (usize::MAX, usize::MAX));
+    bulk.extend_slices_into(&input[4..], &mut minimum, &mut maximum);
+
+    let mut scalar = RollingMinMaxIndex::new(2).unwrap();
+    let ticks = input.map(|value| scalar.append(value));
+    assert_eq!(ticks[3], none);
+    assert_eq!((ticks[4].minimum, ticks[4].maximum), (3, 3));
+    assert_eq!(bulk.value(), scalar.value());
+    assert!(minimum[2].is_nan() && minimum[3].is_nan());
+    assert!(maximum[2].is_nan() && maximum[3].is_nan());
+    assert_eq!((minimum[5], maximum[5]), (4.0, 5.0));
+}

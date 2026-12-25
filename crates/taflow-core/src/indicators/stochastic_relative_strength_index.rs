@@ -21,6 +21,9 @@ pub struct StochasticRelativeStrengthIndexValue {
 }
 
 /// Incremental STOCHRSI state.
+///
+/// The RSI is NaN for good after a NaN or an infinity in the input, and so are
+/// both outputs, until [`Self::reset`].
 /// Persistent Rust state or aligned output type for `StochasticRelativeStrengthIndex`.
 ///
 /// The state consumes chronological inputs causally, preserves warm-up

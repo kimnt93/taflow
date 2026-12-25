@@ -1,6 +1,10 @@
 use crate::error::TaResult;
 use crate::stream::rolling_extrema::{tracked_index_rescan_into, MonotonicArgmax, MonotonicArgmin};
 
+/// Bars of the lowest and the highest value of the window.
+///
+/// Both are 0 during warm-up, and `usize::MAX`, which means "no index", while
+/// the window holds a NaN. The histories hold NaN there.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RollingMinMaxIndexValue {
     pub minimum: usize,
@@ -14,6 +18,15 @@ pub struct RollingMinMaxIndex {
     value: Option<RollingMinMaxIndexValue>,
 }
 
+/// An index as the public value holds it, which has no NaN.
+fn whole(index: f64) -> usize {
+    if index.is_nan() {
+        usize::MAX
+    } else {
+        index as usize
+    }
+}
+
 impl RollingMinMaxIndex {
     pub fn new(period: usize) -> TaResult<Self> {
         Ok(Self {
@@ -24,9 +37,21 @@ impl RollingMinMaxIndex {
     }
 
     pub fn append(&mut self, input: f64) -> RollingMinMaxIndexValue {
+        let (minimum, maximum) = self.step(input);
+        self.store(minimum, maximum)
+    }
+
+    fn step(&mut self, input: f64) -> (f64, f64) {
+        (
+            self.minimum.append(input).unwrap_or(0.0),
+            self.maximum.append(input).unwrap_or(0.0),
+        )
+    }
+
+    fn store(&mut self, minimum: f64, maximum: f64) -> RollingMinMaxIndexValue {
         let value = RollingMinMaxIndexValue {
-            minimum: self.minimum.append(input).unwrap_or(0),
-            maximum: self.maximum.append(input).unwrap_or(0),
+            minimum: whole(minimum),
+            maximum: whole(maximum),
         };
         self.value = Some(value);
         value
@@ -50,15 +75,23 @@ impl RollingMinMaxIndex {
                 tracked_index_rescan_into::<true>(inputs, period, &mut max_out[max_start..]);
             self.minimum.rebuild_from_full_run(inputs, minimum);
             self.maximum.rebuild_from_full_run(inputs, maximum);
-            self.value = Some(RollingMinMaxIndexValue { minimum, maximum });
+            self.store(
+                *min_out.last().expect("at least one warmed bar"),
+                *max_out.last().expect("at least one warmed bar"),
+            );
             return;
         }
         min_out.reserve(inputs.len());
         max_out.reserve(inputs.len());
+        let mut last = None;
         for &input in inputs {
-            let value = self.append(input);
-            min_out.push(value.minimum as f64);
-            max_out.push(value.maximum as f64);
+            let (minimum, maximum) = self.step(input);
+            min_out.push(minimum);
+            max_out.push(maximum);
+            last = Some((minimum, maximum));
+        }
+        if let Some((minimum, maximum)) = last {
+            self.store(minimum, maximum);
         }
     }
 

@@ -20,7 +20,17 @@ pub struct FastStochasticOscillatorValue {
     pub fastd: f64,
 }
 
+/// The output while the extrema or the averages have no value after a NaN.
+const MISSING: FastStochasticOscillatorValue = FastStochasticOscillatorValue {
+    fastk: f64::NAN,
+    fastd: f64::NAN,
+};
+
 /// Incremental STOCHF with amortized constant work per bar.
+///
+/// Both outputs are NaN while the window holds a NaN in high or in low. The
+/// moving average starts again after it, so no output mixes bars from before
+/// and after the gap.
 /// Persistent Rust state or aligned output type for `FastStochasticOscillator`.
 ///
 /// The state consumes chronological inputs causally, preserves warm-up
@@ -29,6 +39,9 @@ pub struct FastStochasticOscillator {
     highest: RollingMaximum,
     lowest: RollingMinimum,
     fastd: MovingAverageDispatcher,
+    lookback: usize,
+    /// The last full window held a NaN.
+    gap: bool,
     value: Option<FastStochasticOscillatorValue>,
 }
 
@@ -39,8 +52,44 @@ impl FastStochasticOscillator {
             highest: RollingMaximum::new(fastk_period)?,
             lowest: RollingMinimum::new(fastk_period)?,
             fastd: MovingAverageDispatcher::new(fastd_period, fastd_matype)?,
+            lookback: (fastk_period - 1).saturating_add(fastd_matype.lookback(fastd_period)),
+            gap: false,
             value: None,
         })
+    }
+
+    #[inline]
+    fn fast_k(highest: f64, lowest: f64, close: f64) -> f64 {
+        let divisor = (highest - lowest) / 100.0;
+        if divisor.abs() >= 1.0e-14 {
+            (close - lowest) / divisor
+        } else {
+            0.0
+        }
+    }
+
+    /// Feeds the average with the fast %K of one full window.
+    ///
+    /// It starts again with the first window after a NaN.
+    #[inline(always)]
+    fn average(
+        &mut self,
+        highest: f64,
+        lowest: f64,
+        close: f64,
+    ) -> Option<FastStochasticOscillatorValue> {
+        if highest.is_nan() || lowest.is_nan() {
+            self.gap = true;
+            return None;
+        }
+        if self.gap {
+            self.gap = false;
+            self.fastd.reset();
+        }
+        let fastk = Self::fast_k(highest, lowest, close);
+        self.fastd
+            .append(fastk)
+            .map(|fastd| FastStochasticOscillatorValue { fastk, fastd })
     }
 
     /// Appends one high, low, and close bar.
@@ -52,19 +101,10 @@ impl FastStochasticOscillator {
     ) -> Option<FastStochasticOscillatorValue> {
         let highest = self.highest.append(high);
         let lowest = self.lowest.append(low);
-        let fastk = highest.zip(lowest).map(|(highest, lowest)| {
-            let divisor = (highest - lowest) / 100.0;
-            if divisor.abs() >= 1.0e-14 {
-                (close - lowest) / divisor
-            } else {
-                0.0
-            }
-        });
-        self.value = fastk.and_then(|fastk| {
-            self.fastd
-                .append(fastk)
-                .map(|fastd| FastStochasticOscillatorValue { fastk, fastd })
-        });
+        let value = highest
+            .zip(lowest)
+            .and_then(|(highest, lowest)| self.average(highest, lowest, close));
+        self.value = (self.highest.count() > self.lookback).then(|| value.unwrap_or(MISSING));
         self.value
     }
 
@@ -99,25 +139,13 @@ impl FastStochasticOscillator {
             }
             let highest = fastk_out[fastk_start + index];
             let lowest = fastd_out[fastd_start + index];
-            let divisor = (highest - lowest) / 100.0;
-            let fastk = if divisor.abs() >= 1.0e-14 {
-                (close[index] - lowest) / divisor
-            } else {
-                0.0
-            };
-            self.value = self
-                .fastd
-                .append(fastk)
-                .map(|fastd| FastStochasticOscillatorValue { fastk, fastd });
-            match self.value {
-                Some(value) => {
-                    fastk_out[fastk_start + index] = value.fastk;
-                    fastd_out[fastd_start + index] = value.fastd;
-                }
-                None => {
-                    fastk_out[fastk_start + index] = f64::NAN;
-                    fastd_out[fastd_start + index] = f64::NAN;
-                }
+            let value = self
+                .average(highest, lowest, close[index])
+                .unwrap_or(MISSING);
+            fastk_out[fastk_start + index] = value.fastk;
+            fastd_out[fastd_start + index] = value.fastd;
+            if consumed + index >= self.lookback {
+                self.value = Some(value);
             }
         }
         Ok(())
@@ -133,6 +161,7 @@ impl FastStochasticOscillator {
         self.highest.reset();
         self.lowest.reset();
         self.fastd.reset();
+        self.gap = false;
         self.value = None;
     }
 }

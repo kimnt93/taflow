@@ -1,6 +1,13 @@
 //! Rolling extrema and rolling extremum-index streaming states.
+//!
+//! One rule for missing data: a window that holds a NaN has the extremum NaN,
+//! and the extremum is right again when the NaN has left. A NaN empties the
+//! deque and is its front until it leaves: it compares false with everything, so
+//! no later value removes it. [`MonotonicMax::append`] and [`MonotonicMin::append`]
+//! do not empty it, for the indicators that have their own answer to a NaN.
 
 use std::collections::VecDeque;
+use std::ops::Range;
 
 use crate::error::TaResult;
 
@@ -10,6 +17,45 @@ use super::invalid_period;
 use super::StreamingIndicator;
 #[cfg(test)]
 use crate::indicators::{RollingMinMax, RollingMinMaxIndex, RollingMinMaxIndexValue};
+
+/// Whether a slice holds a NaN.
+///
+/// A NaN makes every sum it is part of NaN, and adding in lanes is the cheapest
+/// pass over clean data. Infinities of both signs do the same to a sum, so each
+/// value is looked at before the answer is yes.
+#[inline]
+pub(crate) fn holds_nan(input: &[f64]) -> bool {
+    const LANES: usize = 16;
+    input.chunks(1024).any(|chunk| {
+        let mut sums = [0.0_f64; LANES];
+        let (groups, rest) = chunk.as_chunks::<LANES>();
+        for group in groups {
+            for (sum, value) in sums.iter_mut().zip(group) {
+                *sum += value;
+            }
+        }
+        let total = sums.iter().chain(rest).sum::<f64>();
+        total.is_nan() && chunk.iter().any(|value| value.is_nan())
+    })
+}
+
+/// The stretches between the NaNs of `input` that fill at least one window.
+///
+/// Every window without a NaN lies in exactly one of them.
+pub(crate) fn runs_without_nan(
+    input: &[f64],
+    period: usize,
+) -> impl Iterator<Item = Range<usize>> + '_ {
+    let mut next = 0;
+    input
+        .split(|value| value.is_nan())
+        .map(move |run| {
+            let start = next;
+            next = start + run.len() + 1;
+            start..start + run.len()
+        })
+        .filter(move |run| run.len() >= period)
+}
 
 /// Single-sided monotonic deque tracking the rolling maximum.
 ///
@@ -61,17 +107,34 @@ impl MonotonicMax {
         self.append_indexed(input).map(|(_, value)| value)
     }
 
+    /// Like [`Self::append_indexed`], but the maximum of a window that holds a
+    /// NaN is NaN. A state must be fed by one of the two for all its life.
+    #[inline]
+    pub(crate) fn append_indexed_or_nan(&mut self, input: f64) -> Option<(usize, f64)> {
+        if input.is_nan() {
+            self.deque.clear();
+        }
+        self.append_indexed(input)
+    }
+
+    pub(crate) fn append_or_nan(&mut self, input: f64) -> Option<f64> {
+        self.append_indexed_or_nan(input).map(|(_, value)| value)
+    }
+
     /// Rebuilds the exact post-run deque state from a full from-empty input.
     ///
-    /// The deque contents after consuming `inputs` depend only on the last
-    /// `period` observations, so replaying that tail reproduces the state a
-    /// pure `append` run would have left, bit for bit.
+    /// The deque contents after [`Self::append_or_nan`] on `inputs` depend only
+    /// on the last `period` observations, so replaying that tail reproduces the
+    /// state such a run would have left, bit for bit.
     pub(crate) fn rebuild_from_full_run(&mut self, inputs: &[f64]) {
         debug_assert_eq!(self.index, 0);
         debug_assert!(self.deque.is_empty());
         let start = inputs.len().saturating_sub(self.period);
         for (offset, &value) in inputs[start..].iter().enumerate() {
             let index = start + offset;
+            if value.is_nan() {
+                self.deque.clear();
+            }
             while self.deque.back().is_some_and(|&(_, v)| v <= value) {
                 self.deque.pop_back();
             }
@@ -135,6 +198,20 @@ impl MonotonicMin {
         self.append_indexed(input).map(|(_, value)| value)
     }
 
+    /// Like [`Self::append_indexed`], but the minimum of a window that holds a
+    /// NaN is NaN. A state must be fed by one of the two for all its life.
+    #[inline]
+    pub(crate) fn append_indexed_or_nan(&mut self, input: f64) -> Option<(usize, f64)> {
+        if input.is_nan() {
+            self.deque.clear();
+        }
+        self.append_indexed(input)
+    }
+
+    pub(crate) fn append_or_nan(&mut self, input: f64) -> Option<f64> {
+        self.append_indexed_or_nan(input).map(|(_, value)| value)
+    }
+
     /// See [`MonotonicMax::rebuild_from_full_run`].
     pub(crate) fn rebuild_from_full_run(&mut self, inputs: &[f64]) {
         debug_assert_eq!(self.index, 0);
@@ -142,6 +219,9 @@ impl MonotonicMin {
         let start = inputs.len().saturating_sub(self.period);
         for (offset, &value) in inputs[start..].iter().enumerate() {
             let index = start + offset;
+            if value.is_nan() {
+                self.deque.clear();
+            }
             while self.deque.back().is_some_and(|&(_, v)| v >= value) {
                 self.deque.pop_back();
             }
@@ -180,15 +260,11 @@ impl RollingExtrema {
         self.maximum.count()
     }
 
-    pub(crate) fn append_indexed(&mut self, input: f64) -> Option<((usize, f64), (usize, f64))> {
-        let maximum = self.maximum.append_indexed(input);
-        let minimum = self.minimum.append_indexed(input);
-        maximum.zip(minimum)
-    }
-
+    /// Returns the maximum and the minimum, both NaN while the window holds one.
     pub(crate) fn append(&mut self, input: f64) -> Option<(f64, f64)> {
-        self.append_indexed(input)
-            .map(|(maximum, minimum)| (maximum.1, minimum.1))
+        let maximum = self.maximum.append_or_nan(input);
+        let minimum = self.minimum.append_or_nan(input);
+        maximum.zip(minimum)
     }
 
     /// See [`MonotonicMax::rebuild_from_full_run`].
@@ -247,24 +323,37 @@ impl MonotonicArgmax {
     /// The strict-pop deque contents depend only on the last `period`
     /// observations (an entry survives iff no later in-window value is
     /// strictly greater), so replaying that tail reproduces them bit for bit.
-    pub(crate) fn rebuild_from_full_run(&mut self, inputs: &[f64], tracked_index: usize) {
+    pub(crate) fn rebuild_from_full_run(&mut self, inputs: &[f64], tracked: Option<usize>) {
         debug_assert_eq!(self.index, 0);
         debug_assert!(self.deque.is_empty());
         let start = inputs.len().saturating_sub(self.period);
         for (offset, &value) in inputs[start..].iter().enumerate() {
             let index = start + offset;
+            if value.is_nan() {
+                self.deque.clear();
+            }
             while self.deque.back().is_some_and(|&(_, v)| v < value) {
                 self.deque.pop_back();
             }
             self.deque.push_back((index, value));
         }
         self.index = inputs.len();
-        self.tracked = Some((tracked_index, inputs[tracked_index]));
+        // Without an index the last window holds a NaN: the front of the deque.
+        self.tracked = tracked
+            .map(|index| (index, inputs[index]))
+            .or(self.deque.front().copied());
     }
 
-    /// Appends one value; `Some(index)` once the window is full.
-    pub(crate) fn append(&mut self, input: f64) -> Option<usize> {
+    /// Appends one value; the index once the window is full, as `f64` because
+    /// it is NaN while the window holds a NaN.
+    pub(crate) fn append(&mut self, input: f64) -> Option<f64> {
         let index = self.index;
+        if input.is_nan() {
+            // It keeps the index until it leaves. The window after it is then
+            // scanned like the first of all.
+            self.deque.clear();
+            self.tracked = Some((index, input));
+        }
         self.index += 1;
         // Strict pop: equal values stay, so the front is the earliest
         // maximizer (TA-Lib rescan uses `>`).
@@ -293,7 +382,8 @@ impl MonotonicArgmax {
                 self.tracked = self.deque.front().copied();
             }
         }
-        self.tracked.map(|(i, _)| i)
+        self.tracked
+            .map(|(i, value)| if value.is_nan() { value } else { i as f64 })
     }
 
     pub(crate) fn reset(&mut self) {
@@ -335,24 +425,37 @@ impl MonotonicArgmin {
     }
 
     /// See [`MonotonicArgmax::rebuild_from_full_run`].
-    pub(crate) fn rebuild_from_full_run(&mut self, inputs: &[f64], tracked_index: usize) {
+    pub(crate) fn rebuild_from_full_run(&mut self, inputs: &[f64], tracked: Option<usize>) {
         debug_assert_eq!(self.index, 0);
         debug_assert!(self.deque.is_empty());
         let start = inputs.len().saturating_sub(self.period);
         for (offset, &value) in inputs[start..].iter().enumerate() {
             let index = start + offset;
+            if value.is_nan() {
+                self.deque.clear();
+            }
             while self.deque.back().is_some_and(|&(_, v)| v > value) {
                 self.deque.pop_back();
             }
             self.deque.push_back((index, value));
         }
         self.index = inputs.len();
-        self.tracked = Some((tracked_index, inputs[tracked_index]));
+        // Without an index the last window holds a NaN: the front of the deque.
+        self.tracked = tracked
+            .map(|index| (index, inputs[index]))
+            .or(self.deque.front().copied());
     }
 
-    /// Appends one value; `Some(index)` once the window is full.
-    pub(crate) fn append(&mut self, input: f64) -> Option<usize> {
+    /// Appends one value; the index once the window is full, as `f64` because
+    /// it is NaN while the window holds a NaN.
+    pub(crate) fn append(&mut self, input: f64) -> Option<f64> {
         let index = self.index;
+        if input.is_nan() {
+            // It keeps the index until it leaves. The window after it is then
+            // scanned like the first of all.
+            self.deque.clear();
+            self.tracked = Some((index, input));
+        }
         self.index += 1;
         while self.deque.back().is_some_and(|&(_, value)| value > input) {
             self.deque.pop_back();
@@ -377,7 +480,8 @@ impl MonotonicArgmin {
                 self.tracked = self.deque.front().copied();
             }
         }
-        self.tracked.map(|(i, _)| i)
+        self.tracked
+            .map(|(i, value)| if value.is_nan() { value } else { i as f64 })
     }
 
     pub(crate) fn reset(&mut self) {
@@ -402,18 +506,48 @@ impl MonotonicArgmin {
 /// pass), and measures several times faster than carrying a monotonic deque
 /// through every bar.
 ///
+/// A window that holds a NaN gets NaN, and the first one after it is scanned
+/// like the first window of a series.
+///
 /// `out` must be the full-length output slice; warm-up entries are left
 /// untouched, so callers pre-fill them with TA-Lib's `0.0`. Returns the final
-/// tracked index, which seeds the streaming state's candidate.
+/// tracked index, which seeds the streaming state's candidate, or `None` when
+/// the last window holds a NaN.
 #[inline]
 pub(crate) fn tracked_index_rescan_into<const MAXIMUM: bool>(
     input: &[f64],
     period: usize,
     out: &mut [f64],
-) -> usize {
+) -> Option<usize> {
     debug_assert!(period >= 1);
     debug_assert!(input.len() >= period);
     debug_assert_eq!(out.len(), input.len());
+    if !holds_nan(input) {
+        return Some(tracked_index_of_run::<MAXIMUM>(input, period, 0, out));
+    }
+    out[period - 1..].fill(f64::NAN);
+    let mut tracked = None;
+    for run in runs_without_nan(input, period) {
+        let last = tracked_index_of_run::<MAXIMUM>(
+            &input[run.clone()],
+            period,
+            run.start,
+            &mut out[run.clone()],
+        );
+        tracked = (run.end == input.len()).then_some(last);
+    }
+    tracked
+}
+
+/// [`tracked_index_rescan_into`] for a stretch without a NaN that starts at the
+/// bar `first` of the series.
+#[inline]
+fn tracked_index_of_run<const MAXIMUM: bool>(
+    input: &[f64],
+    period: usize,
+    first: usize,
+    out: &mut [f64],
+) -> usize {
     // Strict form drives the rescan (earliest extremum wins); the non-strict
     // form drives the fast path (newest wins the tie).
     let replaces = |candidate: f64, best: f64| {
@@ -441,7 +575,7 @@ pub(crate) fn tracked_index_rescan_into<const MAXIMUM: bool>(
             best_index = offset + 1;
         }
     }
-    out[lookback] = best_index as f64;
+    out[lookback] = (first + best_index) as f64;
 
     for (trailing, today) in (1_usize..).zip(period..len) {
         let value = input[today];
@@ -458,9 +592,9 @@ pub(crate) fn tracked_index_rescan_into<const MAXIMUM: bool>(
             best = value;
             best_index = today;
         }
-        out[today] = best_index as f64;
+        out[today] = (first + best_index) as f64;
     }
-    best_index
+    first + best_index
 }
 
 #[cfg(test)]
@@ -655,8 +789,8 @@ mod tests {
                 for &value in &data {
                     let expected = reference.append(value);
                     let actual = RollingMinMaxIndexValue {
-                        maximum: argmax.append(value).unwrap_or(0),
-                        minimum: argmin.append(value).unwrap_or(0),
+                        maximum: argmax.append(value).unwrap_or(0.0) as usize,
+                        minimum: argmin.append(value).unwrap_or(0.0) as usize,
                     };
                     assert_eq!(expected, actual, "p={period} len={len}");
                 }

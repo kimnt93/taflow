@@ -23,9 +23,11 @@ impl RollingMidprice {
     }
 
     /// Appends one high/low pair and returns the latest value after warm-up.
+    ///
+    /// The value is NaN while the window holds a NaN in either input.
     pub fn append(&mut self, high: f64, low: f64) -> Option<f64> {
-        let maximum = self.highs.append(high);
-        let minimum = self.lows.append(low);
+        let maximum = self.highs.append_or_nan(high);
+        let minimum = self.lows.append_or_nan(low);
         self.value = maximum.zip(minimum).map(|(high, low)| (high + low) * 0.5);
         self.value
     }
