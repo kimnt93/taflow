@@ -37,7 +37,8 @@ impl TriangularMovingAverage {
             return Err(invalid_period("timeperiod", period, 1));
         }
         let (p1, p2) = if period % 2 == 1 {
-            let half = period.div_ceil(2);
+            // Not `div_ceil`: `usize::MAX` must wrap to 0, which the SMA refuses with an error.
+            let half = period.wrapping_add(1) / 2;
             (half, half)
         } else {
             (period / 2 + 1, period / 2)

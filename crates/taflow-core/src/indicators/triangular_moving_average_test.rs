@@ -1,5 +1,6 @@
 use super::triangular_moving_average::TriangularMovingAverage;
 use super::StreamingIndicator;
+use crate::error::TaError;
 
 fn assert_bits_equal(actual: &[f64], expected: &[f64]) {
     assert_eq!(actual.len(), expected.len());
@@ -50,4 +51,13 @@ fn scalar_bulk_chunks_continuation_and_reset_are_bitwise_invariant() {
             expected.last().map(|v| v.to_bits())
         );
     }
+}
+
+#[test]
+fn largest_period_is_an_invalid_parameter() {
+    let error = TriangularMovingAverage::new(usize::MAX).unwrap_err();
+    assert!(
+        matches!(&error, TaError::InvalidParameter { name: "capacity", value, .. } if value == "0"),
+        "{error}"
+    );
 }
