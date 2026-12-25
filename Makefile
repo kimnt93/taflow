@@ -10,8 +10,8 @@
 
 PYTHON        ?= python3
 MANIFEST      := crates/taflow-python/Cargo.toml
-# The Python versions that pyo3 0.23 supports; clippy needs one to configure it.
-PYO3_PYTHONS  := >=3.9,<3.14
+# The Python versions that taflow supports; clippy needs one to configure pyo3.
+PYO3_PYTHONS  := >=3.10
 # Local measurement only. Distributed wheels rely on multiversion runtime
 # dispatch instead, so target-cpu is never baked into a release build.
 NATIVE_FLAGS  := -C target-cpu=native

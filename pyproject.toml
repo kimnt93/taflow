@@ -1,12 +1,12 @@
 [build-system]
-requires = ["maturin>=1.0,<2.0"]
+requires = ["maturin>=1.2.3,<2.0"]
 build-backend = "maturin"
 
 [project]
 name = "taflow"
 version = "0.1.2"
 description = "Rust-powered batch and streaming technical analysis library"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 classifiers = [
     "Programming Language :: Rust",
@@ -14,7 +14,7 @@ classifiers = [
     "Topic :: Office/Business :: Financial",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
-dependencies = ["numpy>=1.20"]
+dependencies = ["numpy>=1.21.2"]
 
 [project.optional-dependencies]
 arrow = ["pyarrow>=12"]
@@ -24,16 +24,33 @@ adapters = ["pyarrow>=12", "polars>=0.20"]
 [dependency-groups]
 dev = [
     "empyrical-reloaded==0.5.12",
-    "maturin>=1.0,<2.0",
+    "maturin>=1.2.3,<2.0",
     "pandas>=2",
     "pandas-ta-classic",
     "polars>=0.20",
     "pyarrow>=12",
     "pytest>=8",
-    "quantstats==0.0.81; python_version >= '3.10'",
+    "quantstats==0.0.81",
     "smartmoneyconcepts>=0.0.27",
-    "ta-lib>=0.6",
+    # TA-Lib 0.8, the first with a wheel for Python 3.15, gives other outputs.
+    "ta-lib>=0.6; python_version < '3.15'",
     "wickra>=0.9.9",
+]
+
+# The first versions that work on Python 3.15. Older Pythons keep theirs.
+[tool.uv]
+constraint-dependencies = [
+    "bottleneck>=1.6.1; python_version >= '3.15'",
+    "contourpy>=1.4.0; python_version >= '3.15'",
+    "kiwisolver>=1.5.1; python_version >= '3.15'",
+    "llvmlite>=0.50.0; python_version >= '3.15'",
+    "matplotlib>=3.11.2; python_version >= '3.15'",
+    "numba>=0.68.1; python_version >= '3.15'",
+    "numpy>=2.5.2; python_version >= '3.15'",
+    "pandas>=3.0.6; python_version >= '3.15'",
+    "polars>=2.0.0; python_version >= '3.15'",
+    "pyarrow>=26.0.0; python_version >= '3.15'",
+    "scipy>=1.18.1; python_version >= '3.15'",
 ]
 
 [tool.maturin]

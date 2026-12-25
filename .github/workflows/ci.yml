@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.12.21"
+          version: "0.13.17"
           enable-cache: false
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
@@ -60,6 +60,7 @@ jobs:
               --extern taflow_metrics=target/debug/libtaflow_metrics.rlib
           done
 
+  # The branch rule of main asks for this name. The job tests more versions.
   python:
     name: Python 3.10 and 3.13
     runs-on: ubuntu-24.04
@@ -70,26 +71,28 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.12.21"
+          version: "0.13.17"
           enable-cache: false
       - name: Install Rust
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Install Python and the locked development dependencies
         run: |
-          uv python install 3.10 3.13
-          for version in 3.10 3.13; do
+          uv python install 3.10 3.13 3.14 3.15.3
+          for version in 3.10 3.13 3.14 3.15; do
             UV_PROJECT_ENVIRONMENT=".venv-$version" \
               uv sync --locked --no-install-project --python "$version"
           done
-      # Without abi3 a wheel fits one Python version, so one build makes both.
-      - name: Build the wheels
+      - name: Build the wheel
         run: |
           .venv-3.13/bin/maturin build --release --locked --out dist \
-            --interpreter .venv-3.10/bin/python .venv-3.13/bin/python
-      - name: Install the wheels
+            --interpreter .venv-3.13/bin/python
+      # abi3: every Python tests the same file.
+      - name: Install the wheel
         run: |
-          uv pip install --python .venv-3.10 --no-deps dist/taflow-*-cp310-*.whl
-          uv pip install --python .venv-3.13 --no-deps dist/taflow-*-cp313-*.whl
+          for version in 3.10 3.13 3.14 3.15; do
+            uv pip install --python ".venv-$version" --no-deps \
+              dist/taflow-*-cp310-abi3-*.whl
+          done
       - name: Test the wheel on Python 3.10
         run: &test |
           "$VENV/bin/python" - <<'PY'
@@ -99,10 +102,37 @@ jobs:
           PY
           # The job Rust compares the public Rust interface: it has the tools.
           "$VENV/bin/python" -m pytest -q --deselect \
-            tests/api/test_rust_interface.py::test_the_crate_keeps_the_public_interface
+            tests/api/test_rust_interface.py::test_the_crate_keeps_the_public_interface \
+            $LEFT_OUT
         env:
           VENV: .venv-3.10
       - name: Test the wheel on Python 3.13
         run: *test
         env:
           VENV: .venv-3.13
+      - name: Test the wheel on Python 3.14
+        run: *test
+        env:
+          VENV: .venv-3.14
+      # The locked TA-Lib has no wheel for Python 3.15. This names every test
+      # that needs it; one that is not named here fails for the missing module.
+      - name: Name the tests that need TA-Lib
+        run: |
+          {
+            echo "LEFT_OUT<<END"
+            echo "--ignore=tests/differential"
+            grep -lE '^(import|from) talib' tests/*_test.py | sed 's/^/--ignore=/'
+            # The registry of the reference libraries imports talib.
+            awk '/^def test_/ { name = $2; sub(/\(.*/, "", name) }
+              /^ +assert_registered_oracle_match\(/ {
+                print "--deselect=" FILENAME "::" name }' tests/*_test.py
+            echo "--deselect=tests/verification_registry_test.py"
+            golden=tests/api/test_golden_outputs.py
+            echo "--deselect=$golden::test_a_change_must_be_listed_and_stored"
+            echo "--deselect=$golden::test_the_generator_adds_a_class_and_keeps_the_rest"
+            echo "END"
+          } | tee -a "$GITHUB_ENV"
+      - name: Test the wheel on Python 3.15
+        run: *test
+        env:
+          VENV: .venv-3.15

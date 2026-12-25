@@ -56,7 +56,7 @@ or another C library.
 
 ## Install
 
-Python 3.9 or newer:
+Python 3.10 or newer:
 
 ```bash
 pip install "git+https://github.com/kimnt93/taflow"
