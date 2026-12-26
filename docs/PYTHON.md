@@ -65,16 +65,19 @@ text names the parameter, its value and the reason:
 import math
 from taflow import BollingerBands, SimpleMovingAverage
 
-for make in (
+errors = []
+for build in (
     lambda: SimpleMovingAverage(2**24 + 1),
     lambda: BollingerBands(5, deviations_up=math.nan),
 ):
     try:
-        make()
+        build()
     except ValueError as error:
-        print(error)
-# invalid parameter: timeperiod = 16777217 (must be <= 16777216)
-# invalid parameter: deviations_up = NaN (must not be NaN)
+        errors.append(str(error))
+assert errors == [
+    "invalid parameter: timeperiod = 16777217 (must be <= 16777216)",
+    "invalid parameter: deviations_up = NaN (must not be NaN)",
+]
 ```
 
 - A period or any other size is at most 16,777,216 (2^24).
