@@ -2,7 +2,7 @@ use crate::conversion::AlignedArray1;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::indicators::RollingCalmar as State;
+use taflow::indicators::{EquityBasis, RollingCalmar as State};
 #[pyclass]
 pub struct RollingCalmar {
     inner: State,
@@ -11,9 +11,17 @@ pub struct RollingCalmar {
 #[pymethods]
 impl RollingCalmar {
     #[new]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod, fraction=false))]
+    fn new(timeperiod: usize, fraction: bool) -> PyResult<Self> {
+        let basis = if fraction {
+            EquityBasis::Fraction
+        } else {
+            EquityBasis::Absolute
+        };
         Ok(Self {
-            inner: State::new(timeperiod).map_err(|e| PyValueError::new_err(e.to_string()))?,
+            inner: State::new(timeperiod)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?
+                .with_basis(basis),
             outputs: Vec::new(),
         })
     }
