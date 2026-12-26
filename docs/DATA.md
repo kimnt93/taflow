@@ -5,7 +5,7 @@ pass whatever container you already have, and it is converted once at the
 boundary. This page covers every accepted input form, every output form, and
 how to plug in a container TAFlow does not know about.
 
-All examples on this page are executed as part of the docs check.
+The docs check runs the examples on this page, except the adapter stub.
 
 ## Input: pass what you have
 
@@ -143,17 +143,30 @@ from taflow.op import RollingApply
 result = RollingApply(close, 20, lambda w: float(w.max() - w.min()))
 ```
 
-`SessionFlags` turns session identifiers (dates, session ids, anything that
-changes at a boundary) into the native boundary flags that session-aware
-indicators consume:
+`SessionFlags` turns session identifiers into the native boundary flags that
+session-aware indicators consume. The first bar is true, and every bar with another
+identifier than the one before:
 
 ```python
 from taflow.op import SessionFlags
 from taflow import Sessions
 
+frame["date"] = pd.date_range("2024-01-01", periods=len(frame), freq="h").normalize()
 flags = SessionFlags(frame["date"])
-high, low = Sessions().extend(new_session=flags, high=frame["high"], low=frame["low"]).compute()
+assert flags.sum() == frame["date"].nunique()
+_, high, low = Sessions().extend(new_session=flags, high=frame["high"], low=frame["low"]).compute()
 ```
+
+- An identifier is a number, or a date of a pandas or Polars column or of a NumPy
+  `datetime64` array. Text and a list of `datetime.date` raise an error: number them
+  first, such as with `pd.factorize(names)[0]`.
+- Integers are compared exactly, also those above 2^53. Other numbers are compared as
+  `float64`.
+- A missing identifier (`None`, NaN or a null) differs from every other one, also from
+  another missing one. `NaT` counts as one identifier of its own.
+- Integers beside a missing one are exact in a list, a NumPy array, and a pandas or
+  Polars column of 64-bit integers. An Arrow array with a null, and a pandas category,
+  are compared as `float64`, where 10^18 and 10^18 + 1 are equal.
 
 ## Cost
 
@@ -162,7 +175,7 @@ bar. It is invisible on a 100k-bar `extend` and only worth thinking about if
 you call `extend` with very small chunks in a tight loop. In that case,
 convert once yourself to a `float64` NumPy array and pass that.
 
-`compute()` copies the cached history once into a fresh array, so treat it as
+`compute()` copies the cached history into a fresh array on every call, so treat it as
 a snapshot: mutating the returned array does not affect the indicator.
 
 ## Related

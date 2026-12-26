@@ -31,7 +31,6 @@ SKIP_SNIPPETS = {
     "for tick in live_feed()": "requires a live feed",
     "feeds.items()": "requires a multi-symbol feed mapping",
     "per_symbol_arrays": "requires a multi-symbol feed mapping",
-    'frame["date"]': "requires a session/date column",
     "atr.extend(high_history": "API summary, not runnable",
     "MyContainer": "illustrative adapter stub",
 }
