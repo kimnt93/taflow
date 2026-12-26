@@ -169,6 +169,25 @@ fn a_still_excess_of_pnl_between_levels_has_no_deviation() {
     }
 }
 
+/// A bar that doubles or halves the capital has a P&L as large as the smaller
+/// capital. Its last place is not below that of this capital, and it says so.
+#[test]
+fn a_pnl_as_large_as_its_capital_may_be_between_two_levels() {
+    let growths = [1.0, 2.0, 1.0, 2.0, 0.5, -1.0, 2.0, 0.25, 1.0];
+    for first in [1.0, -0.5] {
+        for capital in [100.74, 102.96, 103.33, 105.55, 105.92] {
+            let (mut primary, mut benchmark) = (vec![capital], vec![capital]);
+            for (bar, growth) in growths.into_iter().cycle().take(50).enumerate() {
+                let growth = if bar == 0 { first } else { growth / 64.0 };
+                primary.push(primary[bar] * (1.0 + growth + 1.0 / 64.0));
+                benchmark.push(benchmark[bar] * (1.0 + growth));
+            }
+            let found = error_and_ratio(Some(capital), &steps_of(&primary), &steps_of(&benchmark));
+            assert_eq!(found, (Some(0.0), None), "{first} {capital}");
+        }
+    }
+}
+
 /// A P&L of 1 is as a level, and one with more digits than its capital is not.
 /// Only the side that is as a level has the error of a level.
 #[test]
@@ -260,4 +279,77 @@ fn a_move_beyond_the_errors_of_two_pairs_is_real() {
         assert_eq!(error.unwrap() > 0.0, is_real, "{epsilons}");
         assert_eq!(ratio.is_some(), is_real, "{epsilons}");
     }
+}
+
+/// How a test feeds a metric: the capital of a P&L, or none for an equity, the
+/// values that select the input, and those to append.
+type Fed<'a> = (Option<f64>, [&'a [f64]; 2], [&'a [f64]; 2]);
+
+/// Two sides that fall by 2% and by 1% on each bar, once as they are and once
+/// with a real move on a late bar. The first bar selects the input.
+///
+/// By then the capital is a small part of the sum of its levels. So the move of
+/// the equity is below the error that a P&L has there, and that of the P&L is
+/// above it.
+fn check_what_is_appended(is_real: impl Fn(Fed) -> bool) {
+    let capital = 1.0e9;
+    let side = |growth: f64, more: f64| {
+        let (mut levels, mut pnl) = (vec![capital], Vec::new());
+        for bar in 0..250 {
+            let more = if bar == 240 { more } else { 0.0 };
+            pnl.push(levels[bar] * (growth + more));
+            levels.push(levels[bar] + pnl[bar]);
+        }
+        (levels, pnl)
+    };
+    let (benchmark, benchmark_pnl) = side(-0.01, 0.0);
+    for (epsilons, of_pnl) in [(0.0, false), (0.0, true), (40.0, false), (400.0, true)] {
+        let (primary, primary_pnl) = side(-0.02, epsilons * f64::EPSILON);
+        let mut inputs = Vec::new();
+        if of_pnl {
+            // With digits of its own, and as the difference of two levels.
+            inputs.push((Some(capital), primary_pnl, benchmark_pnl.clone()));
+            inputs.push((Some(capital), steps_of(&primary), steps_of(&benchmark)));
+        } else {
+            inputs.push((None, primary, benchmark.clone()));
+        }
+        for (capital, primary, benchmark) in &inputs {
+            let first = if of_pnl { 1 } else { 2 };
+            let (primary, benchmark) = (primary.split_at(first), benchmark.split_at(first));
+            let fed = (*capital, [primary.0, benchmark.0], [primary.1, benchmark.1]);
+            assert_eq!(is_real(fed), epsilons > 0.0, "{epsilons} {capital:?}");
+        }
+    }
+}
+
+#[test]
+fn a_tracking_error_that_is_appended_has_the_error_of_its_input() {
+    check_what_is_appended(|(capital, [primary, benchmark], rest)| {
+        let mut metric = TrackingError::new(1.0, false, NanPolicy::Omit).unwrap();
+        match capital {
+            Some(capital) => metric.from_pnl(primary, benchmark, capital, capital),
+            None => metric.from_equity(primary, benchmark),
+        }
+        .unwrap();
+        for (primary, benchmark) in rest[0].iter().zip(rest[1]) {
+            metric.append(*primary, *benchmark).unwrap();
+        }
+        metric.value().unwrap() > 0.0
+    });
+}
+
+#[test]
+fn an_information_ratio_that_is_appended_has_the_error_of_its_input() {
+    check_what_is_appended(|(capital, [primary, benchmark], rest)| {
+        let mut metric = InformationRatio::new(1.0, false, NanPolicy::Omit).unwrap();
+        match capital {
+            Some(capital) => metric.from_pnl(primary, benchmark, capital, capital),
+            None => metric.from_equity(primary, benchmark),
+        }
+        .unwrap();
+        for (primary, benchmark) in rest[0].iter().zip(rest[1]) {
+            metric.append(*primary, *benchmark).unwrap();
+        }
+        metric.value().is_some()
+    });
 }
