@@ -58,8 +58,9 @@ np.isnan(out[:29]).all()          # True  — warm-up
 np.isnan(out[29])                 # False — first real value
 ```
 
-Use `value is None` to branch on warm-up in a live loop. After the warm-up,
-`value` can still be NaN: see below.
+In a live loop, `value is None` means that this bar has no value. Skip the bar and
+go on: for most classes that is the warm-up, but [some give `None`
+later](#none-after-the-warm-up). `value` can also be NaN: see below.
 
 ## NaN in the input
 
@@ -87,10 +88,22 @@ np.testing.assert_array_equal(
 )
 ```
 
-After the warm-up, `value` is NaN for a window with a NaN, not `None`. Six ratios
-give `None` for a bar whose observation is not finite, and NaN in `compute()`:
-`RollingConditionalValueAtRisk`, `RollingKellyCriterion`, `RollingOmegaRatio`,
-`RollingProfitFactor`, `RollingTreynorRatio` and `RollingValueAtRisk`.
+### `None` after the warm-up
+
+For most classes, `value` stays a number or NaN once it has had its first value.
+These give `None` again, and NaN in `compute()`:
+
+| Class | `value` is `None` |
+|---|---|
+| `KlingerVolumeOscillator` | from a NaN or an infinity in any input until `reset()` |
+| `RollingConditionalValueAtRisk`, `RollingKellyCriterion`, `RollingOmegaRatio`, `RollingProfitFactor`, `RollingTreynorRatio`, `RollingValueAtRisk` | on a bar whose input is NaN or infinite |
+| `RollingPairwiseBeta` | on a bar with a price that is NaN, infinite or not above 0, and on the next bar |
+| `RollingCalmar` and `RollingRecoveryFactor` with `basis="fraction"`, `RollingVarianceRatio` with `ratio_of="horizons"` | while the window holds a NaN or an infinity |
+| `OrnsteinUhlenbeckHalfLife` | while the window holds a NaN or an infinity, and on clean prices when they do not return to a mean |
+| `ZigZag` | on each bar that does not confirm a swing, so on most bars |
+
+A loop that waits for a value of `KlingerVolumeOscillator` after a NaN waits for
+ever: call `reset()` and feed it again.
 
 ## Backfill, then go live
 

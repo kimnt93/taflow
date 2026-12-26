@@ -164,7 +164,8 @@ fn bands(close: &[f64]) -> taflow::TaResult<()> {
 
 ## Warm-up and errors
 
-- `append` and `value` return `None` while a scalar state is warming up.
+- `append` and `value` return `None` while a scalar state is warming up. [Some
+  classes](STREAMING.md#none-after-the-warm-up) return `None` later too.
 - Bulk vectors contain `f64::NAN` at aligned warm-up positions.
 - A NaN in the window of an extremum gives `Some` with NaN, not `None`. The fields of
   `RollingMinMaxIndexValue` are of type `usize` and hold `usize::MAX` there.
