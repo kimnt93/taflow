@@ -42,12 +42,15 @@ def as_float64_series(values: Any, *, column: str | None = None) -> np.ndarray:
     return np.ascontiguousarray(array)
 
 
-def as_bool_series(values: Any, *, column: str | None = None) -> np.ndarray:
+def as_bool_series(
+    values: Any, *, column: str | None = None, nan_is_true: bool = True
+) -> np.ndarray:
     """Return a contiguous one-dimensional boolean array.
 
     Dataframes follow the same explicit-column rules as numeric series. This
     adapter performs shape normalization only; indicator semantics stay in
-    the native Rust state.
+    the native Rust state. A NaN is true, as numpy has it, unless
+    ``nan_is_true`` is false.
     """
 
     if hasattr(values, "columns"):
@@ -68,6 +71,10 @@ def as_bool_series(values: Any, *, column: str | None = None) -> np.ndarray:
         values = values.to_numpy()
 
     try:
+        if not nan_is_true:
+            values = np.asarray(values)
+            # Only a NaN is not equal to itself.
+            values = np.logical_and(values, values == values)
         array = np.asarray(values, dtype=np.bool_)
     except (TypeError, ValueError) as error:
         raise ValueError("input must be a boolean one-dimensional series") from error

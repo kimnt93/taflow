@@ -121,7 +121,7 @@ mod rogers_satchell;
 #[cfg(test)]
 mod rogers_satchell_test;
 
-pub use bars_since::BarsSince;
+pub use bars_since::{BarsSince, BeforeFirst};
 pub use entry_exit::EntryExit;
 pub use force_index::ForceIndex;
 pub use highest_since::HighestSince;
