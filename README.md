@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/indicators-393-blue" alt="393 indicators" />
   <img src="https://img.shields.io/badge/metrics-57-blue" alt="57 metrics" />
   <img src="https://img.shields.io/badge/TA--Lib_parity-161-blue" alt="161 TA-Lib functions" />
-  <img src="https://img.shields.io/badge/correctness-393%2F393_MATCH-brightgreen" alt="393/393 externally matched" />
+  <img src="https://img.shields.io/badge/correctness-328_library_%2B_65_formula-brightgreen" alt="328 classes match a function of a library, 65 a formula of this repository" />
   <img src="https://img.shields.io/badge/unsafe-zero-brightgreen" alt="zero unsafe" />
   <img src="https://img.shields.io/badge/C_deps-zero-orange" alt="zero C dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT" />
@@ -38,16 +38,18 @@ or another C library.
 - First-class Rust crate and native-backed Python package.
 - Configuration-only constructors: create state first, then ingest data with
   bulk `extend` methods or scalar `append`.
-- Persistent, bounded Rust state with O(1) scalar updates where the formula
-  permits it.
+- Persistent Rust state with O(1) scalar updates where the formula permits it.
+  [Streaming](docs/STREAMING.md#cost) names the classes whose time or memory grows,
+  and with what.
 - Optimized bulk kernels that leave the same state as chronological scalar
   replay.
 - Bitwise chunk invariance across cold bulk, chunked continuation, scalar
   continuation, and reset/replay.
 - `None` during scalar warm-up and aligned `NaN` values in bulk histories.
 - Typed Rust value structs and Python tuples for multi-output indicators.
-- 393/393 external correctness matches against TA-Lib, Wickra,
-  pandas-ta-classic, NumPy, or Smart Money Concepts.
+- All 393 classes match their reference: 316 match TA-Lib, Wickra,
+  pandas-ta-classic, or Smart Money Concepts, 12 match a function of NumPy, and 65
+  match a formula that is written in this repository.
 - NumPy, Python list, pandas, Polars, and Arrow inputs at the Python boundary.
 - Causal Python indicator graphs through `TAPipeline`.
 - Persistent strategy and portfolio metrics, including `MetricPipeline`.
@@ -177,7 +179,7 @@ metric as the sole owner of its numerical state.
 
 | Evaluation | Indicator classes | Metric classes |
 |---|---|---|
-| Correctness | [External-oracle results for all 393 indicator classes](verify/CORRECTNESS.md) | [External-oracle results for all 57 metric classes](verify/metrics/CORRECTNESS.md) |
+| Correctness | [Results against a library or a formula for all 393 indicator classes](verify/CORRECTNESS.md) | [Results against a reference for all 57 metric classes](verify/metrics/CORRECTNESS.md) |
 | Benchmark | [Correctness-gated indicator timings](verify/BENCHMARK.md) | [Correctness-gated metric timings](verify/metrics/BENCHMARK.md) |
 | Performance | [Kernel design, runtime dispatch, and optimization decisions](docs/PERFORMANCE.md) | Native persistent states and `MetricPipeline` fan-out are covered by the metric benchmark report |
 
