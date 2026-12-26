@@ -182,7 +182,8 @@ tick["macd"]            # float for this bar
 `append` takes a mapping with a value for every field that an output needs and
 returns a dict of the current output values. A source that no output needs may be
 missing. This is the live path: the time for a bar does not grow with the history
-the graph has seen.
+the graph has seen, unless a node keeps [zones or bins without a
+limit](STREAMING.md#zone-lists).
 
 `extend` is a loop of `append` over the `float64` columns — verified bitwise —
 so you can backfill with `extend` and then continue with `append` and get the
