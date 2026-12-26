@@ -15,8 +15,9 @@ per-function work list is
 
 Three properties are asserted on every verification run, for all 393 indicators:
 
-1. **Batch matches the oracle** — TA-Lib for the 161 TA-Lib functions, pandas
-   for the rolling and EWM operators.
+1. **Batch matches the reference** — TA-Lib for the 161 TA-Lib functions, Wickra for
+   144 classes, pandas-ta-classic for 9, Smart Money Concepts for 2, a function of
+   NumPy for 12, and a formula of this repository for 65.
 2. **Streaming matches batch, bitwise** — a 9,000-bar backfill followed by
    1,000 live `append` calls equals the one-shot result exactly.
 3. **Chunk invariance, bitwise** — feeding the same data in chunks of 1, 10, or
@@ -52,8 +53,9 @@ sliding-extrema kernels allocated 8–32 MB of scratch on a million-bar array an
 throughput collapsed; scratch is now a constant ~131 KB regardless of input
 length.
 
-**The GIL is released** around every bulk kernel, so independent indicators on
-separate threads compute in parallel.
+**The GIL is released** around the bulk kernels, so independent indicators on
+separate threads compute in parallel. `OpeningRange`, `PivotPoints` and
+`TomDeMarkSequential` hold it.
 
 ## Algorithms
 
@@ -81,8 +83,9 @@ FIFO ring paired with a sorted array maintained by binary-search insert and
 `copy_within`. Entropy and mode use incremental count maps instead of
 rebuilding a histogram per bar.
 
-**Fixed ring buffers** replace `VecDeque` throughout. No indicator allocates in
-`append`, and `reset()` clears in place rather than reallocating.
+**Fixed ring buffers** replace `VecDeque` in many states. Most states allocate nothing
+in `append`, and `reset()` clears in place rather than reallocating.
+[Streaming](STREAMING.md#memory) names the exceptions.
 
 **Precomputed trigonometric tables** for the Hilbert DC-phase Fourier loop,
 which was making up to 100 `sin`/`cos` libm calls per bar on arguments that
@@ -289,9 +292,9 @@ call. The parity is safe under `make build-native`.
 Some optimizations are simply incompatible with the bit-exactness contract:
 
 - **Sliding sums where the current code recomputes fresh.** AwesomeOscillator,
-  VWMA, RollingVWAP, UlcerIndex, RollingCalmar, RollingInformationRatio,
-  VIDYA's CMO scan and the LINEARREG family all rescan their window in a fixed
-  order. Converting them to add/evict accumulators changes low-order bits.
+  VWMA, RollingVWAP, RollingCalmar, RollingInformationRatio and the LINEARREG
+  family all rescan their window in a fixed order.
+  [Streaming](STREAMING.md#what-grows-with-the-period) has the whole list. Converting them to add/evict accumulators changes low-order bits.
   They got contiguous-ring layouts, allocation removal and pass fusion instead.
 - **Multi-accumulator reductions.** Breaking a summation's dependency chain
   into four partial sums is 4× faster and produces a different number.
@@ -309,5 +312,5 @@ than quietly optimized into wrongness.
 ## Related
 
 - [Indicator reference](INDICATORS.md)
-- [Streaming](STREAMING.md) — why per-tick cost is flat
+- [Streaming](STREAMING.md) — what one tick costs, and which classes grow
 - [Pipelines](PIPELINES.md) — sharing work across indicators
