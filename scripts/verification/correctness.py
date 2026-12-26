@@ -21,6 +21,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as _dt
 import inspect
 import json
@@ -1482,6 +1483,158 @@ def smc_oracle(spec: Spec, arrays):
 
 
 # ---------------------------------------------------------------------------
+# Definitions that a keyword selects
+# ---------------------------------------------------------------------------
+
+
+def _windows(values, period: int):
+    """Yield the last bar of each full window, and the window."""
+    for stop in range(period, len(values) + 1):
+        yield stop - 1, values[stop - period : stop]
+
+
+def _largest_fall(window) -> float:
+    """Return the largest (from - to) / from of any value to a later one."""
+    falls = (window[:, None] - window[None, :]) / window[:, None]
+    return float(np.triu(falls).max())
+
+
+def counts_since_true(condition, before_first: str):
+    """Look back from each bar for the last true condition."""
+    output = np.full(len(condition), np.nan)
+    for bar in range(len(condition)):
+        found = np.flatnonzero(condition[: bar + 1])
+        if len(found):
+            output[bar] = bar - found[-1]
+    return output
+
+
+def fixed_bin_levels(high, low, close, volume, anchor, bin_size, value_area=0.7):
+    """Book each session again for each bar, in every bin of its range."""
+    outputs = np.full((3, len(close)), np.nan)
+    start = 0
+    for bar in range(len(close)):
+        start = bar if anchor[bar] else start
+        bins = np.floor(close[start : bar + 1] / bin_size).astype(np.int64)
+        booked = np.bincount(bins - bins.min(), weights=volume[start : bar + 1])
+        down = up = int(np.argmax(booked))
+        while booked[down : up + 1].sum() < booked.sum() * value_area:
+            has_below, has_above = down > 0, up + 1 < len(booked)
+            if not has_below and not has_above:
+                break
+            if has_below and (not has_above or booked[down - 1] >= booked[up + 1]):
+                down -= 1
+            else:
+                up += 1
+        places = np.array([np.argmax(booked), up, down]) + bins.min()
+        outputs[:, bar] = (places + 0.5) * bin_size
+    return tuple(outputs)
+
+
+def calmar_of_returns(equity, basis: str, timeperiod: int):
+    """Mean simple return of a bar over the largest fall of the window."""
+    output = np.full(len(equity), np.nan)
+    for bar, window in _windows(equity, timeperiod):
+        fall = _largest_fall(window)
+        mean = np.mean(window[1:] / window[:-1] - 1.0)
+        output[bar] = mean / fall if fall > 0.0 else 0.0
+    return output
+
+
+def wickra_recovery(equity, basis: str, timeperiod: int):
+    """Give each window to a Wickra RecoveryFactor of its own."""
+    import wickra
+
+    output = np.full(len(equity), np.nan)
+    for bar, window in _windows(equity, timeperiod):
+        output[bar] = wickra.RecoveryFactor().batch(window)[-1]
+    return output
+
+
+def wickra_variance_ratio(a, b, ratio_of: str, period: int = 60, q: int = 2):
+    """Wickra VarianceRatio, and 1 where all changes of the spread are equal.
+
+    There Wickra divides two sums that hold nothing but rounding.
+    """
+    import wickra
+
+    batch = wickra.VarianceRatio(period=period, q=q).batch(a, b)
+    output = np.array(batch, dtype=np.float64)
+    for bar, window in _windows(a - b, period):
+        if np.ptp(np.diff(window)) <= 1e-12 * np.abs(a[bar]):
+            output[bar] = 1.0
+    return output
+
+
+def structures_of_swings(high, low, close, structure_from: str, swing_length: int = 5):
+    """Name every structure of four swings, then look for its first break."""
+    width = 2 * swing_length + 1
+    swings = []
+    for bar, window in _windows(np.column_stack([high, low]), width):
+        top, bottom = window[swing_length]
+        is_high, is_low = top == window[:, 0].max(), bottom == window[:, 1].min()
+        if is_high != is_low:
+            swings.append((bar, 1.0 if is_high else -1.0, top if is_high else bottom))
+    bos, choch, level, broken = np.full((4, len(close)), np.nan)
+    found = {}
+    for four in zip(swings, swings[1:], swings[2:], swings[3:]):
+        bars, signs, levels = zip(*four)
+        sign = signs[3]
+        grows = np.subtract(levels[2:], levels[:2]) * sign > 0.0
+        if signs == (-sign, sign, -sign, sign) and grows.all():
+            found[bars[3]] = sign, levels[1]
+    waiting = trend = None
+    for bar in range(len(close)):
+        if waiting and (close[bar] - waiting[1]) * waiting[0] > 0.0:
+            broken[bar], level[bar] = waiting
+            trend, waiting = waiting[0], None
+        if bar in found:
+            waiting = found[bar]
+            bos[bar], level[bar] = waiting
+            if trend == -waiting[0]:
+                choch[bar] = waiting[0]
+    return bos, choch, level, broken
+
+
+# For each class the keywords of its new definition and a search written from it.
+NEW_DEFINITIONS = {
+    "BarsSince": ({"before_first": "nan"}, counts_since_true),
+    "SessionVolumeLevels": ({"bin_size": 0.5}, fixed_bin_levels),
+    "RollingCalmar": ({"basis": "fraction", "timeperiod": 20}, calmar_of_returns),
+    "RollingRecoveryFactor": (
+        {"basis": "fraction", "timeperiod": 20},
+        wickra_recovery,
+    ),
+    "RollingVarianceRatio": ({"ratio_of": "horizons"}, wickra_variance_ratio),
+    "BreakOfStructureChangeOfCharacter": (
+        {"structure_from": "swings", "swing_length": 2},
+        structures_of_swings,
+    ),
+}
+
+
+def verify_new_definition(spec: Spec, data: dict, bars: int, split: int) -> dict | None:
+    """Compare the new definition of a class; None for a class without one."""
+    name = spec.cls.__name__
+    if name not in NEW_DEFINITIONS:
+        return None
+    keywords, search = NEW_DEFINITIONS[name]
+    arrays = spec.arrays(data, bars)
+    if name == "BarsSince":
+        arrays = [np.arange(bars) % 11 == 5]
+    elif name == "RollingVarianceRatio":
+        # The registry gives it the same series twice.
+        arrays = [data["close"][:bars], data["close2"][:bars]]
+    chosen = dataclasses.replace(spec, ctor_kwargs=spec.ctor_kwargs | keywords)
+    batch = Spec.extend(chosen.new_state(), arrays)
+    result = compare(batch, search(*arrays, **keywords))
+    stitched = continue_series(chosen, arrays, split)
+    result["continue_vs_batch_bitwise"] = bitwise_equal(stitched, batch)
+    result["passed"] = result["passed"] and result["continue_vs_batch_bitwise"]
+    return {"keywords": keywords, **result}
+
+
+# ---------------------------------------------------------------------------
 # Per-function verification
 # ---------------------------------------------------------------------------
 
@@ -1579,6 +1732,9 @@ def verify_function(
             selected_expected,
             **tolerance,
         )
+    new_definition = verify_new_definition(spec, data, bars, split)
+    if new_definition is not None:
+        row["new_definition_vs_brute_force"] = new_definition
     return row
 
 
@@ -1587,7 +1743,11 @@ def verdict(row: dict) -> str:
         return "ERROR"
     checks = [
         row[k].get("passed", False)
-        for k in ("batch_vs_oracle", "continue_vs_oracle")
+        for k in (
+            "batch_vs_oracle",
+            "continue_vs_oracle",
+            "new_definition_vs_brute_force",
+        )
         if k in row
     ]
     if "continue_vs_batch_bitwise" in row:
