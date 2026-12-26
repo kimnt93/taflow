@@ -86,3 +86,26 @@ fn the_second_body_is_shorter_than_the_first() {
     assert_eq!(signal_with([1104, 1104, 1040, 1065]), Some(100));
     assert_eq!(signal_with([1105, 1105, 1040, 1065]), Some(0));
 }
+
+/// After a huge high the sums forget the small ranges, and the shadow of the
+/// third candle is no longer very short: 0, as TA-Lib 0.7.1 gives. A sum that
+/// bulk builds again from the last bars would give 100.
+#[test]
+fn a_huge_price_stays_in_the_sums_of_the_bulk_run() {
+    let mut bars = vec![[10.0, 10.1, 9.9, 10.05]; 30];
+    bars.extend([[11.0, 11.05, 10.1, 10.6], [10.9, 10.9, 10.4, 10.58]]);
+    bars.push([10.7, 10.7, 10.67, 10.69]);
+    for (high, signal) in [(10.1, 100), (1e18, 0)] {
+        bars[5][1] = high;
+        let [open, high, low, close] =
+            [0, 1, 2, 3].map(|k| bars.iter().map(|bar| bar[k]).collect::<Vec<_>>());
+        for cut in 0..=bars.len() {
+            let (mut state, mut scores) = (CandleThreeStarsInSouth::new(), Vec::new());
+            for part in [0..cut, cut..bars.len()] {
+                let [o, h, l, c] = [&open, &high, &low, &close].map(|all| &all[part.clone()]);
+                state.extend_slices_into(o, h, l, c, &mut scores).unwrap();
+            }
+            assert_eq!(scores[bars.len() - 1], signal, "a cut at {cut}");
+        }
+    }
+}
