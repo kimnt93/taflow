@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .._native.metrics import ConditionalDrawdownAtRisk as _Native
+from .._transition import choose
 from ._input import as_metric_series
 
 
@@ -38,11 +39,37 @@ class ConditionalDrawdownAtRisk:
     recurrence execute natively with the GIL released, and repeated unchanged
     ``compute`` calls are O(1). Exact episode order statistics retain O(e)
     memory and a dirty computation is O(e log e), where e is the segment count.
+
+    ``peak_tolerance`` says when an equity is back at its peak, which ends an
+    episode. ``"rounding"``: as soon as rounding alone can be what separates the
+    two. The bound is that of the arithmetic since the peak, about four units in the
+    last place for each bar, so a loss of one tick stays a drawdown. ``"zero"``: only
+    when no digit is missing, so an equity that returns to its peak can stay below it
+    by the last digit, and two episodes become one. Without it the class uses
+    ``"zero"`` and gives a ``FutureWarning``: ``"rounding"`` is the default from
+    taflow 1.0.
     """
 
-    def __init__(self, confidence: float = 0.95, nan_policy: str = "omit") -> None:
+    def __init__(
+        self,
+        confidence: float = 0.95,
+        nan_policy: str = "omit",
+        *,
+        peak_tolerance: str | None = None,
+    ) -> None:
         """Initialize an empty configured metric."""
-        self._state = _Native(float(confidence), nan_policy)
+        chosen = choose(
+            "peak_tolerance",
+            peak_tolerance,
+            "ConditionalDrawdownAtRisk can take two drawdowns as one when rounding "
+            "keeps the equity a last digit below its peak; from taflow 1.0 they are "
+            "two.",
+            new="rounding",
+            kept="zero",
+        )
+        self._state = _Native(
+            float(confidence), nan_policy, rounding_tolerance=chosen == "rounding"
+        )
 
     def from_returns(
         self, returns: Any, *, column: str | None = None

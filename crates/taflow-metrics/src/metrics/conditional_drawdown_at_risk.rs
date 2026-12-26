@@ -1,4 +1,5 @@
-use crate::{primitives::DrawdownState, MetricError, MetricInputState, MetricResult, NanPolicy};
+use crate::primitives::{DrawdownState, PeakReturn, PeakTolerance};
+use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 
 /// Exact expected shortfall of discrete drawdown-episode troughs.
 #[derive(Debug, Clone)]
@@ -11,6 +12,7 @@ pub struct ConditionalDrawdownAtRisk {
     current_is_drawdown: bool,
     sorted_troughs: Vec<f64>,
     dirty: bool,
+    peak_return: PeakReturn,
 }
 
 impl ConditionalDrawdownAtRisk {
@@ -33,15 +35,24 @@ impl ConditionalDrawdownAtRisk {
             current_is_drawdown: false,
             sorted_troughs: Vec::new(),
             dirty: false,
+            peak_return: PeakReturn::new(PeakTolerance::default()),
         })
+    }
+
+    /// Selects when an equity counts as back at its peak, and starts anew.
+    ///
+    /// With [`PeakTolerance::Zero`] an equity that returns to its peak can stay
+    /// below it by the rounding of its returns, and two episodes become one.
+    #[must_use]
+    pub fn with_peak_tolerance(mut self, tolerance: PeakTolerance) -> Self {
+        self.peak_return = PeakReturn::new(tolerance);
+        self.reset();
+        self
     }
 
     fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
         self.drawdown.append(simple_return)?;
-        let drawdown = self
-            .drawdown
-            .current_drawdown()
-            .expect("an appended return always produces a drawdown");
+        let drawdown = self.peak_return.drawdown(simple_return, &self.drawdown);
         let is_drawdown = drawdown < 0.0;
 
         match self.current_trough {
@@ -138,6 +149,7 @@ impl ConditionalDrawdownAtRisk {
         self.current_is_drawdown = false;
         self.sorted_troughs.clear();
         self.dirty = false;
+        self.peak_return.reset();
     }
 
     /// Return the number of usable normalized returns processed.

@@ -6,6 +6,7 @@ mod exact_order_statistics;
 mod gain_loss_state;
 mod online_moments;
 mod paired_moments;
+mod peak_tolerance;
 
 pub(crate) use active_return_moments::ActiveReturnMoments;
 pub use compounded_growth::CompoundedGrowth;
@@ -15,6 +16,8 @@ pub use exact_order_statistics::ExactOrderStatistics;
 pub use gain_loss_state::GainLossState;
 pub use online_moments::OnlineMoments;
 pub use paired_moments::PairedMoments;
+pub(crate) use peak_tolerance::PeakReturn;
+pub use peak_tolerance::PeakTolerance;
 
 #[cfg(test)]
 mod active_return_moments_test;
