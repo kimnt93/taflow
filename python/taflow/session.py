@@ -11,43 +11,47 @@ from .indicators.session_extrema import SessionExtrema
 def session_flags(session_id: Any) -> np.ndarray:
     """Return true at the first bar and whenever the session identifier changes.
 
-    Integers are compared exactly, also those above 2**53, which float64 rounds. A
-    missing identifier (``None``, a NaN, or a null in a pandas or polars column of
-    64-bit integers) differs from every other one and from another missing one.
+    Integers are compared exactly, also those above 2**53, which float64 rounds. So
+    are datetime64 and timedelta64, by their count in the unit of the column: two
+    times one nanosecond apart are two sessions, and times in a time zone are
+    compared in UTC.
+
+    A missing identifier (``None``, a NaN, or a null beside integers) differs from
+    every other one and from another missing one. A ``NaT`` differs from every other
+    one, but not from another ``NaT``; in a pandas column of pyarrow dates it is a
+    null.
+
     Everything else is compared as float64: numbers as text, integers in a list with
-    floats, and integers beside a missing one in any other container, such as a pandas
-    category or a pyarrow array.
+    floats, and integers beside a missing one in a pandas category.
     """
-    if isinstance(session_id, (np.ndarray, list, tuple)):
-        return _native_session_flags(session_id)
     dtype = getattr(session_id, "dtype", None)
-    if dtype is None:  # A range, a memoryview, an array of pyarrow, ...
-        values = np.asarray(session_id)
-        if values.dtype.kind not in "iu":
-            values = np.asarray(session_id, dtype=np.float64)
-        return _native_session_flags(values)
-    if isinstance(dtype, np.dtype):  # numpy, or a column of pandas that holds an array.
-        return _native_session_flags(np.asarray(getattr(session_id, "values", session_id)))
-    if hasattr(session_id, "null_count"):  # polars
-        values = session_id.to_numpy()
-        if values.dtype.kind != "f" or not session_id.null_count():
-            return _native_session_flags(values)
-        # The nulls made float64 of it, and that rounds large integers.
-        flags = _native_session_flags(values, refuse_rounded=True)
-        if flags is not None:
-            return flags
-        values = session_id.fill_null(0).to_numpy()
-        return _native_with_nulls(values, session_id.is_null().to_numpy())
     kind = getattr(dtype, "kind", None)
-    if kind in ("i", "u") and getattr(dtype, "itemsize", 8) == 8:
-        # pandas, which keeps the nulls beside the integers.
-        column = getattr(session_id, "array", session_id)
-        wide = np.int64 if kind == "i" else np.uint64
-        values = column.to_numpy(dtype=wide, na_value=0)
-        return _native_with_nulls(values, np.asarray(column.isna()))
-    if kind is not None:
-        return _native_session_flags(session_id.to_numpy(dtype=np.float64))
-    return session_flags(np.asarray(session_id))  # Such as a tensor of torch.
+    if isinstance(session_id, (np.ndarray, list, tuple)):
+        values = session_id
+    elif dtype is None:  # A range, a memoryview, an array of pyarrow, ...
+        values = np.asarray(session_id)
+        if values.dtype.kind not in "iumM":
+            values = np.asarray(session_id, dtype=np.float64)
+    elif isinstance(dtype, np.dtype):  # A column of pandas that holds an array.
+        values = np.asarray(getattr(session_id, "values", session_id))
+    elif hasattr(session_id, "null_count"):  # polars
+        values = session_id.to_numpy()
+    elif kind in ("i", "u"):  # pandas, which keeps the nulls beside the integers.
+        is_null = np.asarray(getattr(session_id, "array", session_id).isna())
+        return _native_with_nulls(_whole_numbers(session_id), is_null)
+    elif kind is not None:  # Any other column of pandas.
+        values = session_id.to_numpy(dtype=np.float64)
+    else:  # Such as a tensor of torch.
+        return session_flags(np.asarray(session_id))
+
+    # Floats are what they are: nothing has rounded them here.
+    flags = _native_session_flags(values, refuse_rounded=kind != "f")
+    if flags is not None:
+        return flags
+    whole = _whole_numbers(session_id)
+    if whole is None:
+        return _native_session_flags(values)
+    return _native_with_nulls(whole, np.isnan(np.asarray(values, dtype=np.float64)))
 
 
 def _native_with_nulls(values: np.ndarray, is_null: np.ndarray) -> np.ndarray:
@@ -56,6 +60,49 @@ def _native_with_nulls(values: np.ndarray, is_null: np.ndarray) -> np.ndarray:
     flags |= is_null
     flags[1:] |= is_null[:-1]
     return flags
+
+
+def _whole_numbers(ids: Any) -> np.ndarray | None:
+    """Return a series of integers or dates as integers, which float64 may round.
+
+    Takes one that numpy can make float64 of. A date is its count in its own unit,
+    and ``NaT`` the lowest int64, as they are in float64. Where float64 has a NaN,
+    the number here says nothing. ``None`` for a series of anything else.
+    """
+    dtype = getattr(ids, "dtype", None)
+    kind = getattr(dtype, "kind", None)
+    if kind in ("i", "u", "m", "M") and not isinstance(dtype, np.dtype):
+        # pandas, with the missing ones beside the numbers or with a time zone.
+        missing = np.iinfo(np.int64).min if kind in "mM" else 0
+        wide = np.uint64 if kind == "u" else np.int64
+        return getattr(ids, "array", ids).to_numpy(dtype=wide, na_value=missing)
+    if isinstance(ids, (list, tuple)):
+        return _whole_objects(ids)
+    values = np.asarray(ids)
+    if values.dtype.kind == "f" and hasattr(ids, "fill_null"):
+        # polars or pyarrow: a null has made float64 of the integers.
+        values = np.asarray(ids.fill_null(0))
+    if values.dtype.kind == "O":
+        return _whole_objects(values)
+    if values.dtype.kind in "mM":
+        return values.astype(np.int64)
+    return values if values.dtype.kind in "iu" else None
+
+
+def _whole_objects(ids: Any) -> np.ndarray | None:
+    """Return Python or numpy integers and dates, as Python integers of any size."""
+    whole = np.zeros(len(ids), dtype=object)
+    for place, one in enumerate(ids):
+        # A timedelta64 is a numpy integer, too.
+        if isinstance(one, (np.datetime64, np.timedelta64)):
+            whole[place] = int(one.astype(np.int64))
+        elif isinstance(one, (int, np.integer)):
+            whole[place] = int(one)
+        elif one is not None:
+            is_float = isinstance(one, (float, np.floating))
+            if not is_float or one == one:  # Only a NaN is a missing one.
+                return None
+    return whole
 
 
 __all__ = ["SessionExtrema", "session_flags"]

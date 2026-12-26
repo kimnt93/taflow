@@ -16,6 +16,10 @@ from typing import Any, Callable, Mapping, Sequence
 import numpy as np
 
 from ._series import as_float64_series
+from .session import _whole_numbers
+
+# float64 holds each integer below this one, and not each above it.
+_ROUNDED_FROM = 2.0**53
 
 
 class Expr:
@@ -486,6 +490,32 @@ def _raw_tuple(name: str, width: int) -> ValueError:
     )
 
 
+def _column(values: Any) -> np.ndarray | list[int | float]:
+    """Return a column of `extend`: float64, unless that could mix up two integers.
+
+    A column of integers or of dates with one from 2**53 on is a list. It holds
+    Python integers if float64 rounds any of them. All of them, as numpy rounds an
+    integer to compare it with a float64. Otherwise it holds the same floats, but
+    those of Python: these compare exactly with the integers of another call.
+    """
+    column = as_float64_series(values)
+    if getattr(getattr(values, "dtype", None), "kind", None) == "f":
+        return column
+    if not (np.abs(column) >= _ROUNDED_FROM).any():
+        return column
+    if hasattr(values, "columns"):  # It has one, or it was refused above.
+        values = values[next(iter(values.columns))]
+    whole = _whole_numbers(values)
+    if whole is None:
+        return column
+    floats, integers = column.tolist(), whole.tolist()
+    for bar in np.flatnonzero(np.isnan(column)):
+        integers[bar] = np.nan
+    # Python compares the two exactly. A missing one is not equal to itself.
+    is_rounded = any(a != b and a == a for a, b in zip(floats, integers))
+    return integers if is_rounded else floats
+
+
 class Pipeline:
     """A reusable one-pass causal indicator dependency graph.
 
@@ -648,10 +678,18 @@ class Pipeline:
     def extend(self, rows: Mapping[str, Sequence[float]]) -> dict[str, np.ndarray]:
         """Run aligned columns, bar by bar, and return same-length arrays.
 
+        The nodes get the numbers of a column as float64. Only integers and
+        datetime64 or timedelta64 that float64 would round stay exact, as
+        Python integers: a date is its count in the unit of the column. So a
+        node that compares session ids or times in nanoseconds sees what
+        `append` with the same values shows it, and an expression of them is
+        exact until its result becomes float64.
+
         Parameters
         ----------
         rows : mapping[str, sequence[float]]
-            Equal-length chronological source columns.
+            Equal-length chronological source columns. A missing value is NaN,
+            and a ``NaT`` the lowest number of 64 bits.
 
         Returns
         -------
@@ -667,7 +705,7 @@ class Pipeline:
             tuple node. The last is known before the first step for an indicator
             of TAFlow, and with the first tuple for any other node.
         """
-        columns = {name: as_float64_series(values) for name, values in rows.items()}
+        columns = {name: _column(values) for name, values in rows.items()}
         if not columns:
             return {name: np.empty(0) for name in self._outputs}
         length = len(next(iter(columns.values())))

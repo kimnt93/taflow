@@ -7,7 +7,8 @@ rather than only comparing outputs.
 
 The tests ``test_taf10_r*`` hold the rules of
 ``tests/api/pipeline_rules/logic.json`` on random graphs. ``LOGIC_CASES`` sets
-how many; a failure names the seed of its graph.
+how many; a failure names the seed of its graph. Those named ``test_taf15_r*`` do
+so on random columns, and a failure names the smallest one.
 """
 
 import contextlib
@@ -22,6 +23,9 @@ import struct
 from decimal import Decimal
 
 import numpy as np
+import pandas as pd
+import polars as pl
+import pyarrow as pa
 import pytest
 
 import taflow
@@ -35,7 +39,7 @@ from taflow import (
     RollingVariance,
     SimpleMovingAverage,
 )
-from taflow.op import TAExpr, TAPipeline
+from taflow.op import SessionFlags, TAExpr, TAPipeline
 
 
 class SpyState:
@@ -1231,6 +1235,331 @@ def test_numpy_numbers_work_on_both_sides_of_a_node():
     pipe.output("element", array[0])
     expected = {"left": 6.0, "right": 6.0, "difference": -1.0, "element": 6.0}
     assert pipe.append({"x": 3.0}) == expected
+
+
+# --- Columns of integers and dates that float64 rounds ------------------------
+
+LARGE = 10**18
+NO_TIME = -(2**63)  # The count of NaT.
+
+
+class Boundary:
+    """Session flags as a node: 1 on the first bar and where the id changes."""
+
+    def __init__(self):
+        self.reset()
+
+    def append(self, session):
+        is_new = not self.seen or bool(session != self.seen[-1])
+        self.seen.append(session)
+        return float(is_new)
+
+    def reset(self):
+        self.seen = []
+
+    def __len__(self):
+        return len(self.seen)
+
+
+def boundaries():
+    pipe, node = one_node(Boundary(), "id")
+    pipe.output("new", node)
+    return pipe, node.state
+
+
+def objects(ids):
+    array = np.empty(len(ids), dtype=object)
+    array[:] = ids
+    return array
+
+
+def dates(ids, unit="ns", kind="M8"):
+    counts = [NO_TIME if one is None else one for one in ids]
+    return np.array(counts, dtype=np.int64).view(f"{kind}[{unit}]")
+
+
+# How to make a column of ids, None for a missing one.
+INTEGERS = {
+    "list": list,
+    "tuple": tuple,
+    "list with nan": lambda ids: [NAN if one is None else one for one in ids],
+    "list of numpy": lambda ids: [one if one is None else np.int64(one) for one in ids],
+    "objects": objects,
+    "pandas objects": lambda ids: pd.Series(objects(ids)),
+    "pandas Int64": lambda ids: pd.Series(ids, dtype="Int64"),
+    "pandas of pyarrow": lambda ids: pd.Series(ids, dtype="int64[pyarrow]"),
+    "polars": lambda ids: pl.Series(ids, dtype=pl.Int64),
+    "polars frame": lambda ids: pl.DataFrame({"id": pl.Series(ids, dtype=pl.Int64)}),
+    "pyarrow chunks": lambda ids: pa.chunked_array([pa.array(ids, pa.int64())]),
+}
+WHOLE_INTEGERS = {
+    "int64": lambda ids: np.array(ids, dtype=np.int64),
+    "big-endian": lambda ids: np.array(ids, dtype=">i8"),
+    "every second": lambda ids: np.repeat(np.array(ids, dtype=np.int64), 2)[::2],
+    "memoryview": lambda ids: memoryview(np.array(ids, dtype=np.int64)),
+    "pandas": lambda ids: pd.Series(ids, dtype=np.int64),
+    "pandas frame": lambda ids: pd.DataFrame({"id": np.array(ids, dtype=np.int64)}),
+    "pandas category": lambda ids: pd.Series(ids, dtype=np.int64).astype("category"),
+    "pyarrow": lambda ids: pa.array(ids, pa.int64()),
+}
+DATES = {
+    "datetime64[ns]": dates,
+    "datetime64[us]": lambda ids: dates(ids, "us"),
+    "timedelta64[ns]": lambda ids: dates(ids, kind="m8"),
+    "big-endian dates": lambda ids: dates(ids).astype(">M8[ns]"),
+    "list of datetime64": lambda ids: list(dates(ids)),
+    "objects of datetime64": lambda ids: objects(list(dates(ids))),
+    "pandas dates": lambda ids: pd.Series(dates(ids)),
+    "pandas date index": lambda ids: pd.DatetimeIndex(dates(ids)),
+    "polars dates": lambda ids: pl.Series(ids, dtype=pl.Int64).cast(pl.Datetime("ns")),
+    "polars dates in UTC": lambda ids: (
+        pl.Series(ids, dtype=pl.Int64).cast(pl.Datetime("ns", "UTC"))
+    ),
+    "pyarrow dates": lambda ids: (
+        pa.chunked_array([pa.array(ids, pa.timestamp("ns"))])
+    ),
+}
+FRAMES = ("polars frame", "pandas frame")
+IDS = {**INTEGERS, **WHOLE_INTEGERS, **DATES}
+
+
+def draw_ids(rng, container):
+    """Draw ids that are often equal, or one apart where float64 is not."""
+    near = rng.choice((0, 2**53 - 2, LARGE, 2**62, -(2**62), -LARGE))
+    choices = [near, near, near + 1, near + 2, near + 1024, 5]
+    if container not in WHOLE_INTEGERS:
+        choices.append(None)
+    ids = [rng.choice(choices) for _ in range(rng.randint(1, 10))]
+    cuts = sorted(rng.randint(0, len(ids)) for _ in range(rng.randint(0, 3)))
+    return container, ids, cuts
+
+
+def smaller_ids(case):
+    container, ids, cuts = case
+    for place in range(len(cuts)):
+        yield container, ids, cuts[:place] + cuts[place + 1 :]
+    for place in range(len(ids)):
+        less = ids[:place] + ids[place + 1 :]
+        yield container, less, [min(cut, len(less)) for cut in cuts]
+
+
+def new_sessions(container, ids):
+    """The flags by the definition, on the drawn integers."""
+
+    def is_new(before, now):
+        if None in (before, now) and container not in DATES:
+            return True
+        return before != now
+
+    return [True] + [is_new(*pair) for pair in zip(ids, ids[1:])]
+
+
+def every_column(rule, draw, smaller, keeps):
+    """Try LOGIC_CASES drawn cases, and report the smallest one that fails."""
+
+    def fails(case):
+        try:
+            keeps(case)
+        except Exception as error:
+            return error
+        return None
+
+    for number in range(CASES):
+        case = draw(random.Random(number), number)
+        if not (error := fails(case)):
+            continue
+        while less := next(filter(fails, smaller(case)), None):
+            case, error = less, fails(less)
+        text = " ".join(f"{type(error).__name__}: {error}".split())
+        raise AssertionError(f"{rule}: {text}; smallest case {case}") from error
+
+
+def extend_is_append(case):
+    """Extend in parts, append bar by bar, session_flags and the definition agree."""
+    container, ids, cuts = case
+    make = IDS[container]
+    expected = new_sessions(container, ids) if ids else []
+    pipe, state = boundaries()
+    parts = [
+        pipe.extend({"id": make(ids[start:end])})["new"]
+        for start, end in zip([0, *cuts], [*cuts, len(ids)])
+    ]
+    assert np.concatenate(parts).tolist() == expected, "extend"
+    ticked, ticks = boundaries()
+    missing = NO_TIME if container in DATES else NAN
+    for one in ids:
+        ticked.append({"id": missing if one is None else one})
+    assert len(ticks) == len(state) == len(ids)
+    assert all(a == b or a != a and b != b for a, b in zip(ticks.seen, state.seen))
+    if container not in FRAMES:
+        assert SessionFlags(make(ids)).tolist() == expected, "session_flags"
+    # What was seen last still tells the next id from the one beside it.
+    if ids and ids[-1] is not None:
+        assert pipe.append({"id": ids[-1] + 1})["new"] == 1.0, "then append"
+
+
+def test_taf15_r5_extend_keeps_the_ids_that_append_keeps():
+    """No two ids look like one, in one call, in parts, and beside a missing one."""
+    for container, make in IDS.items():
+        pipe, _ = boundaries()
+        flags = pipe.extend({"id": make([LARGE, LARGE + 1, LARGE + 1])})["new"]
+        assert flags.tolist() == [1.0, 1.0, 0.0], f"TAF15-R5: {container}"
+        # float64 holds the first id, and not the second one.
+        extend_is_append((container, [LARGE, LARGE + 1], [1]))
+    names = list(IDS)
+    every_column(
+        "TAF15-R5",
+        lambda rng, number: draw_ids(rng, names[number % len(names)]),
+        smaller_ids,
+        extend_is_append,
+    )
+
+
+# Columns of numbers that float64 holds.
+HELD = {
+    "float64": lambda numbers: np.array(numbers, dtype=np.float64),
+    "float32": lambda numbers: np.array(numbers, dtype=np.float32),
+    "list": lambda numbers: [float(one) for one in numbers],
+    "text": lambda numbers: [repr(float(one)) for one in numbers],
+    "booleans": lambda numbers: [one > 0 for one in numbers],
+    "pandas": lambda numbers: pd.Series(numbers, dtype=np.float64),
+    "polars": lambda numbers: pl.Series([float(one) for one in numbers]),
+    "mixed": lambda numbers: [LARGE + 1, 0.5, *numbers],
+    "int64": lambda numbers: np.array(numbers).astype(np.int64),
+    "integers": lambda numbers: [int(one) for one in numbers],
+    "dates": lambda numbers: np.array(numbers).astype("M8[D]"),
+    "UInt16": lambda numbers: pd.Series(
+        [None if one < 0 else int(one) for one in numbers], dtype="UInt16"
+    ),
+}
+
+
+def draw_held(rng, number):
+    names = list(HELD)
+    kind, size = names[number % len(names)], rng.choice((9, 9, 9, 1e4, 1e15, 1e200))
+    size = min(size, 6e4 if kind in ("float32", "UInt16") else size)
+    if kind in ("int64", "integers", "dates"):
+        size = min(size, 1e15)
+    numbers = [round(rng.uniform(-size, size), 2) for _ in range(rng.randint(1, 8))]
+    return kind, numbers
+
+
+def smaller_held(case):
+    kind, numbers = case
+    for place in range(len(numbers)):
+        yield kind, numbers[:place] + numbers[place + 1 :]
+
+
+def held_columns_do_not_change(case):
+    """The nodes and the outputs see the float64 of numpy, its type and its bits."""
+    kind, numbers = case
+    column = HELD[kind](numbers)
+    floats = column.to_numpy() if hasattr(column, "to_numpy") else column
+    floats = np.asarray(floats, dtype=np.float64)
+    pipe, node = one_node(Boundary(), "id")
+    pipe.output("new", node)
+    pipe.output("sum", pipe.source("id") + pipe.source("id") * 3 - 0.1)
+    result = pipe.extend({"id": column})["sum"]
+    assert [bits(one) for one in node.state.seen] == [bits(one) for one in floats]
+    assert result.tobytes() == (floats + floats * 3 - 0.1).tobytes()
+
+
+def test_taf15_r6_what_float64_holds_does_not_change():
+    """Not its type, not its bits; and no indicator gets another number."""
+    held_columns_do_not_change(("list", [100.5, 2.0, -3.25]))
+    every_column("TAF15-R6", draw_held, smaller_held, held_columns_do_not_change)
+
+
+def draw_dates(rng, number):
+    names = list(DATES)
+    return draw_ids(rng, names[number % len(names)])
+
+
+def dates_are_exact(case):
+    container, ids, _ = case
+    expected = new_sessions(container, ids) if ids else []
+    assert SessionFlags(DATES[container](ids)).tolist() == expected
+
+
+def test_taf15_r7_sessions_a_nanosecond_apart_are_two():
+    """`session_flags` compares datetime64 by its count, in each container."""
+    for container in DATES:
+        dates_are_exact((container, [LARGE, LARGE + 1, LARGE + 1, None, None], []))
+    every_column("TAF15-R7", draw_dates, smaller_ids, dates_are_exact)
+
+
+@pytest.mark.parametrize("step", [1, 1024], ids=["rounded", "held"])
+def test_an_indicator_gets_the_bits_of_float64_from_large_integers(step):
+    rng = np.random.default_rng(5)
+    whole = LARGE + step * rng.integers(-2000, 2000, 60).cumsum()
+    for name, inputs in nodes_of_taflow().items():
+        fields = [field.name for field in inputs]
+        results = []
+        for column in (whole, whole.astype(np.float64)):
+            state = getattr(taflow, name)(**PARAMETERS.get(name, {}))
+            pipe, node = one_node(state, *fields)
+            pipe.output("raw", TAExpr(lambda row: 0.0, (node,)))
+            pipe.extend(dict.fromkeys(fields, column))
+            history = state.compute() if hasattr(state, "compute") else state.value
+            history = history if isinstance(history, tuple) else (history,)
+            results.append([np.asarray(one).tobytes() for one in history])
+        assert results[0] == results[1], name
+
+
+def test_an_expression_of_large_integers_is_exact_until_it_is_an_output():
+    start = np.array([LARGE + 1, LARGE + 2]).view("M8[ns]")
+    end = np.array([LARGE + 100, LARGE + 1]).view("M8[ns]")
+    pipe = TAPipeline()
+    pipe.output("length", pipe.source("end") - pipe.source("start"))
+    pipe.output("half", pipe.source("end") * 0.5)
+    pipe.output("raw", pipe.source("end"))
+    result = pipe.extend({"start": start, "end": end})
+    assert result["length"].tolist() == [99.0, -1.0]
+    floats = end.astype(np.float64)
+    assert result["raw"].tobytes() == floats.tobytes()
+    assert result["half"].tobytes() == (floats * 0.5).tobytes()
+
+
+def test_a_missing_id_is_what_it_was_for_a_node():
+    pipe, state = boundaries()
+    pipe.extend({"id": [LARGE, None, LARGE + 1]})
+    assert state.seen[0] == LARGE and state.seen[2] == LARGE + 1
+    assert np.isnan(state.seen[1])
+    pipe.reset()
+    pipe.extend({"id": dates([LARGE + 1, None])})
+    assert state.seen == [LARGE + 1, float(NO_TIME)]
+    pipe, node = one_node(Boundary(), "id", skip_nan=True)
+    pipe.output("new", node)
+    result = pipe.extend({"id": [LARGE, None, LARGE + 1]})["new"]
+    np.testing.assert_array_equal(result, [1.0, NAN, 1.0])
+
+
+@pytest.mark.parametrize(
+    ("column", "error", "text"),
+    [
+        ([10**400], OverflowError, "int too large to convert to float"),
+        ([[LARGE + 1]], ValueError, "input must be one-dimensional"),
+        ([LARGE + 1, "a"], ValueError, "input must be a numeric one-dimensional"),
+        ([LARGE + 1, pd.NaT], ValueError, "input must be a numeric one-dimensional"),
+        (
+            pd.Series(dates([LARGE + 1])).dt.tz_localize("UTC"),
+            ValueError,
+            "input must be a numeric one-dimensional series",
+        ),
+        (
+            pd.DataFrame({"a": [LARGE + 1], "b": [1]}),
+            ValueError,
+            "column is required when a dataframe has multiple columns",
+        ),
+        (pa.array([LARGE + 1, None]), ValueError, "zero_copy_only was True"),
+    ],
+    ids=["huge", "matrix", "text", "NaT", "time zone", "frame", "pyarrow null"],
+)
+def test_a_refused_column_says_what_it_said(column, error, text):
+    pipe, state = boundaries()
+    with pytest.raises(error, match=re.escape(text)):
+        pipe.extend({"id": column})
+    assert len(state) == 0
 
 
 # --- What docs/PIPELINES.md says about the classes -----------------------------
