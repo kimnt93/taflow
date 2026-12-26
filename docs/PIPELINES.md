@@ -2,8 +2,8 @@
 
 A pipeline is a **causal dependency graph** over indicators and expressions.
 You describe what you want computed; the graph dispatches each bar through
-every node exactly once, keeps stateful nodes alive between bars, and returns
-aligned outputs.
+every node that an output needs exactly once, keeps stateful nodes alive between
+bars, and returns aligned outputs.
 
 Two properties make it worth using over calling indicators directly:
 
@@ -26,12 +26,13 @@ objects. Indicator classes are **not** in this namespace — import those from
 
 ## Building a graph
 
-Four calls build any graph.
+Four calls and `node[i]` build any graph.
 
 | Call | Purpose |
 |---|---|
 | `pipe.source(field)` | Declares an input column. Memoized: calling it twice with the same name returns the same node. |
-| `pipe.indicator(name, state, *inputs)` | A stateful node. `state` is any object with `append(*values)` — every TAFlow indicator qualifies. |
+| `pipe.indicator(name, state, *inputs, skip_nan=False)` | A stateful node. `state` is any object with `append(*values)`: every class of the [indicator reference](INDICATORS.md) qualifies. [`skip_nan=True`](#chaining-indicators) keeps NaN away from it. |
+| `node[i]` | [One output](#one-output-of-a-tuple-node) of a node that gives a tuple, such as `BollingerBands`. |
 | `pipe.expression(name, expr)` | A derived node built from arithmetic on other nodes. |
 | `pipe.output(name, node)` | Exposes a node under a result name. |
 
@@ -69,26 +70,92 @@ ratio    = 100.0 / atr          # scalar on the left works too
 ```
 
 Expressions are lazy: they are evaluated per bar during dispatch, in
-dependency order, from already-computed values. They hold no state.
+dependency order, from already-computed values. They hold no state. A division
+by zero gives `NaN`.
 
-An indicator can consume another indicator's output directly:
+### One output of a tuple node
+
+Some indicators give several numbers for each bar: `BollingerBands` gives the
+tuple (upper, middle, lower). `node[i]` picks one of them, and is a node like any
+other, so it can be an output, an operand and an input:
+
+```python
+bands = pipe.indicator("bands", BollingerBands(period=20), close_s)
+
+pipe.output("upper", bands[0])
+pipe.output("width", pipe.expression("width", (bands[0] - bands[2]) / bands[1]))
+```
+
+- `bands` still steps once for each bar, however many outputs of it you pick.
+- A pick is `NaN` through warm-up, and where the tuple holds `None`.
+- The order of the outputs is that of `value` and `compute()` of the class. A
+  negative `i` counts from the end.
+- An `i` that is no int raises `TypeError` when you write `node[i]`. For a TAFlow
+  indicator so does `node[i]` on a class that gives one number, and an `i` out of
+  range raises `IndexError`. For your own state, and for the result of an
+  arithmetic expression, only a value can tell: these two errors come from
+  `append` or `extend`, after nodes have taken the bar.
+- `append` gives the whole tuple when the raw node is an output. An array of
+  `extend` holds one number for each bar, so a raw tuple node is a `ValueError`
+  there, which names the output. For a TAFlow indicator it comes before the first
+  bar; for your own state, with the first tuple.
+- Pick before you calculate. Arithmetic on the raw node is that of a Python tuple:
+  `bands * 2` is a tuple of six numbers, not two times each band.
+
+### Chaining indicators
+
+An indicator can consume another indicator's output directly. Write
+`skip_nan=True` when that input warms up:
 
 ```python
 ema      = pipe.indicator("ema", ExponentialMovingAverage(timeperiod=5), close_s)
-smoothed = pipe.indicator("smoothed", SimpleMovingAverage(timeperiod=7), ema)
+smoothed = pipe.indicator(
+    "smoothed", SimpleMovingAverage(timeperiod=7), ema, skip_nan=True
+)
+pipe.output("smoothed", smoothed)
 ```
 
-> **Chaining currently propagates warm-up NaN, and that is destructive.**
-> An upstream indicator emits `NaN` during its warm-up. Those `NaN`s are fed
-> into the downstream indicator, and a sum-based state (SMA, VAR, STDDEV,
-> anything keeping a running total) never recovers: the accumulator does
-> `sum += new - old`, so once it is `NaN` it stays `NaN` for the rest of the
-> stream. `SimpleMovingAverage(timeperiod=7)` fed a 5-period EMA over 200 bars
-> returns **200 NaNs**, not 11.
->
-> Until this is addressed, chain only onto states that tolerate `NaN` (the
-> EMA-family recurrences recover; windowed sums do not), or compute the
-> upstream separately, strip its warm-up, and feed the warm values in.
+With `skip_nan=True` a bar on which any input is `NaN` does not step the state,
+and the node gives `NaN` for that bar. So `smoothed` is `NaN` on the first
+4 + 6 bars and gives a number from then on: to the last bit what
+`SimpleMovingAverage` gives when it is fed only the warm values of `ema`.
+
+- It skips every `NaN` input, also one of your data in the middle of the series. A
+  window of 7 then holds the last 7 bars that were not skipped.
+- Infinity is not `NaN`, and neither is a tuple that holds one: pick with
+  `node[i]`.
+
+**The default feeds `NaN` to the state like any other value**, and many states
+never recover from it. A running sum does `sum += new - old`, so once it is `NaN`
+it stays `NaN`; the recurrence of an exponential average is no better. Without
+`skip_nan=True`, `smoothed` above is `NaN` on every bar.
+
+Of the 162 indicator classes with one input, these 46 never gave a number again
+after 40 leading `NaN`, or after one `NaN` in the middle of the series:
+
+<!-- tests/test_pipeline.py compares this list with the classes. -->
+`AbsolutePriceOscillator`, `BollingerBands`, `CumulativeProduct`,
+`CumulativeSum`, `DecayLinear`, `Decycler`, `DecyclerOscillator`,
+`DetrendedPriceOscillator`, `DoubleExponentialMovingAverage`,
+`ExponentialMovingAverage`, `ExponentiallyWeightedStandardDeviation`,
+`ExponentiallyWeightedSum`, `ExponentiallyWeightedVariance`,
+`HilbertTransformDominantCyclePeriod`, `HilbertTransformDominantCyclePhase`,
+`HilbertTransformPhasor`, `HilbertTransformSineWave`, `InstantaneousTrendline`,
+`JurikMovingAverage`, `KaufmanAdaptiveMovingAverage`, `KnowSureThing`,
+`MesaAdaptiveMovingAverage`, `MovingAverage`,
+`MovingAverageConvergenceDivergence`,
+`MovingAverageConvergenceDivergenceExtended`,
+`MovingAverageConvergenceDivergenceFixed`, `PercentagePriceOscillator`,
+`RelativeStrengthIndex`, `RollingStandardDeviation`, `RollingSum`,
+`RollingVariance`, `RoofingFilter`, `SchaffTrendCycle`, `SimpleMovingAverage`,
+`StochasticRelativeStrengthIndex`, `SuperSmoother`, `TriangularMovingAverage`,
+`TripleExponentialAverage`, `TripleExponentialMovingAverage`,
+`TripleExponentialRateOfChange`, `TrueStrengthIndex`, `UlcerIndex`,
+`VariableIndexDynamicAverage`, `VolumeOscillator`, `WeightedMovingAverage`,
+`ZeroLagExponentialMovingAverage`.
+
+The other 116 gave numbers again. These need not be the numbers of a state that
+never saw the `NaN`; with `skip_nan=True` they are.
 
 ## Running a graph
 
@@ -100,8 +167,10 @@ result["macd"]          # np.ndarray, same length as the input
 ```
 
 Every registered output comes back as a `float64` array the same length as the
-input, `NaN` through warm-up. All input columns must be the same length — a
-mismatch raises `ValueError`.
+input, `NaN` through warm-up. The input columns are converted to `float64` too,
+and all of them must be numeric and the same length, also one that no output
+needs — a mismatch raises `ValueError`. Without a column, or with columns of
+length zero, every output is an empty array.
 
 ### One bar at a time
 
@@ -110,40 +179,68 @@ tick = pipe.append({"high": 101.2, "low": 99.8, "close": 100.5})
 tick["macd"]            # float for this bar
 ```
 
-`append` takes a mapping with a value for every source field and returns a
-dict of the current output values. This is the live path: cost per bar is
-constant regardless of how much history the graph has seen.
+`append` takes a mapping with a value for every field that an output needs and
+returns a dict of the current output values. A source that no output needs may be
+missing. This is the live path: the time for a bar does not grow with the history
+the graph has seen.
 
-`extend` is exactly a loop of `append` over the columns — verified bitwise —
+`extend` is a loop of `append` over the `float64` columns — verified bitwise —
 so you can backfill with `extend` and then continue with `append` and get the
-same numbers you would have had feeding every bar individually.
+same numbers you would have had feeding every bar individually. One difference:
+an integer above 2^53, such as a timestamp in nanoseconds, is rounded in a
+`float64` column, and `append` passes your own value on.
+
+### What a refused bar leaves behind
+
+**A bar with a missing field is refused whole.** `append` reads every field that
+an output needs before the first state steps, so the `KeyError` leaves the graph as
+it was: send the complete bar and go on. In `extend` a missing column is found the
+same way, before the first bar.
+
+**Any other error can leave a bar half taken.** It comes from a node, when the
+nodes before it have already stepped:
+
+- a state refuses its value. The TAFlow indicators take every float, `NaN` and
+  infinity included, and refuse `None` and text that is no number. There are two
+  exceptions: the input `timestamp` also refuses `NaN`, infinity and a number that
+  does not fit in 64 bits, and a yes-or-no input, such as `anchor`, takes the
+  truth value of anything;
+- your own state or function raises, also for a field that only your function
+  reads from the row: the graph cannot know of it;
+- an operand does not fit the arithmetic, such as a tuple times `2.0`;
+- `node[i]` or `extend` meets an unexpected tuple or number of your own state.
+
+`extend` keeps the bars before the refused one, and returns nothing. After such an
+error call `reset()` and replay, or build the graph again.
 
 ### Inspecting and resetting
 
 ```python
 pipe.outputs        # tuple of registered output names
-pipe.reset()        # reset every stateful node reachable from the outputs
+pipe.reset()        # reset every indicator node made by this pipeline
 ```
 
-After `reset()`, replaying the same data reproduces the first run exactly.
+After `reset()`, replaying the same data reproduces the first run exactly. It
+resets the nodes that no output needs as well. It does not reset a state without a
+`reset` method, nor a node of another pipeline that this graph uses.
 
 ## Evaluate-once: how it works, and why it matters
 
 A stateful node stepped twice in one bar would advance its indicator twice and
-silently corrupt every subsequent value. The graph prevents this with a
-per-bar memo table keyed by node identity:
+silently corrupt every subsequent value. The graph prevents this by giving each
+node one place in the order of a bar:
 
-- `Pipeline.append` creates one cache for the bar, then evaluates each output
-  through `_evaluate`.
-- `_evaluate` returns the cached value if the node was already computed this
-  bar; otherwise it computes it and stores it.
-- Arithmetic nodes carry their operands explicitly (`_operation`) so the
-  evaluator recurses through the same cache rather than calling the operand
-  closures directly — without this, `fast - slow` would step both EMAs a
-  second time.
+- The first `append` after a new output walks the graph from the outputs, visits
+  each node once, and puts the nodes in an order in which every node comes after
+  its operands. Later bars use the same order, without a walk.
+- A bar is one list of values: first the fields, then the result of each node in
+  that order. An expression and a state take their operands from the list, so
+  every user of `fast` reads the one value of this bar.
+- An expression of your own, `TAExpr(function, deps)`, comes after its `deps`, and
+  its function gets the row itself.
 
-This is asserted with a counting spy in `tests/test_pipeline.py`, not just
-assumed: one node feeding four outputs (including an expression that
+This is asserted by counting steps in `tests/test_pipeline.py`, on random graphs
+too, not just assumed: one node feeding four outputs (including an expression that
 references it twice) receives exactly one `append` per bar, and chained
 indicators each receive exactly one.
 
@@ -164,8 +261,8 @@ pipe.extend({"high": high, "low": low, "close": close})
 
 If a node's state has to track the feed — because you read `state.value`
 yourself, or you plan to attach it as an output later — register it as an
-output. Adding an output you ignore costs one array in `extend` and nothing in
-`append`.
+output. An output you ignore costs the steps of its nodes, and one array in
+`extend`.
 
 ## When a pipeline is the right tool
 
@@ -182,8 +279,8 @@ pipeline dispatches per bar in Python. A pipeline's advantage is *sharing* and
 ## Custom nodes
 
 `pipe.indicator` accepts anything exposing `append(*values)`, optionally
-`value` and `reset()`. That covers every TAFlow indicator, and lets you drop
-in your own state:
+`value` and `reset()`. That covers every class of the indicator reference, and
+lets you drop in your own state:
 
 ```python
 class RunningPeak:
@@ -201,12 +298,14 @@ peak = pipe.indicator("peak", RunningPeak(), close_s)
 ```
 
 If `append` returns the state object itself (the fluent style TAFlow
-indicators use), the graph reads the scalar from `.value`; if it returns a
-number, that number is used directly. `None` becomes `NaN`.
+indicators use), the graph reads the result from `.value`; if it returns
+anything else, that is the result. `None` becomes `NaN`. A tuple or a list is a
+result with several outputs, for `node[i]`.
 
 ## Related
 
 - [Indicator reference](INDICATORS.md) — all 393 classes, parameters, and
   ``extend`` input order.
 - Converters (`AdaptInput`, `ToNumpy`, `ToPandas`, `ToPolars`, `ToArrow`,
-  `ToList`) live in the same `taflow.op` namespace; see the README.
+  `ToList`) live in the same `taflow.op` namespace; see
+  [Data input/output](DATA.md).
