@@ -4,13 +4,37 @@ The load-bearing property is that every stateful node is stepped **exactly
 once per bar**. A node stepped twice would advance its indicator state twice
 and silently corrupt every later value, so these tests count steps with a spy
 rather than only comparing outputs.
+
+The tests ``test_taf10_r*`` hold the rules of
+``tests/api/pipeline_rules/logic.json`` on random graphs. ``LOGIC_CASES`` sets
+how many; a failure names the seed of its graph.
 """
+
+import contextlib
+import inspect
+import os
+import pathlib
+import random
+import re
+import signal
+import struct
+from decimal import Decimal
 
 import numpy as np
 import pytest
 
-from taflow import ExponentialMovingAverage, SimpleMovingAverage, AverageTrueRange
-from taflow.op import TAPipeline
+import taflow
+from taflow import (
+    AverageTrueRange,
+    BollingerBands,
+    ExponentialMovingAverage,
+    PremiumDiscount,
+    RollingCorrelation,
+    RollingMinMaxIndex,
+    RollingVariance,
+    SimpleMovingAverage,
+)
+from taflow.op import TAExpr, TAPipeline
 
 
 class SpyState:
@@ -252,13 +276,11 @@ def test_unreachable_node_is_not_stepped(bars):
 
 
 def test_chained_indicator_propagates_warmup_nan(bars):
-    """Documents a real defect: upstream warm-up NaN poisons a summing state.
+    """The default: a node is fed the warm-up NaN of its input like any value.
 
-    A downstream running-sum indicator does ``sum += new - old``; once ``sum``
-    is NaN it stays NaN forever, so chaining onto SMA/VAR/STDDEV yields an
-    all-NaN series rather than a warm-up prefix. Chain only onto states that
-    tolerate NaN, or strip the upstream warm-up first. Change this test when
-    the behaviour is fixed.
+    A running-sum indicator does ``sum += new - old``; once ``sum`` is NaN it
+    stays NaN, so SMA/VAR/STDDEV of a warming-up node give NaN on every bar.
+    ``skip_nan=True`` keeps the NaN away from the state.
     """
     _, _, close = bars
     pipe = TAPipeline()
@@ -268,9 +290,9 @@ def test_chained_indicator_propagates_warmup_nan(bars):
     pipe.output("chained", chained)
 
     result = pipe.extend({"close": close})["chained"]
-    assert np.all(np.isnan(result)), "expected the documented all-NaN poisoning"
+    assert np.all(np.isnan(result)), "the default feeds the NaN to the state"
 
-    # The workaround: feed only the warmed upstream values.
+    # The same state, fed only the warmed upstream values, does give numbers.
     upstream = ExponentialMovingAverage(timeperiod=5)
     upstream.extend(close)
     warm = upstream.compute()
@@ -278,3 +300,848 @@ def test_chained_indicator_propagates_warmup_nan(bars):
     downstream = SimpleMovingAverage(timeperiod=7)
     downstream.extend(warm)
     assert not np.isnan(downstream.compute()[-1])
+
+
+# --- The rules of tests/api/pipeline_rules/logic.json on random graphs --------
+
+CASES = int(os.environ.get("LOGIC_CASES", "300"))
+FIELDS = ("open", "high", "close", "volume")
+NAN = float("nan")
+
+
+class Pairs:
+    """A tuple state of a user: None in its warm-up, and None in the tuple."""
+
+    def __init__(self):
+        self.reset()
+
+    def append(self, x):
+        self.count += 1
+        holds = None if self.count % 3 == 0 else self.count
+        self.value = None if self.count < 2 else (x, holds)
+        return self
+
+    def reset(self):
+        self.count, self.value = 0, None
+
+    def __len__(self):
+        return self.count
+
+
+class Last:
+    """A state of a user that returns a number, or None, and has no value."""
+
+    def __init__(self):
+        self.count = 0
+
+    def append(self, *values):
+        self.count += 1
+        return None if self.count % 4 == 0 else values[-1]
+
+    def reset(self):
+        self.count = 0
+
+    def __len__(self):
+        return self.count
+
+
+# How to make a state, its number of inputs, and the length of its tuple.
+STATES = {
+    "sma": (lambda: SimpleMovingAverage(timeperiod=2), 1, 0),
+    "ema": (lambda: ExponentialMovingAverage(timeperiod=3), 1, 0),
+    "variance": (lambda: RollingVariance(timeperiod=3), 1, 0),
+    "correlation": (lambda: RollingCorrelation(timeperiod=3), 2, 0),
+    "range": (lambda: AverageTrueRange(timeperiod=2), 3, 0),
+    "bands": (lambda: BollingerBands(period=2), 1, 3),
+    "indexes": (lambda: RollingMinMaxIndex(timeperiod=3), 1, 2),
+    "premium": (lambda: PremiumDiscount(window=2), 1, 2),
+    "pairs": (Pairs, 1, 2),
+    "last": (Last, 2, 0),
+}
+OPERATIONS = {
+    "+": lambda a, b: a + b,
+    "-": lambda a, b: a - b,
+    "*": lambda a, b: a * b,
+    "/": lambda a, b: a / b if b else NAN,
+}
+
+
+def bits(value):
+    """Return what is equal only for the same type and the same bits."""
+    if isinstance(value, (tuple, list)):
+        return type(value), [bits(item) for item in value]
+    if isinstance(value, float):
+        return type(value), struct.pack("<d", value)
+    return type(value), repr(value)
+
+
+def draw_graph(rng, skips=False, picks=False):
+    """Draw nodes that use only earlier ones, and the nodes that are outputs."""
+    spec = [("source", field) for field in rng.sample(FIELDS, rng.randint(1, 3))]
+    if rng.random() < 0.5:
+        spec.append(("foreign", rng.choice(FIELDS)))
+    widths = [0] * len(spec)
+    kinds = [kind for kind in STATES if picks or STATES[kind][2] == 0]
+    for _ in range(rng.randint(2, 8)):
+        numbers = [i for i, width in enumerate(widths) if not width]
+        wide = [i for i, width in enumerate(widths) if width]
+        # The newest nodes more often, so that graphs get deep.
+        some = lambda: rng.choice(numbers[-4:] if rng.random() < 0.6 else numbers)
+        what = rng.choice(("state", "state", "op", "op", "neg", "named", "own"))
+        width = 0
+        if picks and wide and rng.random() < 0.5:
+            node = rng.choice(wide)
+            at = rng.randrange(-widths[node], widths[node])
+            spec.append(("pick", node, at))
+        elif what == "state":
+            kind = rng.choice(kinds)
+            _, inputs, width = STATES[kind]
+            skip = skips and rng.random() < 0.7
+            spec.append((what, kind, [some() for _ in range(inputs)], skip))
+        elif what == "op":
+            left, right = ("node", some()), ("node", some())
+            constant = ("constant", rng.choice((2, 0.5, 0.0, -1.0)))
+            left, right = rng.choice(
+                ((left, right), (left, constant), (constant, right))
+            )
+            spec.append((what, rng.choice("+-*/"), left, right))
+        elif what == "named":
+            node = rng.choice(wide) if wide and rng.random() < 0.3 else some()
+            width = widths[node]
+            spec.append((what, node))
+        else:
+            spec.append((what, some()))
+        widths.append(width)
+    outputs = {
+        f"out{place}": rng.randrange(len(spec)) for place in range(rng.randint(1, 4))
+    }
+    outputs["last"] = len(spec) - 1
+    return spec, widths, outputs
+
+
+class Graph:
+    """The pipeline of a drawn graph, and its states by the place of the node."""
+
+    def __init__(self, spec, outputs):
+        self.pipe, other = TAPipeline(), TAPipeline()
+        self.states, nodes = {}, []
+        for place, (what, *rest) in enumerate(spec):
+            if what == "source":
+                node = self.pipe.source(rest[0])
+            elif what == "foreign":
+                node = other.source(rest[0])
+            elif what == "state":
+                kind, inputs, skip = rest
+                self.states[place] = STATES[kind][0]()
+                # The default is not written, as in a graph of today.
+                more = {"skip_nan": True} if skip else {}
+                node = self.pipe.indicator(
+                    kind, self.states[place], *(nodes[i] for i in inputs), **more
+                )
+            elif what == "pick":
+                node = nodes[rest[0]][rest[1]]
+            elif what == "op":
+                left, right = (
+                    nodes[value] if kind == "node" else value
+                    for kind, value in rest[1:]
+                )
+                node = OPERATIONS_OF_NODES[rest[0]](left, right)
+            elif what == "neg":
+                node = -nodes[rest[0]]
+            elif what == "named":
+                node = self.pipe.expression("named", nodes[rest[0]])
+            else:
+                inner = nodes[rest[0]]
+                node = TAExpr(
+                    lambda row, inner=inner: inner.eval(row) + row["own"], (inner,)
+                )
+            nodes.append(node)
+        for name, place in outputs.items():
+            self.pipe.output(name, nodes[place])
+
+
+# Not OPERATIONS: a node is always true, so its division may not ask `if b`.
+OPERATIONS_OF_NODES = {**OPERATIONS, "/": lambda a, b: a / b}
+
+
+class Plain:
+    """The same graph without a graph: every bar walks the drawn list in order."""
+
+    def __init__(self, spec, outputs):
+        self.spec, self.outputs = spec, outputs
+        self.states = {
+            place: STATES[rest[0]][0]()
+            for place, (what, *rest) in enumerate(spec)
+            if what == "state"
+        }
+        self.needed = set(outputs.values())
+        for place in reversed(range(len(spec))):
+            if place not in self.needed:
+                continue
+            what, *rest = spec[place]
+            if what == "state":
+                self.needed.update(rest[1])
+            elif what == "op":
+                self.needed.update(at for kind, at in rest[1:] if kind == "node")
+            elif what not in ("source", "foreign"):
+                self.needed.add(rest[0])
+        self.fields = {
+            spec[place][1]
+            for place in self.needed
+            if spec[place][0] in ("source", "foreign")
+        }
+        self.reads_own = any(spec[place][0] == "own" for place in self.needed)
+
+    def append(self, row):
+        values = {}
+        for place in sorted(self.needed):
+            what, *rest = self.spec[place]
+            if what in ("source", "foreign"):
+                value = row[rest[0]]
+            elif what == "state":
+                value = self.step(place, [values[i] for i in rest[1]], rest[2])
+            elif what == "pick":
+                value = values[rest[0]]
+                value = value[rest[1]] if isinstance(value, tuple) else NAN
+                value = NAN if value is None else value
+            elif what == "op":
+                left, right = (
+                    values[value] if kind == "node" else value
+                    for kind, value in rest[1:]
+                )
+                value = OPERATIONS[rest[0]](left, right)
+            elif what == "neg":
+                value = -values[rest[0]]
+            elif what == "named":
+                value = values[rest[0]]
+            else:
+                value = values[rest[0]] + row["own"]
+            values[place] = value
+        return {name: values[place] for name, place in self.outputs.items()}
+
+    def step(self, place, inputs, skip):
+        if skip and any(repr(float(value)) == "nan" for value in inputs):
+            return NAN
+        state = self.states[place]
+        value = state.append(*inputs)
+        value = state.value if value is state else value
+        return NAN if value is None else value
+
+    def reset(self):
+        for state in self.states.values():
+            state.reset()
+
+
+def draw_row(rng, nan=0.1):
+    """Draw one bar; `own` is the field that only a function of a user reads."""
+
+    def draw():
+        if rng.random() < nan:
+            return NAN
+        if rng.random() < 0.02:
+            return float("inf")
+        value = rng.choice((1.0, 2.0, -0.0, 0.0, 3, round(rng.uniform(-9, 9), 2)))
+        return np.float64(value) if rng.random() < 0.3 else value
+
+    return {field: draw() for field in (*FIELDS, "own")}
+
+
+class CountingRow(dict):
+    """A bar that counts how often each field is read."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.reads = dict.fromkeys((*FIELDS, "own"), 0)
+
+    def __getitem__(self, field):
+        self.reads[field] += 1
+        return super().__getitem__(field)
+
+
+def steps(graph):
+    return {place: len(state) for place, state in graph.states.items()}
+
+
+def same_steps(graph, plain):
+    assert steps(graph) == steps(plain), "steps of the states"
+
+
+def same_bar(graph, plain, row):
+    expected = {name: bits(value) for name, value in plain.append(row).items()}
+    got = {name: bits(value) for name, value in graph.pipe.append(row).items()}
+    assert got == expected, f"bar {row}"
+    same_steps(graph, plain)
+
+
+def same_columns(graph, plain, rows):
+    columns = {name: np.array([row[name] for row in rows], float) for name in rows[0]}
+    result = graph.pipe.extend(columns)
+    expected = [
+        plain.append({name: values[bar] for name, values in columns.items()})
+        for bar in range(len(rows))
+    ]
+    for name, values in result.items():
+        column = np.array([bar[name] for bar in expected], np.float64)
+        assert values.dtype == np.float64
+        assert values.tobytes() == column.tobytes(), f"column {name} of {rows}"
+    same_steps(graph, plain)
+
+
+def play(rng, spec, widths, outputs, nan=0.1):
+    """Mix append, extend and reset, and compare after each of them."""
+    graph, plain = Graph(spec, outputs), Plain(spec, outputs)
+    raw = any(widths[place] for place in outputs.values())
+    for _ in range(rng.randint(2, 6)):
+        what = rng.choice(("append", "append", "extend", "extend", "reset"))
+        if what == "reset":
+            graph.pipe.reset()
+            plain.reset()
+            same_steps(graph, plain)
+        elif what == "append" or raw:
+            for _ in range(rng.randint(1, 5)):
+                same_bar(graph, plain, draw_row(rng, nan))
+        else:
+            rows = [draw_row(rng, nan) for _ in range(rng.randint(1, 8))]
+            same_columns(graph, plain, rows)
+
+
+def every_graph(rule, example):
+    """Run the example of the rule, then the test on LOGIC_CASES random graphs."""
+
+    def decorate(test):
+        def run():
+            with np.errstate(all="ignore"):
+                try:
+                    example()
+                except AssertionError as error:
+                    raise AssertionError(f"{rule}: its example: {error}") from error
+                for seed in range(CASES):
+                    try:
+                        test(random.Random(seed))
+                    except Exception as error:
+                        text = f"{rule}: graph {seed}: {type(error).__name__}: {error}"
+                        raise AssertionError(text) from error
+
+        run.__name__, run.__doc__ = test.__name__, test.__doc__
+        return run
+
+    return decorate
+
+
+def example_r1():
+    pipe = TAPipeline()
+    for field in ("close", "volume"):
+        state = SimpleMovingAverage(timeperiod=2)
+        pipe.output(field, pipe.indicator(field, state, pipe.source(field)))
+    pipe.append({"close": 1.0, "volume": 1.0})
+    with pytest.raises(KeyError) as error:
+        pipe.append({"close": 9.0})
+    assert error.value.args == ("volume",)
+    assert pipe.append({"close": 3.0, "volume": 5.0}) == {"close": 2.0, "volume": 3.0}
+
+
+@every_graph("TAF10-R1", example_r1)
+def test_taf10_r1_a_refused_bar_leaves_no_trace(rng):
+    """After a missing field the graph equals one that never saw the bar."""
+    spec, widths, outputs = draw_graph(rng, skips=True, picks=True)
+    graph, twin = Graph(spec, outputs), Graph(spec, outputs)
+    plain = Plain(spec, outputs)
+    raw = any(widths[place] for place in outputs.values())
+    for _ in range(rng.randint(2, 8)):
+        row = draw_row(rng)
+        gone = set(rng.sample(FIELDS, rng.randint(1, 2))) if rng.random() < 0.5 else ()
+        kept = CountingRow({name: row[name] for name in row if name not in gone})
+        missing = plain.fields.intersection(gone)
+        if missing:
+            with pytest.raises(KeyError) as error:
+                if raw or rng.random() < 0.5:
+                    graph.pipe.append(kept)
+                else:
+                    graph.pipe.extend({name: [kept[name]] * 2 for name in kept})
+            assert error.value.args[0] in missing
+        else:
+            got = graph.pipe.append(kept)
+            reads = {field for field in FIELDS if kept.reads[field]}
+            assert reads == plain.fields and max(kept.reads[f] for f in FIELDS) < 2
+            for other in (twin.pipe, plain):
+                expected = other.append(row)
+                assert {name: bits(got[name]) for name in got} == {
+                    name: bits(expected[name]) for name in expected
+                }
+        same_steps(graph, twin)
+        same_steps(graph, plain)
+
+
+def skipping(period, values, **more):
+    pipe, state = TAPipeline(), SimpleMovingAverage(timeperiod=period)
+    pipe.output("sma", pipe.indicator("sma", state, pipe.source("close"), **more))
+    return pipe.extend({"close": values})["sma"], len(state)
+
+
+def example_r2():
+    values, count = skipping(2, [1.0, 3.0, NAN, 5.0], skip_nan=True)
+    np.testing.assert_array_equal(values, [NAN, 2.0, NAN, 4.0])
+    assert count == 3
+
+
+@every_graph("TAF10-R2", example_r2)
+def test_taf10_r2_a_nan_input_is_skipped(rng):
+    """A node with skip_nan makes no step on NaN and gives NaN for the bar."""
+    spec, widths, outputs = draw_graph(rng, skips=True, picks=rng.random() < 0.5)
+    play(rng, spec, widths, outputs, nan=0.3)
+
+
+def example_r3():
+    values, count = skipping(2, [1.0, NAN, 5.0, 7.0, 9.0])
+    assert np.isnan(values).all()
+    assert count == 5
+
+
+@every_graph("TAF10-R3", example_r3)
+def test_taf10_r3_the_default_changes_nothing(rng):
+    """Without skip_nan and node[i] a graph is the plain evaluation."""
+    play(rng, *draw_graph(rng))
+
+
+def example_r4():
+    pipe, state = TAPipeline(), BollingerBands(period=2)
+    bands = pipe.indicator("bands", state, pipe.source("close"))
+    for place in range(3):
+        pipe.output(str(place), bands[place])
+    result = pipe.extend({"close": [1.0, 1.0]})
+    for values in result.values():
+        np.testing.assert_array_equal(values, [NAN, 1.0])
+    assert len(state) == 2
+
+
+@every_graph("TAF10-R4", example_r4)
+def test_taf10_r4_a_pick_is_one_output_of_the_node(rng):
+    """A pick is the item of the tuple, and the node steps once for all picks."""
+    play(rng, *draw_graph(rng, picks=True))
+
+
+def example_r5():
+    pipe, state = TAPipeline(), BollingerBands(period=2)
+    pipe.output("bands", pipe.indicator("b", state, pipe.source("close")))
+    with pytest.raises(ValueError, match=r"'bands'.*node\[i\]"):
+        pipe.extend({"close": [1.0, 2.0, 3.0]})
+    assert len(state) == 0
+
+
+@every_graph("TAF10-R5", example_r5)
+def test_taf10_r5_extend_names_the_raw_tuple_output(rng):
+    """The error comes before the first step when the state is of TAFlow."""
+    spec, widths, outputs = draw_graph(rng, picks=True)
+    kind = rng.choice([kind for kind in STATES if STATES[kind][2]])
+    spec.append(("state", kind, [0], False))
+    for _ in range(rng.randint(0, 2)):
+        spec.append(("named", len(spec) - 1))
+    outputs = {**outputs, "raw": len(spec) - 1}
+    widths += [STATES[kind][2]] * (len(spec) - len(widths))
+
+    def kind_of(place):
+        while spec[place][0] == "named":
+            place = spec[place][1]
+        return spec[place][1]
+
+    names = {name for name, place in outputs.items() if widths[place]}
+    known = any(kind_of(outputs[name]) != "pairs" for name in names)
+    graph, plain = Graph(spec, outputs), Plain(spec, outputs)
+    before = [draw_row(rng) for _ in range(rng.randint(0, 2))]
+    for row in before:
+        same_bar(graph, plain, row)
+    rows = [draw_row(rng) for _ in range(3)]
+    with pytest.raises(ValueError) as error:
+        graph.pipe.extend({name: [row[name] for row in rows] for name in rows[0]})
+    assert any(f"output {name!r}" in str(error.value) for name in names)
+    assert "node[i]" in str(error.value)
+    if known:
+        same_steps(graph, plain)
+        same_bar(graph, plain, rows[0])
+    empty = graph.pipe.extend({name: [] for name in rows[0]})
+    assert {name: len(values) for name, values in empty.items()} == dict.fromkeys(
+        outputs, 0
+    )
+
+
+def example_r6():
+    pipe, state = TAPipeline(), SimpleMovingAverage(timeperiod=2)
+    pipe.output("sma", pipe.indicator("sma", state, pipe.source("close")))
+    pipe.source("volume")
+    pipe.append({"close": 1.0})
+    assert len(state) == 1
+
+
+@every_graph("TAF10-R6", example_r6)
+def test_taf10_r6_a_field_nobody_needs_may_be_missing(rng):
+    """A bar with only the needed fields is taken, by append and by extend."""
+    spec, widths, outputs = draw_graph(rng, skips=True, picks=True)
+    graph, plain = Graph(spec, outputs), Plain(spec, outputs)
+    needed = plain.fields | ({"own"} if plain.reads_own else set())
+    if not needed:
+        return
+    for _ in range(3):
+        row = draw_row(rng)
+        same_bar(graph, plain, {name: row[name] for name in needed})
+    if not any(widths[place] for place in outputs.values()):
+        rows = [draw_row(rng) for _ in range(3)]
+        same_columns(
+            graph, plain, [{name: row[name] for name in needed} for row in rows]
+        )
+
+
+def example_r7():
+    pipe, close = TAPipeline(), [1.0, 2.0, 3.0, 4.0, 5.0]
+    first = pipe.indicator("a", SimpleMovingAverage(timeperiod=3), pipe.source("close"))
+    second = SimpleMovingAverage(timeperiod=2)
+    pipe.output("b", pipe.indicator("b", second, first, skip_nan=True))
+    result = pipe.extend({"close": close})["b"]
+    np.testing.assert_array_equal(result, [NAN, NAN, NAN, 2.5, 3.5])
+
+
+@every_graph("TAF10-R7", example_r7)
+def test_taf10_r7_a_chained_node_recovers(rng):
+    """A node with skip_nan is its state on the bars without a NaN input."""
+    length = rng.randint(20, 40)
+    close = [round(rng.uniform(1, 9), 2) for _ in range(length)]
+    for _ in range(rng.randint(0, 2)):
+        close[rng.randrange(length)] = NAN
+    make, inputs = rng.choice(
+        (
+            (lambda: SimpleMovingAverage(timeperiod=4), 1),
+            (lambda: ExponentialMovingAverage(timeperiod=4), 1),
+            (lambda: RollingVariance(timeperiod=5), 1),
+            (lambda: RollingCorrelation(timeperiod=4), 2),
+            (lambda: AverageTrueRange(timeperiod=3), 3),
+        )
+    )
+    pipe = TAPipeline()
+    source = pipe.source("close")
+    ways = [
+        pipe.indicator(
+            f"input {place}",
+            SimpleMovingAverage(timeperiod=rng.randint(2, 6)),
+            source,
+            skip_nan=True,
+        )
+        for place in range(inputs)
+    ]
+    state = make()
+    for place, way in enumerate(ways):
+        pipe.output(f"input {place}", way)
+    pipe.output("chained", pipe.indicator("chained", state, *ways, skip_nan=True))
+    cut = rng.randint(1, length - 1)
+    parts = [pipe.extend({"close": close[:cut]}), pipe.extend({"close": close[cut:]})]
+    result = {name: np.concatenate([p[name] for p in parts]) for name in parts[0]}
+    fed = np.stack([result[f"input {place}"] for place in range(inputs)])
+    whole = ~np.isnan(fed).any(axis=0)
+    alone = make().extend(*fed[:, whole]).compute()
+    assert result["chained"][whole].tobytes() == alone.tobytes()
+    assert np.isnan(result["chained"][~whole]).all()
+    assert len(state) == whole.sum()
+    if whole.sum() > 6:
+        assert not np.isnan(alone[-1])
+
+
+# --- Single cases --------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def time_limit(seconds=5):
+    """Stop what would run for ever: a node must not turn into an iterator."""
+
+    def stop(_signal, _frame):
+        raise TimeoutError(f"not done after {seconds} s")
+
+    before = signal.signal(signal.SIGALRM, stop)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+
+def one_node(state, *fields, **more):
+    pipe = TAPipeline()
+    node = pipe.indicator("node", state, *map(pipe.source, fields or ["x"]), **more)
+    return pipe, node
+
+
+@pytest.mark.parametrize(
+    "wrap",
+    [
+        lambda pipe, node: node,
+        lambda pipe, node: pipe.expression("c", node),
+        lambda pipe, node: TAExpr(lambda row: 1.0, (node,)),
+        lambda pipe, node: pipe.expression("c", pipe.expression("d", -node)),
+    ],
+    ids=["source", "named source", "dependency of a user", "named twice"],
+)
+@pytest.mark.parametrize("foreign", [False, True])
+def test_every_way_to_a_field_is_read_before_the_first_step(wrap, foreign):
+    pipe, node = one_node(Last(), "x")
+    owner = TAPipeline() if foreign else pipe
+    pipe.output("first", node)
+    pipe.output("second", wrap(pipe, owner.source("late")))
+    with pytest.raises(KeyError) as error:
+        pipe.append({"x": 1.0})
+    assert error.value.args == ("late",)
+    assert len(node.state) == 0
+
+
+def test_an_output_added_or_replaced_after_bars_changes_the_needed_fields():
+    pipe, node = one_node(Last(), "x")
+    pipe.output("a", node)
+    pipe.append({"x": 1.0})
+    pipe.output("b", pipe.source("y"))
+    with pytest.raises(KeyError, match="y"):
+        pipe.append({"x": 2.0})
+    assert len(node.state) == 1
+    pipe.output("b", pipe.source("z"))
+    assert pipe.append({"x": 2.0, "z": 5.0}) == {"a": 2.0, "b": 5.0}
+    assert pipe.outputs == ("a", "b")
+
+
+def test_a_shared_expression_is_walked_once():
+    pipe = TAPipeline()
+    node = pipe.source("x")
+    for _ in range(40):
+        node = node + node
+        # The name of an expression holds the names of both sides.
+        node.name = "x"
+    pipe.output("sum", node)
+    with time_limit():
+        assert pipe.append({"x": 1.0}) == {"sum": 2.0**40}
+
+
+def test_a_long_chain_does_not_meet_the_recursion_limit():
+    pipe = TAPipeline()
+    node = pipe.source("x")
+    for _ in range(850):
+        node = node + 1
+        node.name = "x"
+    pipe.output("sum", node)
+    assert pipe.append({"x": 1.0}) == {"sum": 851.0}
+
+
+def test_a_function_of_a_user_gets_the_row_itself():
+    seen = []
+    pipe = TAPipeline()
+    pipe.output("x", TAExpr(lambda row: seen.append(row) or 1.0, (pipe.source("x"),)))
+    row = {"x": 1.0, "only the function knows": 2.0}
+    pipe.append(row)
+    assert seen[0] is row
+
+
+def test_a_field_that_only_a_function_reads_is_seen_late():
+    """docs/PIPELINES.md, "What a refused bar leaves behind"."""
+    pipe, node = one_node(Last(), "x")
+    pipe.output("node", node)
+    pipe.output("own", TAExpr(lambda row: row["own"]))
+    with pytest.raises(KeyError):
+        pipe.append({"x": 1.0})
+    assert len(node.state) == 1
+
+
+def test_a_value_that_a_state_refuses_is_seen_late():
+    """docs/PIPELINES.md, "What a refused bar leaves behind"."""
+    pipe, node = one_node(Last(), "x")
+    refusing = SimpleMovingAverage(timeperiod=2)
+    pipe.output("node", node)
+    pipe.output("sma", pipe.indicator("sma", refusing, pipe.source("y")))
+    with pytest.raises(TypeError):
+        pipe.append({"x": 1.0, "y": None})
+    assert (len(node.state), len(refusing)) == (1, 0)
+
+
+def test_extend_checks_the_columns_before_the_first_bar():
+    pipe, node = one_node(Last(), "x", "y")
+    pipe.output("node", node)
+    with pytest.raises(KeyError, match="y"):
+        pipe.extend({"x": [1.0, 2.0]})
+    assert len(node.state) == 0
+    for rows in ({}, {"x": []}):
+        assert pipe.extend(rows)["node"].shape == (0,)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [NAN, np.float64(NAN), np.float32(NAN), np.array(NAN), Decimal("NaN")],
+    ids=lambda value: type(value).__name__,
+)
+def test_skip_nan_knows_every_nan(value):
+    pipe, node = one_node(Last(), "x", "y", skip_nan=True)
+    pipe.output("node", node)
+    assert np.isnan(pipe.append({"x": value, "y": 1.0})["node"])
+    assert len(node.state) == 0
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *("text", "nan", b"", 3, 10**400, True, None, (NAN,), [NAN], {}, object()),
+        *(float("inf"), float("-inf"), np.array([1.0, NAN])),
+    ],
+    ids=lambda value: str(type(value).__name__),
+)
+def test_skip_nan_steps_on_everything_else(value):
+    pipe, node = one_node(Last(), "x", skip_nan=True)
+    pipe.output("node", node)
+    given = pipe.append({"x": value})["node"]
+    # A state that gives None has no result, which is NaN.
+    assert given is value or value is None and np.isnan(given)
+    assert len(node.state) == 1
+
+
+def test_no_old_value_comes_back_after_a_skipped_bar():
+    pipe, node = one_node(BollingerBands(period=2), "x", skip_nan=True)
+    pipe.output("raw", node)
+    pipe.output("middle", node[1])
+    # The function reads the node after its step, as an expression does.
+    pipe.output("read", TAExpr(lambda row: node.eval(row), (node,)))
+    pipe.append({"x": 1.0})
+    assert pipe.append({"x": 1.0})["raw"] == (1.0, 1.0, 1.0)
+    for value in pipe.append({"x": NAN}).values():
+        assert np.isnan(value)
+    assert pipe.append({"x": 3.0})["middle"] == 2.0
+    pipe.append({"x": NAN})
+    pipe.reset()
+    for value in pipe.append({"x": 5.0}).values():
+        assert np.isnan(value)
+    assert pipe.append({"x": 5.0})["middle"] == 5.0
+
+
+@pytest.mark.parametrize("index", ["0", 1.0, None, slice(0, 2), (0,)])
+def test_an_index_that_is_no_int_is_refused_at_once(index):
+    for state in (BollingerBands(), Pairs()):
+        _, node = one_node(state)
+        with pytest.raises(TypeError, match="int"):
+            node[index]
+
+
+def test_the_outputs_of_an_indicator_are_known_when_the_graph_is_built():
+    pipe, bands = one_node(BollingerBands())
+    for index in (3, -4):
+        for node in (bands, pipe.expression("named", bands)):
+            with pytest.raises(IndexError, match="3 outputs"):
+                node[index]
+    _, average = one_node(SimpleMovingAverage())
+    for node in (average, pipe.expression("named", average), pipe.source("x")):
+        with pytest.raises(TypeError, match="one number"):
+            node[0]
+    # A state with history says it as well as a fresh one.
+    _, warm = one_node(BollingerBands(period=2).extend([1.0, 1.0]))
+    with pytest.raises(IndexError):
+        warm[3]
+
+
+def test_a_state_of_a_user_shows_its_outputs_with_the_first_tuple():
+    pipe, node = one_node(Pairs())
+    pipe.output("node", node[2])
+    assert np.isnan(pipe.append({"x": 1.0})["node"])
+    with pytest.raises(IndexError, match="2 outputs"):
+        pipe.append({"x": 2.0})
+    assert len(node.state) == 2
+    pipe, node = one_node(Last())
+    pipe.output("node", node[0])
+    with pytest.raises(TypeError, match="float"):
+        pipe.append({"x": 1.0})
+
+
+def test_a_pick_can_be_output_operand_and_input(bars):
+    _, _, close = bars
+    pipe, state = TAPipeline(), SpyState(BollingerBands(period=5))
+    bands = pipe.indicator("bands", state, pipe.source("close"))
+    pipe.output("upper", bands[np.int64(0)])
+    pipe.output("width", pipe.expression("width", (bands[0] - bands[-1]) / bands[1]))
+    smooth = SimpleMovingAverage(timeperiod=3)
+    pipe.output("smooth", pipe.indicator("smooth", smooth, bands[1], skip_nan=True))
+    result = pipe.extend({"close": close})
+    assert state.steps == len(close)
+
+    upper, middle, lower = BollingerBands(period=5).extend(close).compute()
+    np.testing.assert_array_equal(result["upper"], upper)
+    np.testing.assert_array_equal(result["width"], (upper - lower) / middle)
+    expected = SimpleMovingAverage(timeperiod=3).extend(middle[4:]).compute()
+    np.testing.assert_array_equal(result["smooth"][4:], expected)
+
+
+def test_a_profile_gives_a_list_that_can_be_picked_from():
+    """Four classes give a list, one number for each hour or day."""
+    fields = ("open", "high", "low", "close", "volume", "timestamp")
+    pipe, node = one_node(taflow.DayOfWeekReturnProfile(), *fields)
+    with pytest.raises(IndexError, match="7 outputs"):
+        node[7]
+    pipe.output("all", node)
+    pipe.output("day", node[4])
+    row = dict.fromkeys(fields, 1.0)
+    for day in range(9):
+        row = {**row, "close": 1.0 + day, "timestamp": day * 86_400_000_000_000}
+        bar = pipe.append(row)
+    assert bar["all"][4] == bar["day"]
+    with pytest.raises(ValueError, match="'all' gives 7"):
+        pipe.extend({name: [1.0] for name in fields})
+
+
+def test_append_keeps_the_raw_tuple():
+    pipe, node = one_node(BollingerBands(period=2))
+    pipe.output("bands", node)
+    assert np.isnan(pipe.append({"x": 1.0})["bands"])
+    assert pipe.append({"x": 1.0}) == {"bands": (1.0, 1.0, 1.0)}
+
+
+def test_an_error_of_a_value_that_is_no_tuple_stays_as_it_is():
+    pipe, node = one_node(Last())
+    pipe.output("text", pipe.expression("text", TAExpr(lambda row: "no number")))
+    with pytest.raises(ValueError, match="could not convert string to float"):
+        pipe.extend({"x": [1.0]})
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        tuple,
+        list,
+        iter,
+        set,
+        lambda node: [*node],
+        lambda node: (lambda *values: values)(*node),
+        lambda node: 1.0 in node,
+        lambda node: TAExpr(lambda row: 1.0, deps=node),
+        lambda node: dict(node),
+        lambda node: next(zip(node)),
+        lambda node: sum(node),
+        reversed,
+        len,
+    ],
+)
+@pytest.mark.parametrize("kind", ["indicator", "source", "named", "sum"])
+def test_a_node_is_no_series(use, kind):
+    pipe, node = one_node(BollingerBands())
+    node = {
+        "indicator": node,
+        "source": pipe.source("x"),
+        "named": pipe.expression("named", node),
+        "sum": node + 1.0,
+    }[kind]
+    with time_limit(), pytest.raises(TypeError):
+        use(node)
+    with time_limit(), pytest.raises(TypeError):
+        first, second, third = node
+
+
+def test_numpy_numbers_work_on_both_sides_of_a_node():
+    pipe = TAPipeline()
+    node = pipe.source("x")
+    with time_limit():
+        pipe.output("left", np.float64(2) * node)
+        pipe.output("right", node * np.float64(2))
+        pipe.output("difference", np.float64(2) - node)
+        with np.errstate(invalid="ignore"):
+            array = np.array([2.0]) * node
+    # numpy multiplies each element with the node, and keeps the array.
+    assert isinstance(array, np.ndarray) and array.shape == (1,)
+    pipe.output("element", array[0])
+    expected = {"left": 6.0, "right": 6.0, "difference": -1.0, "element": 6.0}
+    assert pipe.append({"x": 3.0}) == expected

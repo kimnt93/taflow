@@ -1,0 +1,84 @@
+{
+  "covered": ["../../../python/taflow/execution.py"],
+  "prepare": [
+    {
+      "command": {"run": ["uv", "sync", "--locked", "--no-install-project"], "dir": "../../.."},
+      "inputs": ["../../../uv.lock", "../../../pyproject.toml"]
+    },
+    {
+      "command": {"run": ["uv", "run", "--no-sync", "maturin", "develop", "--release", "--locked"], "dir": "../../.."},
+      "inputs": ["../../../Cargo.lock", "../../../pyproject.toml"]
+    }
+  ],
+  "compile": [
+    {"run": ["uv", "run", "--no-sync", "python", "-c", "import taflow.execution"], "dir": "../../.."}
+  ],
+  "tests": [
+    {
+      "command": {"run": ["uv", "run", "--no-sync", "python", "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA", "tests/test_pipeline.py"], "dir": "../../.."},
+      "results": "pytest",
+      "only": ["-k", "{test}"],
+      "files": ["../../test_pipeline.py"],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF10-R1",
+      "rule": "R15: `Pipeline.append` reads every field before the first step. Today a missing field raises `KeyError` after the first node has moved.",
+      "source": "https://github.com/kimnt93/taflow/issues/24, Notes",
+      "allowed": "outputs SMA(2) of close and SMA(2) of volume; the bars {close: 1, volume: 1}, {close: 9}, {close: 3, volume: 5}: the second raises KeyError('volume'), the third gives 2 and 3",
+      "refused": "the same bars: the third gives 6 and 3, because the first node has seen the 9",
+      "tests": ["test_taf10_r1_a_refused_bar_leaves_no_trace"]
+    },
+    {
+      "id": "TAF10-R2",
+      "rule": "R16: `skip_nan=True` on `indicator`: the node does not step on a NaN input and returns NaN for that bar.",
+      "source": "https://github.com/kimnt93/taflow/issues/24, Notes",
+      "allowed": "SMA(2) with skip_nan on [1, 3, NaN, 5]: [NaN, 2, NaN, 4] and three steps",
+      "refused": "the same input: 2 on the third bar, or four steps",
+      "tests": ["test_taf10_r2_a_nan_input_is_skipped"]
+    },
+    {
+      "id": "TAF10-R3",
+      "rule": "R16: Default is today's behaviour. A graph without skip_nan and without node[i] gives the bits of a plain evaluation that steps every needed state once for each bar.",
+      "source": "https://github.com/kimnt93/taflow/issues/24, Notes, first sentence; the second is written for this change",
+      "allowed": "SMA(2) without skip_nan on [1, NaN, 5, 7, 9]: NaN on every bar and five steps",
+      "refused": "the same input: 6 on the fourth bar",
+      "tests": ["test_taf10_r3_the_default_changes_nothing"]
+    },
+    {
+      "id": "TAF10-R4",
+      "rule": "`node[i]` picks one output of a tuple node, such as `BollingerBands`.",
+      "source": "https://github.com/kimnt93/taflow/issues/24, Notes",
+      "allowed": "BollingerBands(2) on [1, 1]: node[0], node[1] and node[2] are NaN, then 1, after two steps",
+      "refused": "the same input: node[1] gives the lower band, or the state has made six steps",
+      "tests": ["test_taf10_r4_a_pick_is_one_output_of_the_node"]
+    },
+    {
+      "id": "TAF10-R5",
+      "rule": "`extend` on a raw tuple node gives a clear error.",
+      "source": "https://github.com/kimnt93/taflow/issues/24, Notes",
+      "allowed": "output 'bands' is a BollingerBands node: extend raises ValueError with 'bands' and node[i] in its text, and no state has made a step",
+      "refused": "the same graph: ValueError 'setting an array element with a sequence.' after the warm-up",
+      "tests": ["test_taf10_r5_extend_names_the_raw_tuple_output"]
+    },
+    {
+      "id": "TAF10-R6",
+      "rule": "A field that no output needs may be missing.",
+      "source": "written for this change; what 0.1.2 does",
+      "allowed": "sources close and volume, one output SMA(2) of close: the bar {close: 1} is taken",
+      "refused": "the same bar: KeyError('volume')",
+      "tests": ["test_taf10_r6_a_field_nobody_needs_may_be_missing"]
+    },
+    {
+      "id": "TAF10-R7",
+      "rule": "A chained node recovers after its input's warm-up: with skip_nan it gives, to the last bit, what its state gives when it is fed only the bars without a NaN input.",
+      "source": "https://github.com/kimnt93/taflow/issues/24, Goal, up to the colon; the rest is written for this change",
+      "allowed": "SMA(2) with skip_nan of SMA(3) of [1, 2, 3, 4, 5]: [NaN, NaN, NaN, 2.5, 3.5]",
+      "refused": "the same graph: NaN on every bar",
+      "tests": ["test_taf10_r7_a_chained_node_recovers"]
+    }
+  ],
+  "faults": []
+}
