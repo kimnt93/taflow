@@ -583,6 +583,24 @@ fn both(make: impl Fn() -> Box<dyn Subject>, returns: &[f64]) -> [Option<f64>; 2
     })
 }
 
+/// The answers to the returns of two sides, to their equity and to their P&L.
+fn answers(class: &Class, returns: &Series) -> [Option<f64>; 3] {
+    let levels_of = |returns: &[f64]| {
+        let mut levels = vec![100.0];
+        for simple_return in returns {
+            levels.push(levels[levels.len() - 1] * (1.0 + simple_return));
+        }
+        levels
+    };
+    let levels = Series(levels_of(&returns.0), levels_of(&returns.1));
+    let pnl = Series(Growth::period_pnl(&levels.0), Growth::period_pnl(&levels.1));
+    [
+        value_of(class, Input::Returns, returns),
+        value_of(class, Input::Equity, &levels),
+        value_of(class, Input::Pnl([100.0, 100.0]), &pnl),
+    ]
+}
+
 fn are_close(pair: [Option<f64>; 2], least_error: f64) -> bool {
     match pair {
         [Some(one), Some(other)] => (one - other).abs() <= least_error * one.abs().max(1.0),
@@ -655,6 +673,38 @@ fn taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same() {
                 "TAF09-R7: {} beside the peak by {passes}: {found:?}",
                 class.name
             );
+        }
+    }
+    // Two equally deep drawdowns, a benchmark without growth, a primary side
+    // without growth where the benchmark falls, and no covariance: each number
+    // that makes them equal is off by a little.
+    type Beside = fn(f64) -> Series;
+    let equal_numbers: [(&str, Beside); 4] = [
+        ("ConditionalDrawdownAtRisk", |beside| {
+            let returns = vec![0.3, -0.2, 0.3, -0.05 + beside, 0.1, -0.05, 0.3];
+            Series(returns, vec![0.0; 7])
+        }),
+        ("CaptureRatio", |beside| {
+            Series(vec![0.01, 0.02], vec![0.25, -0.2 + beside])
+        }),
+        ("UpDownCaptureRatio", |beside| {
+            Series(vec![0.25 + beside, 0.1, -0.2], vec![-0.01, 0.1, -0.02])
+        }),
+        ("TreynorRatio", |beside| {
+            Series(vec![0.01, -0.01 + beside, 0.0], vec![-0.02, -0.02, 0.0])
+        }),
+    ];
+    let classes = equity_classes();
+    for (name, sides) in equal_numbers {
+        let class = classes.iter().find(|class| class.name == name).unwrap();
+        for beside in [1.0e-6, -1.0e-6] {
+            let found = answers(class, &sides(beside));
+            for other in &found[1..] {
+                assert!(
+                    are_close([found[0], *other], 1.0e-6),
+                    "TAF09-R7: {name} beside an equal number by {beside}: {found:?}"
+                );
+            }
         }
     }
     // A still excess over a benchmark that moves: the caller has rounded the
