@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 
 ## [Unreleased]
 
+### Added
+- `skip_nan=True` on `indicator` of a pipeline keeps NaN away from a state: the node gives NaN for that bar, and numbers once its input and then the state itself have warmed up ([#25](https://github.com/kimnt93/taflow/pull/25)).
+- `node[i]` in a pipeline picks one output of a tuple node, such as `BollingerBands` ([#25](https://github.com/kimnt93/taflow/pull/25)).
+
 ### Fixed
 - These classes give the results of TA-Lib 0.7.1 on edge cases ([#20](https://github.com/kimnt93/taflow/pull/20)):
   - `CandleEngulfing`: one equal end gives 80 or -80, before 100 or -100. Both ends equal give 0, before 100 or -100. The first output is on the third bar, before on the second.
@@ -47,3 +51,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
     A close that moves by 1 for 19 bars and then stands still for 600 ends at 0 with period 14, before 66.7.
   - `PlusDirectionalMovement` and `MinusDirectionalMovement` with period 1: NaN on the first bar, before 0.
   - `MovingAverageConvergenceDivergenceExtended` with equal periods and two average types: the fast average minus the slow one, such as 0.083, before -0.083.
+- `append` of a pipeline with a missing field raises the same `KeyError`, and no state has taken the bar. Before, some had ([#25](https://github.com/kimnt93/taflow/pull/25)).
+- `extend` of a pipeline with a raw tuple output raises a `ValueError` that names the output and says to pick with `node[i]`. Before, the text was "setting an array element with a sequence", and inside the warm-up the output of a class such as `BollingerBands` was an array of NaN ([#25](https://github.com/kimnt93/taflow/pull/25)).
