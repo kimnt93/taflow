@@ -585,6 +585,7 @@ impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::BalanceOfPower
 pub struct taflow::indicators::BarsSince
 impl taflow::indicators::BarsSince
 pub fn taflow::indicators::BarsSince::append(&mut self, condition: bool) -> core::option::Option<f64>
+pub fn taflow::indicators::BarsSince::extend_slice_into(&mut self, conditions: &[bool], output: &mut alloc::vec::Vec<f64>)
 pub fn taflow::indicators::BarsSince::new() -> Self
 pub fn taflow::indicators::BarsSince::reset(&mut self)
 pub fn taflow::indicators::BarsSince::value(&self) -> core::option::Option<f64>

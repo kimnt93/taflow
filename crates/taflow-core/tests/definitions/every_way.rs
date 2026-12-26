@@ -127,7 +127,7 @@ fn append_all(state: &mut dyn Subject, bars: &[Bar]) -> Result<Vec<Row>, String>
     Ok(rows)
 }
 
-/// The only one of these classes that takes a slice.
+/// The levels take slices too; those of `BarsSince` are tested in `main.rs`.
 fn slices_are_the_same(case: &Case, wanted: &[Row]) -> Result<(), String> {
     let [a, b] = case.sizes;
     let mut state = SessionVolumeLevels::with_bin_size(a as f64 / 10.0, b as f64 / 5.0).unwrap();

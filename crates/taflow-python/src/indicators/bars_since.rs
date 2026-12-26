@@ -10,13 +10,6 @@ pub struct BarsSinceOperator {
     outputs: Vec<f64>,
 }
 
-impl BarsSinceOperator {
-    fn push(&mut self, condition: bool) {
-        let value = self.inner.append(condition);
-        self.outputs.push(value.unwrap_or(f64::NAN));
-    }
-}
-
 #[pymethods]
 impl BarsSinceOperator {
     #[new]
@@ -37,16 +30,13 @@ impl BarsSinceOperator {
     /// equal to itself.
     fn append(&mut self, condition: &Bound<'_, PyAny>) -> PyResult<()> {
         let is_true = condition.is_truthy()? && (self.nan_is_true || condition.eq(condition)?);
-        self.push(is_true);
+        let value = self.inner.append(is_true);
+        self.outputs.push(value.unwrap_or(f64::NAN));
         Ok(())
     }
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<bool>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| {
-            input.iter().for_each(|&value| {
-                self.push(value);
-            })
-        });
+        py.detach(|| self.inner.extend_slice_into(input, &mut self.outputs));
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {

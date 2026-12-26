@@ -42,6 +42,26 @@ impl BarsSince {
         self.value
     }
 
+    /// Appends a slice, and adds a count for each condition to `output`: NaN where
+    /// [`Self::append`] gives `None`.
+    pub fn extend_slice_into(&mut self, conditions: &[bool], output: &mut Vec<f64>) {
+        // Only the bars before the first count can be without one.
+        let mut rest = conditions.iter();
+        while self.count.is_none() {
+            let Some(&condition) = rest.next() else {
+                return;
+            };
+            output.push(self.append(condition).unwrap_or(f64::NAN));
+        }
+        let mut count = self.count.unwrap_or(0);
+        output.extend(rest.map(|&condition| {
+            count = if condition { 0 } else { count + 1 };
+            count as f64
+        }));
+        self.count = Some(count);
+        self.value = Some(count as f64);
+    }
+
     pub fn value(&self) -> Option<f64> {
         self.value
     }

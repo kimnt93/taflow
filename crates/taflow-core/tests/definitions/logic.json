@@ -94,7 +94,7 @@
       "source": "AGENTS.md: batch, repeated extend and scalar append leave identical state and histories",
       "allowed": "a volume profile with a bin size after 20 bars and a reset: the levels of a new state",
       "refused": "the same state: a value area that still counts the volume from before the reset",
-      "tests": ["taf08_r16_every_way_gives_the_same_bits"]
+      "tests": ["taf08_r16_every_way_gives_the_same_bits", "taf08_r16_a_slice_of_conditions_gives_the_same_counts"]
     }
   ],
   "faults": [
@@ -208,6 +208,13 @@
       "file": "../../src/indicators/break_of_structure_change_of_character.rs",
       "find": "        self.trend = None;\n        self.value = None;\n",
       "replace": "        self.value = None;\n",
+      "noticed_by": ["TAF08-R16"]
+    },
+    {
+      "id": "TAF08-F17",
+      "file": "../../src/indicators/bars_since.rs",
+      "find": "        self.count = Some(count);\n",
+      "replace": "",
       "noticed_by": ["TAF08-R16"]
     }
   ]
