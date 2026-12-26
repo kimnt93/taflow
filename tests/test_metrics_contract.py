@@ -14,9 +14,8 @@ import itertools
 import pickle
 import struct
 import sys
-import time
 from collections.abc import Callable, Iterator
-from threading import Thread
+from threading import Event, RLock, Thread
 from typing import Any
 
 import numpy as np
@@ -570,30 +569,45 @@ def test_several_threads_append_to_one_pipeline(kind: str) -> None:
     assert [len(metric) for metric in added] == [6_002] * len(added)
 
 
-def test_no_thread_gets_in_between_the_question_and_the_last_metric() -> None:
-    class Slow(Written):
-        """Lets the later calls overtake the earlier ones, if they can."""
+def test_a_metric_with_a_lock_of_its_own_stops_no_thread() -> None:
+    """One thread holds the lock of the metric while another one waits for it."""
+
+    class Guarded(Written):
+        def __init__(self) -> None:
+            super().__init__()
+            self.lock = RLock()
+            self.is_held, self.is_wanted = Event(), Event()
 
         def append(self, value: float) -> Any:
-            time.sleep({-600.0: 0.1, 1_000.0: 0.4, -1_000.0: 0.2}[value])
-            return super().append(value)
+            if value == 0.04:
+                self.is_wanted.set()
+            with self.lock:
+                return super().append(value)
 
-    metrics = [SharpeRatio(), Slow(), TotalReturn()]
-    pipeline = pipeline_of(metrics).from_pnl([0.0], CAPITAL)
+    metric = Guarded()
+    metrics = [TotalReturn(), metric]
+    pipeline = pipeline_of(metrics).from_returns([0.01, 0.02])
 
-    def append_after(wait: float, value: float) -> Callable[[], Any]:
-        return lambda: (time.sleep(wait), pipeline.append(value))
+    def with_the_lock() -> None:
+        with metric.lock:
+            metric.is_held.set()
+            metric.is_wanted.wait(5.0)
+            pipeline.append(0.03)
 
-    # The third fits a capital of 1400, as the first metric has it, and one of
-    # 1000, as the last one still has it, but not the 400 between these.
-    raised = run_side_by_side(
-        [append_after(0.0, -600.0), append_after(0.03, 1_000.0), append_after(0.06, -1_000.0)]
-    )
-    taken = 4 - len(raised)
-    assert [len(metric) for metric in metrics] == [taken] * 3
+    def without_it() -> None:
+        metric.is_held.wait(5.0)
+        pipeline.append(0.04)
+
+    threads = [Thread(target=run, daemon=True) for run in (with_the_lock, without_it)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5.0)
+    assert not any(thread.is_alive() for thread in threads), "both wait for ever"
+    assert [len(one) for one in metrics] == [4, 4]
 
 
-def test_a_pipeline_with_a_lock_can_be_copied() -> None:
+def test_a_pipeline_of_written_metrics_can_be_copied() -> None:
     pipeline = pipeline_of([Written()]).from_returns(RETURNS)
     for copied in (copy.deepcopy(pipeline), pickle.loads(pickle.dumps(pipeline))):
         assert len(copied.append(0.5)) == len(RETURNS) + 1

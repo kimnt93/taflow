@@ -1,7 +1,6 @@
 """Named lifecycle pipeline for configured metric instances."""
 from __future__ import annotations
 from collections.abc import Iterator
-from threading import RLock
 from typing import Any, Protocol, runtime_checkable
 from .._native.metrics import append_metric_observation, check_metric_input
 from ._input import as_metric_series
@@ -33,25 +32,6 @@ def _is_own(metric: Any) -> bool:
     kind = type(metric)
     return kind is not MetricPipeline and kind.__module__.rpartition('.')[0] == __package__
 
-class _Turn:
-    """Let one thread at a time append to a pipeline with a user's metric.
-
-    Such a metric runs Python, so another thread can get in between. A copy of a
-    pipeline gets a lock of its own.
-    """
-
-    def __init__(self) -> None:
-        self._lock = RLock()
-
-    def __enter__(self) -> None:
-        self._lock.acquire()
-
-    def __exit__(self, *_: object) -> None:
-        self._lock.release()
-
-    def __reduce__(self) -> tuple[type[_Turn], tuple[()]]:
-        return (_Turn, ())
-
 class MetricPipeline:
     """Update configured metric instances and return results by custom name.
 
@@ -72,9 +52,11 @@ class MetricPipeline:
     after it have not. Add it first, and let it raise before it changes
     anything, and the whole pipeline takes an input or leaves it.
 
-    Several threads may call ``append`` on one pipeline: each call feeds every
-    metric before the next one starts. Do not call ``extend`` or a ``from_*``
-    method while another thread uses the pipeline.
+    Several threads may call ``append`` on a pipeline of metrics of
+    ``taflow.metrics``: each call feeds every metric before the next one starts.
+    With a metric that you wrote, another thread can get in between two metrics,
+    so use a lock of your own around the pipeline. Do not call ``extend`` or a
+    ``from_*`` method while another thread uses the pipeline.
     """
 
     def __init__(self) -> None:
@@ -84,7 +66,6 @@ class MetricPipeline:
         # this package or is a pipeline itself.
         self._states: list[Any] = []
         self._has_pipeline = False
-        self._turn = _Turn()
         self._input_method: str | None = None
 
     def add(self, name: str, metric: _Metric) -> 'MetricPipeline':
@@ -196,10 +177,9 @@ class MetricPipeline:
         states = list(self._all_states()) if self._has_pipeline else self._states
         if append_metric_observation(states, value):
             return self
-        with self._turn:
-            self._ask('append', as_metric_series([value]))
-            for metric in self._metrics.values():
-                metric.append(value)
+        self._ask('append', as_metric_series([value]))
+        for metric in self._metrics.values():
+            metric.append(value)
         return self
 
     def extend(self, values: Any, *, column: str | None=None) -> 'MetricPipeline':
