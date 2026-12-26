@@ -166,13 +166,14 @@ _, high, low = Sessions().extend(new_session=flags, high=frame["high"], low=fram
   `frame["time"].dt.date`: use `frame["time"].dt.normalize()`. Text that is not a
   number raises one too: use `pd.factorize(names)[0]`.
 - Integers are compared exactly, also those above 2^53, but not in a list that also
-  holds a `float`. Other numbers are compared as `float64`.
+  holds a `float`. Dates are compared exactly too, by their count in the unit of the
+  column. Other numbers are compared as `float64`.
 - A missing number (`None`, NaN or a null) differs from every other identifier, also
   from another missing one. Missing dates that follow each other count as one
   identifier: `NaT`, and a null in a date column of Polars or an Arrow array.
-- Integers beside a missing one are exact in a list, a NumPy array, and a pandas or
-  Polars column of 64-bit integers. An Arrow array with a null, and a pandas category,
-  are compared as `float64`, where 10^18 and 10^18 + 1 are equal.
+- Integers beside a missing one are exact in a list, a NumPy array, an Arrow array, and
+  a pandas or Polars column of 64-bit integers. A pandas category with a missing one is
+  compared as `float64`, where 10^18 and 10^18 + 1 are equal.
 
 ## Cost
 

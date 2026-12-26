@@ -172,6 +172,11 @@ and all of them must be numeric and the same length, also one that no output
 needs — a mismatch raises `ValueError`. Without a column, or with columns of
 length zero, every output is an empty array.
 
+A column of integers, `datetime64` or `timedelta64` that `float64` would round is not
+converted: its values reach the nodes as exact Python integers. A date is its count in
+the unit of the column. So the session ids 10^18 and 10^18 + 1 stay two sessions, and
+the expression `session - 10**18` gives 0 and 1.
+
 ### One bar at a time
 
 ```python
@@ -185,11 +190,10 @@ missing. This is the live path: the time for a bar does not grow with the histor
 the graph has seen, unless a node keeps [zones or bins without a
 limit](STREAMING.md#zone-lists).
 
-`extend` is a loop of `append` over the `float64` columns — verified bitwise —
-so you can backfill with `extend` and then continue with `append` and get the
-same numbers you would have had feeding every bar individually. One difference:
-an integer above 2^53, such as a timestamp in nanoseconds, is rounded in a
-`float64` column, and `append` passes your own value on.
+`extend` is a loop of `append` over the columns — verified bitwise — so you can
+backfill with `extend` and then continue with `append` and get the same numbers you
+would have had feeding every bar individually. This holds for a large integer too,
+such as a timestamp in nanoseconds: both pass it on exactly.
 
 ### What a refused bar leaves behind
 
