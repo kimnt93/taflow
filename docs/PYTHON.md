@@ -137,7 +137,8 @@ Single-output `compute` returns a NumPy array. Multi-output indicators return a
 documented tuple of arrays. `value` returns the matching scalar or tuple and is
 `None` during warm-up. When one output warms up before another, it is a tuple with
 NaN in it: `KlingerVolumeOscillator` gives `(oscillator, nan)` until its signal line
-starts.
+starts. [Some classes](STREAMING.md#none-after-the-warm-up) give `None` after the
+warm-up too.
 
 ## Warm-up and history
 
