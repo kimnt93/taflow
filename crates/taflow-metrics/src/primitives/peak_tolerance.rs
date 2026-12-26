@@ -55,16 +55,36 @@ impl PeakReturn {
             self.rounding = f64::EPSILON;
             return drawdown;
         }
+        if self.is_beyond_rounding(simple_return, state.wealth()) {
+            drawdown
+        } else {
+            0.0
+        }
+    }
+
+    /// Whether the wealth after a return is below its peak by more than rounding can
+    /// explain, whatever the tolerance: for a metric that needs no depth, which costs
+    /// a division for each bar. Nothing is below a peak above the largest float.
+    #[inline(always)]
+    pub(crate) fn is_below(&mut self, simple_return: f64, wealth: f64) -> bool {
+        if wealth > self.peak {
+            self.peak = wealth;
+            self.rounding = f64::EPSILON;
+            return false;
+        }
+        self.is_beyond_rounding(simple_return, wealth) && self.peak < f64::INFINITY
+    }
+
+    /// Adds the rounding of a return that brought no new peak, and compares.
+    #[inline(always)]
+    fn is_beyond_rounding(&mut self, simple_return: f64, wealth: f64) -> bool {
         if simple_return != 0.0 {
             let lost = simple_return.abs() / (1.0 + simple_return);
             self.rounding += f64::EPSILON * (3.0 + lost);
         }
         // After a total loss this is NaN, which is not a return to the peak.
-        if state.peak() - state.wealth() <= self.rounding * state.wealth() {
-            0.0
-        } else {
-            drawdown
-        }
+        let is_back = self.peak - wealth <= self.rounding * wealth;
+        !is_back
     }
 
     pub(crate) fn reset(&mut self) {

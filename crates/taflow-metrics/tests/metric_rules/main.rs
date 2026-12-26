@@ -660,12 +660,11 @@ fn taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same() {
         }
     }
     // An equity that regains its peak, and one that misses it by a little or
-    // passes it: only how long a fall lasts, and how many there are, is open.
+    // passes it: only how many falls there are is open.
     for passes in [0.0, 1.0e-9, -1.0e-9] {
         let returns = [0.1, -1.0 / 11.0, 0.1 + passes].repeat(5);
         for class in equity_classes().iter().filter(|class| !class.paired) {
-            let of_falls = ["MaximumDrawdownDuration", "AverageDrawdown"].contains(&class.name);
-            if of_falls && passes == 0.0 {
+            if class.name == "AverageDrawdown" && passes == 0.0 {
                 continue;
             }
             let found = both(|| (class.make)(NanPolicy::Omit), &returns);

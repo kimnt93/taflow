@@ -6,9 +6,9 @@
 BreakOfStructureChangeOfCharacter | varies | any | default | 56:81bd52d1be | each bar counts as a swing, also one without: no event with a length above 1
 
 # Metrics: from_equity is not from_returns of the same series.
-AverageDrawdown.from_equity | equity | recovery | default raise-on-nan | 2:6b3184e3a1 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
+AverageDrawdown.from_equity | equity | recovery regained | default raise-on-nan | 4:04c762b56a | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
 ConditionalDrawdownAtRisk.from_equity | equity | recovery | other | 1:0a054ea536 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
-MetricPipeline.from_equity | equity | recovery | * | 1:99656bb1a4 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
+MetricPipeline.from_equity | equity | recovery regained | * | 2:d95a6ef9b6 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
 
 # Rule R5: another result than TA-Lib.
 BollingerBands | talib | quiet | together-2 average-3 average-7 average-8 raised | 266:4930a39272 | near-zero variance of a still window: the sliding sums round in another way

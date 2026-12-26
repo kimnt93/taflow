@@ -1,5 +1,5 @@
 {
-  "covered": ["../../src/primitives/peak_tolerance.rs", "../../src/metrics/average_drawdown.rs", "../../src/metrics/conditional_drawdown_at_risk.rs"],
+  "covered": ["../../src/primitives/peak_tolerance.rs", "../../src/metrics/average_drawdown.rs", "../../src/metrics/conditional_drawdown_at_risk.rs", "../../src/metrics/maximum_drawdown_duration.rs"],
   "compile": [
     ["cargo", "test", "--locked", "--release", "-p", "taflow-metrics", "--test", "definitions", "--no-run"]
   ],
@@ -36,6 +36,30 @@
       "allowed": "an equity in chunks of 7 with empty ones between them: the value of the whole",
       "refused": "a second pass after a reset that still has the open episode of the first one",
       "tests": ["taf08_r19_every_way_gives_the_same_bits", "taf08_r19_the_rounding_before_a_reset_does_not_count"]
+    },
+    {
+      "id": "TAF15-R2",
+      "rule": "MaximumDrawdownDuration: a drawdown ends where the equity is back at its peak, from an equity, returns, log returns or P&L: the result is that of exact fractions.",
+      "source": "https://github.com/kimnt93/taflow/issues/27, MaximumDrawdownDuration",
+      "allowed": "equity 100, 95, 100, 90, 105: 2",
+      "refused": "the same equity: 4, two drawdowns as one",
+      "tests": ["taf15_r2_a_fall_lasts_until_the_equity_is_back_at_its_peak"]
+    },
+    {
+      "id": "TAF15-R3",
+      "rule": "MaximumDrawdownDuration: a real loss of one tick stays a drawdown while it is above about 7e-16 of the equity for each return since the peak that is not 0.",
+      "source": "https://github.com/kimnt93/taflow/issues/27, MaximumDrawdownDuration; the limit is that of peak_tolerance.rs",
+      "allowed": "equity 1,000,000,000 and then 999,999,999.99: 2",
+      "refused": "the same equity: no drawdown",
+      "tests": ["taf15_r3_a_fall_of_one_tick_counts"]
+    },
+    {
+      "id": "TAF15-R4",
+      "rule": "MaximumDrawdownDuration gives the same result in one slice, in chunks, bar by bar and after a reset.",
+      "source": "AGENTS.md: batch, repeated extend and scalar append leave identical state and histories",
+      "allowed": "an equity in chunks of 7 with empty ones between them: the value of the whole",
+      "refused": "a tick below the peak after a reset: no drawdown, because the rounding from before the reset still counts",
+      "tests": ["taf15_r4_every_way_gives_the_same_duration"]
     }
   ],
   "faults": [
@@ -56,8 +80,8 @@
     {
       "id": "TAF08-F20",
       "file": "../../src/primitives/peak_tolerance.rs",
-      "find": "<= self.rounding * state.wealth()",
-      "replace": "<= 1e-8 * state.wealth()",
+      "find": "<= self.rounding * wealth",
+      "replace": "<= 1e-8 * wealth",
       "noticed_by": ["TAF08-R18"]
     },
     {
@@ -73,6 +97,27 @@
       "find": "        self.current_episode_depth = None;\n        self.peak_return.reset();\n",
       "replace": "        self.peak_return.reset();\n",
       "noticed_by": ["TAF08-R19"]
+    },
+    {
+      "id": "TAF15-F3",
+      "file": "../../src/primitives/peak_tolerance.rs",
+      "find": "self.is_beyond_rounding(simple_return, wealth) && self.peak < f64::INFINITY",
+      "replace": "wealth < self.peak",
+      "noticed_by": ["TAF15-R2"]
+    },
+    {
+      "id": "TAF15-F4",
+      "file": "../../src/primitives/peak_tolerance.rs",
+      "find": "self.is_beyond_rounding(simple_return, wealth) && self.peak < f64::INFINITY",
+      "replace": "self.peak - wealth > 1e-8 * wealth",
+      "noticed_by": ["TAF15-R3"]
+    },
+    {
+      "id": "TAF15-F5",
+      "file": "../../src/metrics/maximum_drawdown_duration.rs",
+      "find": "        self.peak_return.reset();\n",
+      "replace": "",
+      "noticed_by": ["TAF15-R4"]
     }
   ]
 }

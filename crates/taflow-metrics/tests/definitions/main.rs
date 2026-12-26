@@ -10,7 +10,9 @@ mod draw;
 
 use cases::{differs, near, shorter, walk};
 use draw::{rule, Draw};
-use taflow_metrics::metrics::{AverageDrawdown, ConditionalDrawdownAtRisk};
+use taflow_metrics::metrics::{
+    AverageDrawdown, ConditionalDrawdownAtRisk, MaximumDrawdownDuration,
+};
 use taflow_metrics::primitives::PeakTolerance;
 use taflow_metrics::{MetricResult, NanPolicy};
 
@@ -116,6 +118,13 @@ impl Case {
             .map(|run| run.iter().copied().fold(0.0, f64::max))
             .collect()
     }
+
+    /// The bars of the longest run below the peak and the one that ends it.
+    fn longest_fall(&self) -> Option<usize> {
+        let falls = self.falls();
+        let runs = falls.split(|&fall| fall == 0.0).map(<[f64]>::len);
+        runs.max().filter(|&bars| bars > 0).map(|bars| bars + 1)
+    }
 }
 
 /// The state after the first numbers, which bind it to their kind.
@@ -144,6 +153,10 @@ fn drawdown_at_risk(case: &Case) -> ConditionalDrawdownAtRisk {
     ConditionalDrawdownAtRisk::new(case.confidence, NanPolicy::Omit)
         .unwrap()
         .with_peak_tolerance(PeakTolerance::Rounding)
+}
+
+fn drawdown_duration() -> MaximumDrawdownDuration {
+    MaximumDrawdownDuration::new(NanPolicy::Omit).unwrap()
 }
 
 /// The mean of the falls that reach the quantile, with `slack` below it.
@@ -280,36 +293,38 @@ fn taf08_r19_the_rounding_before_a_reset_does_not_count() {
         .with_peak_tolerance(PeakTolerance::Rounding));
 }
 
-fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
-    let numbers = case.numbers();
-    let bits = |value: Option<f64>| value.map(f64::to_bits);
-    macro_rules! check {
-        ($new:expr) => {{
-            let wanted = bits(start!($new, case, &numbers).value());
-            let mut state = start!($new, case, &[]);
-            for round in ["new", "reset"] {
-                let ticked: MetricResult<Vec<_>> =
-                    numbers.iter().map(|&number| state.append(number)).collect();
-                let last = ticked.unwrap().last().copied().flatten();
-                if bits(last) != wanted || bits(state.value()) != wanted {
-                    return Err(format!("{round}, bar by bar: {last:?}"));
-                }
-                state.reset();
-                state = start!(state, case, &[]);
-                for part in numbers.chunks(7) {
-                    state.extend(part).unwrap();
-                    state.extend(&[]).unwrap();
-                }
-                if bits(state.value()) != wanted {
-                    return Err(format!("{round}, in chunks: {:?}", state.value()));
-                }
-                state.reset();
-                state = start!(state, case, &[]);
+/// Compares each way to feed a state with the value of the whole input at once.
+macro_rules! is_the_same_on_every_way {
+    ($new:expr, $case:expr, $bits:expr) => {{
+        let (case, numbers) = ($case, $case.numbers());
+        let wanted = $bits(start!($new, case, &numbers).value());
+        let mut state = start!($new, case, &[]);
+        for round in ["new", "reset"] {
+            let ticked: MetricResult<Vec<_>> =
+                numbers.iter().map(|&number| state.append(number)).collect();
+            let last = ticked.unwrap().last().copied().flatten();
+            if $bits(last) != wanted || $bits(state.value()) != wanted {
+                return Err(format!("{round}, bar by bar: {last:?}"));
             }
-        }};
-    }
-    check!(average_drawdown());
-    check!(drawdown_at_risk(case));
+            state.reset();
+            state = start!(state, case, &[]);
+            for part in numbers.chunks(7) {
+                state.extend(part).unwrap();
+                state.extend(&[]).unwrap();
+            }
+            if $bits(state.value()) != wanted {
+                return Err(format!("{round}, in chunks: {:?}", state.value()));
+            }
+            state.reset();
+            state = start!(state, case, &[]);
+        }
+    }};
+}
+
+fn depths_are_the_same_on_every_way(case: &Case) -> Result<(), String> {
+    let bits = |value: Option<f64>| value.map(f64::to_bits);
+    is_the_same_on_every_way!(average_drawdown(), case, bits);
+    is_the_same_on_every_way!(drawdown_at_risk(case), case, bits);
     Ok(())
 }
 
@@ -319,6 +334,91 @@ fn taf08_r19_every_way_gives_the_same_bits() {
         "TAF08-R19",
         |draw, _| Case::draw(draw, 30),
         Case::smaller,
-        is_the_same_on_every_way,
+        depths_are_the_same_on_every_way,
+    );
+}
+
+fn counts_the_longest_fall(case: &Case) -> Result<(), String> {
+    let got = start!(drawdown_duration(), case, &case.numbers()).value();
+    let wanted = case.longest_fall();
+    if got != wanted {
+        return Err(format!("expected {wanted:?}, got {got:?}"));
+    }
+    Ok(())
+}
+
+#[test]
+fn taf15_r2_a_fall_lasts_until_the_equity_is_back_at_its_peak() {
+    let falls = Case {
+        input: Input::Equity,
+        ticks: 1,
+        confidence: 0.5,
+        equity: vec![100, 95, 100, 90, 105],
+    };
+    for input in [Input::Equity, Input::Returns, Input::LogReturns, Input::Pnl] {
+        let case = Case {
+            input,
+            ..falls.clone()
+        };
+        let got = start!(drawdown_duration(), &case, &case.numbers()).value();
+        assert_eq!(got, Some(2), "TAF15-R2: from {input:?}");
+    }
+    rule(
+        "TAF15-R2",
+        |draw, _| {
+            let lowest = draw.of(&[1, 30, 700, 2_500]);
+            let mut case = Case::draw(draw, lowest);
+            if draw.one_in(4) {
+                case.crashes(draw);
+            }
+            case
+        },
+        Case::smaller,
+        counts_the_longest_fall,
+    );
+}
+
+#[test]
+fn taf15_r3_a_fall_of_one_tick_counts() {
+    // Down 10%, long without a change, up to one tick below the peak, down 20%.
+    let mut equity = vec![9e8; 100_000];
+    equity[0] = 1e9;
+    equity.extend([1e9 - 0.01, 8e8]);
+    let mut state = drawdown_duration();
+    let bars = state.from_equity(&equity).unwrap().value();
+    assert_eq!(bars, Some(100_002), "TAF15-R3");
+    let mut state = drawdown_duration();
+    let bars = state.from_equity(&[1e9, 1e9 - 0.01]).unwrap().value();
+    assert_eq!(bars, Some(2), "TAF15-R3: one tick alone");
+    rule(
+        "TAF15-R3",
+        |draw, _| {
+            let lowest = draw.of(&[1_000_000_000, 100_000_000_000]);
+            let mut case = Case::draw(draw, lowest);
+            if draw.one_in(100) {
+                case.stands_still(draw, 20_000);
+            }
+            case
+        },
+        Case::smaller,
+        counts_the_longest_fall,
+    );
+}
+
+#[test]
+fn taf15_r4_every_way_gives_the_same_duration() {
+    let mut state = drawdown_duration();
+    state.from_equity(&many_small_moves(1e6)).unwrap();
+    state.reset();
+    let bars = state.from_equity(&nearly_back_at(1e6)).unwrap().value();
+    assert_eq!(bars, Some(4), "TAF15-R4: the rounding before a reset");
+    rule(
+        "TAF15-R4",
+        |draw, _| Case::draw(draw, 30),
+        Case::smaller,
+        |case| {
+            is_the_same_on_every_way!(drawdown_duration(), case, |value: Option<usize>| value);
+            Ok(())
+        },
     );
 }

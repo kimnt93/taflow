@@ -1,10 +1,17 @@
-use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy};
+use crate::primitives::{PeakReturn, PeakTolerance};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Longest drawdown episode length in usable observations.
+///
+/// An episode ends where the equity is back at its peak, also when the rounding of
+/// the returns keeps it a last digit below ([`PeakTolerance::Rounding`]). So a real
+/// loss counts only above about 7e-16 of the equity for each return since the peak
+/// that is not 0, and above more after a fall of nearly everything.
 #[derive(Debug, Clone)]
 pub struct MaximumDrawdownDuration {
     pub(crate) input: MetricInputState,
-    drawdown: DrawdownState,
+    wealth: f64,
+    peak_return: PeakReturn,
     underwater_observations: usize,
     maximum_duration: usize,
 }
@@ -14,7 +21,8 @@ impl MaximumDrawdownDuration {
     pub fn new(nan_policy: NanPolicy) -> MetricResult<Self> {
         Ok(Self {
             input: MetricInputState::unbound(nan_policy),
-            drawdown: DrawdownState::new(),
+            wealth: 1.0,
+            peak_return: PeakReturn::new(PeakTolerance::Rounding),
             underwater_observations: 0,
             maximum_duration: 0,
         })
@@ -28,13 +36,11 @@ impl MaximumDrawdownDuration {
         Ok(self.value())
     }
 
+    // The compiler would call it at each bar of `extend`.
+    #[inline(always)]
     fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
-        self.drawdown.append(simple_return)?;
-        let underwater = self
-            .drawdown
-            .current_drawdown()
-            .is_some_and(|drawdown| drawdown < 0.0);
-        if underwater {
+        self.wealth *= 1.0 + simple_return;
+        if self.peak_return.is_below(simple_return, self.wealth) {
             self.underwater_observations += 1;
             self.maximum_duration = self.maximum_duration.max(self.underwater_observations + 1);
         } else if self.underwater_observations != 0 {
@@ -64,7 +70,8 @@ impl MaximumDrawdownDuration {
     /// Restore fresh-state behavior while preserving input configuration.
     pub fn reset(&mut self) {
         self.input.reset();
-        self.drawdown.reset();
+        self.wealth = 1.0;
+        self.peak_return.reset();
         self.underwater_observations = 0;
         self.maximum_duration = 0;
     }
