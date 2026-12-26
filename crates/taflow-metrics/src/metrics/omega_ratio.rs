@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricError, MetricInputState, MetricResu
 /// Gain above a required-return threshold divided by absolute loss below it.
 #[derive(Debug, Clone)]
 pub struct OmegaRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     excess_returns: GainLossState,
     periods_per_year: f64,
     annual_required_return: f64,

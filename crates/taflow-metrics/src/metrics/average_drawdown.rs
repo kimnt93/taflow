@@ -3,7 +3,7 @@ use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy
 /// Mean trough magnitude across distinct drawdown episodes.
 #[derive(Debug, Clone)]
 pub struct AverageDrawdown {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     drawdown: DrawdownState,
     completed_depth_sum: f64,
     completed_episode_count: usize,
@@ -45,6 +45,7 @@ impl AverageDrawdown {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

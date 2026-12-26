@@ -71,8 +71,67 @@ pub struct MetricInputState {
     nan_policy: NanPolicy,
     previous_equity: Option<f64>,
     current_pnl_equity: Option<f64>,
+    /// Sum of the running capital before the first and after each period P&L.
+    pnl_equity_sum: f64,
+    /// A P&L other than zero was seen.
+    pnl_moved: bool,
+    /// A P&L had digits below the last place of the running capital.
+    pnl_is_finer: bool,
     len: usize,
     position: usize,
+}
+
+/// Levels from `1 / SAFE_LEVEL` to `SAFE_LEVEL` have a finite ratio.
+const SAFE_LEVEL: f64 = 1.0e150;
+/// Every log return up to this one has a finite simple return.
+const SAFE_LOG_RETURN: f64 = 709.0;
+/// A capital that lost more than this factor is not followed any further.
+const LARGEST_CAPITAL_FALL: f64 = 1.0e8;
+
+/// A quicker test that a P&L without a NaN keeps the capital a safe level.
+///
+/// It takes blocks, so that the compiler can add many values at a time: within
+/// a block the capital falls at most by the largest loss on every bar. Adding
+/// in this order rounds otherwise than one by one. Both ways are wrong by at
+/// most half an epsilon of the largest capital for each addition, and `wrong`
+/// adds up twice as much.
+#[allow(
+    clippy::chunks_exact_to_as_chunks,
+    reason = "as_chunks needs Rust 1.88, and 1.87 is the lowest version"
+)]
+fn stays_a_safe_capital(mut capital: f64, pnl: &[f64]) -> bool {
+    const BLOCK: usize = 16;
+    const LANES: usize = 4;
+    let mut wrong = 0.0;
+    pnl.chunks(BLOCK).all(|block| {
+        let (mut least, mut most, mut sum) = ([0.0; LANES], [0.0; LANES], [0.0; LANES]);
+        let mut lanes = block.chunks_exact(LANES);
+        let mut add = |lane: usize, value: f64| {
+            least[lane] = if value < least[lane] {
+                value
+            } else {
+                least[lane]
+            };
+            most[lane] = if value > most[lane] {
+                value
+            } else {
+                most[lane]
+            };
+            sum[lane] += value;
+        };
+        for values in &mut lanes {
+            (0..LANES).for_each(|lane| add(lane, values[lane]));
+        }
+        lanes.remainder().iter().for_each(|&value| add(0, value));
+
+        let bars = BLOCK as f64;
+        let highest = capital + bars * most.into_iter().fold(0.0, f64::max);
+        let lowest = capital + bars * least.into_iter().fold(0.0, f64::min);
+        wrong += 2.0 * bars * f64::EPSILON * highest;
+        capital += sum.into_iter().sum::<f64>();
+        // False for a NaN as well, which the sum would keep.
+        (lowest > 1.0 / SAFE_LEVEL + wrong) & (highest <= SAFE_LEVEL) & !capital.is_nan()
+    })
 }
 
 impl MetricInputState {
@@ -98,6 +157,9 @@ impl MetricInputState {
             nan_policy,
             previous_equity: None,
             current_pnl_equity,
+            pnl_equity_sum: current_pnl_equity.unwrap_or(0.0),
+            pnl_moved: false,
+            pnl_is_finer: false,
             len: 0,
             position: 0,
         })
@@ -112,6 +174,9 @@ impl MetricInputState {
             nan_policy,
             previous_equity: None,
             current_pnl_equity: None,
+            pnl_equity_sum: 0.0,
+            pnl_moved: false,
+            pnl_is_finer: false,
             len: 0,
             position: 0,
         }
@@ -136,6 +201,7 @@ impl MetricInputState {
         self.kind = validated.kind;
         self.bound = true;
         self.current_pnl_equity = validated.current_pnl_equity;
+        self.pnl_equity_sum = validated.pnl_equity_sum;
         Ok(())
     }
 
@@ -229,215 +295,188 @@ impl MetricInputState {
             MetricInputKind::Returns | MetricInputKind::RawPnl | MetricInputKind::Trades => {
                 Some(value)
             }
-            MetricInputKind::LogReturns => {
-                let result = value.exp_m1();
-                Some(result)
-            }
-            MetricInputKind::Equity => match self.previous_equity {
-                Some(previous) => {
-                    let result = value / previous - 1.0;
-                    self.previous_equity = Some(value);
-                    Some(result)
-                }
-                None => {
-                    self.previous_equity = Some(value);
-                    None
-                }
-            },
-            MetricInputKind::PeriodPnl { .. } => {
-                let equity = self
-                    .current_pnl_equity
-                    .expect("validated period-P&L mode owns equity state");
-                let next_equity = equity + value;
-                let result = value / equity;
-                self.current_pnl_equity = Some(next_equity);
-                Some(result)
-            }
+            MetricInputKind::LogReturns => Some(value.exp_m1()),
+            MetricInputKind::Equity => self.next_equity_return(value),
+            MetricInputKind::PeriodPnl { .. } => self.next_pnl_return(value),
         };
-
         self.position += 1;
-        if normalized.is_some() {
-            self.len += 1;
-        }
+        self.len += usize::from(normalized.is_some());
         normalized
     }
 
-    /// Convert a chronological slice with the semantic-domain branch hoisted
-    /// out of the hot loop, invoking `consume` for every usable observation.
+    fn next_equity_return(&mut self, level: f64) -> Option<f64> {
+        self.previous_equity
+            .replace(level)
+            .map(|previous| level / previous - 1.0)
+    }
+
+    fn next_pnl_return(&mut self, pnl: f64) -> Option<f64> {
+        let equity = self
+            .current_pnl_equity
+            .expect("validated period-P&L mode owns equity state");
+        let next_equity = equity + pnl;
+        self.current_pnl_equity = Some(next_equity);
+        self.pnl_equity_sum += next_equity;
+        self.pnl_moved |= pnl != 0.0;
+        self.pnl_is_finer |= next_equity - equity != pnl;
+        Some(pnl / equity)
+    }
+
+    /// Convert a chronological slice and invoke `consume` for every usable
+    /// observation.
+    ///
+    /// The whole slice is checked first: when a value is refused, nothing has
+    /// changed and `consume` was not called. An error of `consume` itself ends
+    /// the call after the observation that it was given.
     pub fn extend(
         &mut self,
         values: &[f64],
-        mut consume: impl FnMut(f64) -> MetricResult<()>,
+        consume: impl FnMut(f64) -> MetricResult<()>,
     ) -> MetricResult<()> {
         self.ensure_bound()?;
+        self.check(values)?;
+        // One loop for each kind, so that not every value asks for the kind.
         match self.kind {
-            MetricInputKind::Returns => {
-                for &value in values {
-                    if value.is_nan() {
-                        self.handle_missing()?;
-                    } else if !value.is_finite() {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "infinite values are not supported",
-                        ));
-                    } else if value < -1.0 {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "simple returns must be greater than or equal to -1",
-                        ));
-                    } else {
-                        self.accept(value, &mut consume)?;
-                    }
-                }
-            }
-            MetricInputKind::RawPnl | MetricInputKind::Trades => {
-                for &value in values {
-                    if value.is_nan() {
-                        self.handle_missing()?;
-                    } else if !value.is_finite() {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "infinite values are not supported",
-                        ));
-                    } else {
-                        self.accept(value, &mut consume)?;
-                    }
-                }
+            MetricInputKind::Returns | MetricInputKind::RawPnl | MetricInputKind::Trades => {
+                self.convert_all(values, consume, |_, value| Some(value))
             }
             MetricInputKind::LogReturns => {
-                for &value in values {
-                    if value.is_nan() {
-                        self.handle_missing()?;
-                    } else if !value.is_finite() {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "infinite values are not supported",
-                        ));
-                    } else {
-                        let simple_return = value.exp_m1();
-                        if !simple_return.is_finite() {
-                            return Err(self.invalid(
-                                value,
-                                self.position,
-                                "conversion with expm1 must produce a finite simple return",
-                            ));
-                        }
-                        self.accept(simple_return, &mut consume)?;
-                    }
-                }
+                self.convert_all(values, consume, |_, value| Some(value.exp_m1()))
             }
-            MetricInputKind::Equity => {
-                for &value in values {
-                    if value.is_nan() {
-                        self.handle_missing()?;
-                        continue;
-                    }
-                    if !value.is_finite() {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "infinite values are not supported",
-                        ));
-                    }
-                    if value <= 0.0 {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "equity must be greater than zero",
-                        ));
-                    }
-                    if let Some(previous) = self.previous_equity {
-                        let simple_return = value / previous - 1.0;
-                        if !simple_return.is_finite() {
-                            return Err(self.invalid(
-                                value,
-                                self.position,
-                                "level conversion must produce a finite simple return",
-                            ));
-                        }
-                        self.previous_equity = Some(value);
-                        self.position += 1;
-                        self.len += 1;
-                        consume(simple_return)?;
-                    } else {
-                        self.previous_equity = Some(value);
-                        self.position += 1;
-                    }
-                }
-            }
+            MetricInputKind::Equity => self.convert_all(values, consume, Self::next_equity_return),
             MetricInputKind::PeriodPnl { .. } => {
-                for &value in values {
-                    if value.is_nan() {
-                        self.handle_missing()?;
-                        continue;
-                    }
-                    if !value.is_finite() {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "infinite values are not supported",
-                        ));
-                    }
-                    let equity = self
-                        .current_pnl_equity
-                        .expect("validated period-P&L mode owns equity state");
-                    if equity == 0.0 {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "P&L cannot continue after equity reaches zero",
-                        ));
-                    }
-                    let next_equity = equity + value;
-                    if !next_equity.is_finite() || next_equity < 0.0 {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "P&L must leave finite non-negative equity",
-                        ));
-                    }
-                    let simple_return = value / equity;
-                    if !simple_return.is_finite() {
-                        return Err(self.invalid(
-                            value,
-                            self.position,
-                            "P&L conversion must produce a finite simple return",
-                        ));
-                    }
-                    self.current_pnl_equity = Some(next_equity);
-                    self.accept(simple_return, &mut consume)?;
-                }
+                self.convert_all(values, consume, Self::next_pnl_return)
+            }
+        }
+    }
+
+    /// Convert values that `check` accepted.
+    fn convert_all(
+        &mut self,
+        values: &[f64],
+        mut consume: impl FnMut(f64) -> MetricResult<()>,
+        convert: impl Fn(&mut Self, f64) -> Option<f64>,
+    ) -> MetricResult<()> {
+        for &value in values {
+            self.position += 1;
+            if value.is_nan() {
+                continue;
+            }
+            if let Some(observation) = convert(self, value) {
+                self.len += 1;
+                consume(observation)?;
             }
         }
         Ok(())
     }
 
-    #[inline]
-    fn accept(
-        &mut self,
-        value: f64,
-        consume: &mut impl FnMut(f64) -> MetricResult<()>,
-    ) -> MetricResult<()> {
-        self.position += 1;
-        self.len += 1;
-        consume(value)
+    /// Return the error that appending these values one by one would end with,
+    /// without a change of the state.
+    pub(crate) fn check(&self, values: &[f64]) -> MetricResult<()> {
+        if self.surely_accepts(values) {
+            return Ok(());
+        }
+        // The converter has a fixed size, so the copy is cheap.
+        let mut probe = self.clone();
+        for &value in values {
+            probe.append(value)?;
+        }
+        Ok(())
     }
 
-    #[inline]
-    fn handle_missing(&mut self) -> MetricResult<()> {
-        if self.nan_policy == NanPolicy::Raise {
-            return Err(self.invalid(
-                f64::NAN,
-                self.position,
-                "NaN is forbidden by nan_policy='raise'",
-            ));
+    /// A quick test of a whole slice. `false` only means that each value needs
+    /// a look, such as a ratio of levels that could overflow.
+    pub(super) fn surely_accepts(&self, values: &[f64]) -> bool {
+        if values.is_empty() {
+            return true;
         }
-        self.position += 1;
-        Ok(())
+        let safe_levels = 1.0 / SAFE_LEVEL..=SAFE_LEVEL;
+        let accepted = match self.kind {
+            MetricInputKind::Returns => -1.0..=f64::MAX,
+            MetricInputKind::RawPnl | MetricInputKind::Trades => f64::MIN..=f64::MAX,
+            MetricInputKind::LogReturns => f64::MIN..=SAFE_LOG_RETURN,
+            MetricInputKind::Equity => {
+                if self
+                    .previous_equity
+                    .is_some_and(|previous| !safe_levels.contains(&previous))
+                {
+                    return false;
+                }
+                safe_levels
+            }
+            MetricInputKind::PeriodPnl { .. } => return self.surely_accepts_pnl(values),
+        };
+        let (least, most) = (*accepted.start(), *accepted.end());
+        let omits_nan = self.nan_policy == NanPolicy::Omit;
+        // Without a branch, so that the compiler can test many at a time.
+        self.bound
+            & values.iter().fold(true, |all, value| {
+                all & (((*value >= least) & (*value <= most)) | (value.is_nan() & omits_nan))
+            })
+    }
+
+    /// The same for period P&L: the running capital stays a safe level.
+    fn surely_accepts_pnl(&self, pnl: &[f64]) -> bool {
+        let capital = self.current_pnl_equity.unwrap_or(0.0);
+        if self.bound && stays_a_safe_capital(capital, pnl) {
+            return true;
+        }
+        let omits_nan = self.nan_policy == NanPolicy::Omit;
+        let mut capital = capital;
+        let mut accepted = self.bound;
+        for &value in pnl {
+            let missing = value.is_nan();
+            let value = if missing { 0.0 } else { value };
+            accepted &= (!missing | omits_nan)
+                & (1.0 / SAFE_LEVEL..=SAFE_LEVEL).contains(&capital)
+                & (value <= SAFE_LEVEL);
+            capital += value;
+        }
+        accepted & (capital >= 0.0)
+    }
+
+    /// Whether a variance of simple returns, each less `subtracted`, is only
+    /// what the conversion to returns has rounded. `mean` is their mean.
+    pub(crate) fn is_rounding(&self, variance: f64, mean: f64, subtracted: f64) -> bool {
+        let simple_return = mean + subtracted;
+        let conversion = self.rounding(1.0 + simple_return, simple_return.abs());
+        // The subtraction rounds once more.
+        let rounding = conversion + f64::EPSILON * subtracted.abs();
+        conversion > 0.0 && variance < rounding * rounding
+    }
+
+    /// The largest error of a simple return of this size (`growth` is one more
+    /// than the return), or zero for returns as the caller gave them.
+    ///
+    /// Equity: the return is `level / previous - 1`. Both levels are right to
+    /// their last place and the quotient is rounded once more, so the quotient
+    /// is wrong by up to three epsilon of itself, however small the return is:
+    /// four, to have a margin.
+    ///
+    /// Period P&L: the return is `P&L / capital`, so its error is relative to
+    /// the return. Each addition rounds the capital by an epsilon of what it was
+    /// then, and `pnl_equity_sum / capital` adds these up. A P&L that is the
+    /// difference of two levels has their error as well. It is told by its
+    /// digits: none is below the last place of the capital.
+    ///
+    /// Each has two more epsilon of the return, for the last operation on it
+    /// and for the mean. Equal log returns have equal simple returns, so their
+    /// conversion adds no spread.
+    pub(crate) fn rounding(&self, growth: f64, return_size: f64) -> f64 {
+        let wrong = match self.kind {
+            MetricInputKind::Equity => 4.0 * growth,
+            MetricInputKind::PeriodPnl { .. } => {
+                let capital = self.current_pnl_equity.unwrap_or(0.0);
+                let fall = (self.pnl_equity_sum / capital).min(LARGEST_CAPITAL_FALL);
+                if self.pnl_moved && !self.pnl_is_finer {
+                    (4.0 * growth).max(return_size * fall)
+                } else {
+                    return_size * fall
+                }
+            }
+            _ => return 0.0,
+        };
+        f64::EPSILON * (wrong + 2.0 * return_size)
     }
 
     /// Restore fresh converter behavior while preserving mode and configuration.
@@ -447,6 +486,9 @@ impl MetricInputState {
             MetricInputKind::PeriodPnl { initial_capital } => Some(initial_capital),
             _ => None,
         };
+        self.pnl_equity_sum = self.current_pnl_equity.unwrap_or(0.0);
+        self.pnl_moved = false;
+        self.pnl_is_finer = false;
         self.len = 0;
         self.position = 0;
     }
@@ -507,24 +549,30 @@ impl MetricInputState {
 /// its inherent `extend` method.
 #[macro_export]
 macro_rules! impl_return_metric_lifecycle {
+    // For all these macros: select the domain and extend. When the values are
+    // refused, the domain is as open as before. The converter that is kept for
+    // that has a fixed size; `extend` leaves everything else as it was.
+    (@select $metric:ident, ($($kind:expr),+ $(,)?), ($($values:expr),+)) => {{
+        let before = $metric.input.clone();
+        $metric.input.bind($($kind),+)?;
+        if let Err(error) = $metric.extend($($values),+) {
+            $metric.input = before;
+            return Err(error);
+        }
+        Ok($metric)
+    }};
     ($state:ty) => {
         impl $state {
             pub fn from_returns(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Returns)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Returns), (values))
             }
 
             pub fn from_log_returns(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::LogReturns)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::LogReturns), (values))
             }
 
             pub fn from_equity(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Equity)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Equity), (values))
             }
 
             pub fn from_pnl(
@@ -532,10 +580,7 @@ macro_rules! impl_return_metric_lifecycle {
                 values: &[f64],
                 initial_capital: f64,
             ) -> $crate::MetricResult<&mut Self> {
-                self.input
-                    .bind($crate::MetricInputKind::PeriodPnl { initial_capital })?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::PeriodPnl { initial_capital }), (values))
             }
         }
     };
@@ -548,21 +593,15 @@ macro_rules! impl_observation_metric_lifecycle {
     ($state:ty) => {
         impl $state {
             pub fn from_returns(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Returns)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Returns), (values))
             }
 
             pub fn from_pnl(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::RawPnl)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::RawPnl), (values))
             }
 
             pub fn from_trades(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Trades)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Trades), (values))
             }
         }
     };
@@ -574,15 +613,11 @@ macro_rules! impl_pnl_trade_metric_lifecycle {
     ($state:ty) => {
         impl $state {
             pub fn from_pnl(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::RawPnl)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::RawPnl), (values))
             }
 
             pub fn from_trades(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Trades)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Trades), (values))
             }
         }
     };
@@ -594,15 +629,11 @@ macro_rules! impl_return_trade_metric_lifecycle {
     ($state:ty) => {
         impl $state {
             pub fn from_returns(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Returns)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Returns), (values))
             }
 
             pub fn from_trades(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Trades)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Trades), (values))
             }
         }
     };
@@ -613,9 +644,7 @@ macro_rules! impl_returns_only_metric_lifecycle {
     ($state:ty) => {
         impl $state {
             pub fn from_returns(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Returns)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Returns), (values))
             }
         }
     };
@@ -626,9 +655,7 @@ macro_rules! impl_trades_only_metric_lifecycle {
     ($state:ty) => {
         impl $state {
             pub fn from_trades(&mut self, values: &[f64]) -> $crate::MetricResult<&mut Self> {
-                self.input.bind($crate::MetricInputKind::Trades)?;
-                self.extend(values)?;
-                Ok(self)
+                $crate::impl_return_metric_lifecycle!(@select self, ($crate::MetricInputKind::Trades), (values))
             }
         }
     };
@@ -643,36 +670,45 @@ macro_rules! impl_paired_return_metric_lifecycle {
                 primary: &[f64],
                 benchmark: &[f64],
             ) -> $crate::MetricResult<&mut Self> {
-                self.input.bind(
+                $crate::impl_return_metric_lifecycle!(
+                    @select
+                    self,
+                    (
                     $crate::MetricInputKind::Returns,
                     $crate::MetricInputKind::Returns,
-                )?;
-                self.extend(primary, benchmark)?;
-                Ok(self)
+                    ),
+                    (primary, benchmark)
+                )
             }
             pub fn from_log_returns(
                 &mut self,
                 primary: &[f64],
                 benchmark: &[f64],
             ) -> $crate::MetricResult<&mut Self> {
-                self.input.bind(
+                $crate::impl_return_metric_lifecycle!(
+                    @select
+                    self,
+                    (
                     $crate::MetricInputKind::LogReturns,
                     $crate::MetricInputKind::LogReturns,
-                )?;
-                self.extend(primary, benchmark)?;
-                Ok(self)
+                    ),
+                    (primary, benchmark)
+                )
             }
             pub fn from_equity(
                 &mut self,
                 primary: &[f64],
                 benchmark: &[f64],
             ) -> $crate::MetricResult<&mut Self> {
-                self.input.bind(
+                $crate::impl_return_metric_lifecycle!(
+                    @select
+                    self,
+                    (
                     $crate::MetricInputKind::Equity,
                     $crate::MetricInputKind::Equity,
-                )?;
-                self.extend(primary, benchmark)?;
-                Ok(self)
+                    ),
+                    (primary, benchmark)
+                )
             }
             pub fn from_pnl(
                 &mut self,
@@ -681,14 +717,17 @@ macro_rules! impl_paired_return_metric_lifecycle {
                 initial_capital: f64,
                 benchmark_initial_capital: f64,
             ) -> $crate::MetricResult<&mut Self> {
-                self.input.bind(
+                $crate::impl_return_metric_lifecycle!(
+                    @select
+                    self,
+                    (
                     $crate::MetricInputKind::PeriodPnl { initial_capital },
                     $crate::MetricInputKind::PeriodPnl {
                         initial_capital: benchmark_initial_capital,
                     },
-                )?;
-                self.extend(primary, benchmark)?;
-                Ok(self)
+                    ),
+                    (primary, benchmark)
+                )
             }
         }
     };

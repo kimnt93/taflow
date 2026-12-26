@@ -41,3 +41,26 @@ fn rejects_different_semantic_domains() {
     )
     .is_err());
 }
+
+#[test]
+fn a_refused_benchmark_leaves_the_primary_side_open() {
+    let mut state = PairedMetricInputState::unbound(NanPolicy::Omit);
+    let pnl = |initial_capital| MetricInputKind::PeriodPnl { initial_capital };
+    assert!(state.bind(pnl(100.0), pnl(0.0)).is_err());
+    state
+        .bind(MetricInputKind::Returns, MetricInputKind::Returns)
+        .unwrap();
+}
+
+#[test]
+fn a_gain_beside_a_missing_benchmark_is_no_capital() {
+    let kind = |initial_capital| MetricInputKind::PeriodPnl { initial_capital };
+    let mut state = PairedMetricInputState::new(kind(100.0), kind(100.0), NanPolicy::Omit).unwrap();
+    // The pair with the 50 is left out, so there are 100 to lose and not 150.
+    let mut consumed = 0;
+    let refused = state.extend_slices(&[50.0, 1.0, -120.0], &[f64::NAN, 1.0, 1.0], |_, _| {
+        consumed += 1;
+    });
+    assert!(refused.is_err());
+    assert_eq!((state.len(), consumed), (0, 0));
+}

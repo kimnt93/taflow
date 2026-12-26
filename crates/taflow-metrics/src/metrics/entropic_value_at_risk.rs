@@ -3,7 +3,7 @@ use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 /// Positive-loss empirical Entropic Value at Risk with lazy exact optimization.
 #[derive(Debug, Clone)]
 pub struct EntropicValueAtRisk {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     returns: Vec<f64>,
     cutoff: f64,
     cached_value: Option<f64>,
@@ -41,10 +41,18 @@ impl EntropicValueAtRisk {
 
     /// Append a chronological slice through one native loop.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<()> {
-        self.returns.reserve(values.len());
-        for &value in values {
-            self.append(value)?;
+        if values.is_empty() {
+            // Taken without a domain too.
+            return Ok(());
         }
+        let returns = &mut self.returns;
+        let before = returns.len();
+        returns.reserve(values.len());
+        self.input.extend(values, |simple_return| {
+            returns.push(simple_return);
+            Ok(())
+        })?;
+        self.dirty |= returns.len() > before;
         Ok(())
     }
 

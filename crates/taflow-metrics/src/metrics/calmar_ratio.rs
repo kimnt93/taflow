@@ -6,7 +6,7 @@ use crate::{
 /// Geometric annualized return divided by absolute maximum drawdown.
 #[derive(Debug, Clone)]
 pub struct CalmarRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     growth: CompoundedGrowth,
     drawdown: DrawdownState,
     periods_per_year: f64,

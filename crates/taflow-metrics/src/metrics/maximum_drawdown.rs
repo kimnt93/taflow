@@ -3,7 +3,7 @@ use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy
 /// Most negative peak-to-trough decline in compounded wealth.
 #[derive(Debug, Clone)]
 pub struct MaximumDrawdown {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     drawdown: DrawdownState,
 }
 

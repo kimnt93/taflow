@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Historical binary Kelly fraction from win probability and payoff ratio.
 #[derive(Debug, Clone)]
 pub struct KellyCriterion {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
 }
 
@@ -26,6 +26,7 @@ impl KellyCriterion {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

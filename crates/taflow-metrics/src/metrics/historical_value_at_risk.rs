@@ -5,7 +5,7 @@ use crate::{
 /// Signed lower-tail linear quantile of normalized simple returns.
 #[derive(Debug, Clone)]
 pub struct HistoricalValueAtRisk {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     order_statistics: ExactOrderStatistics,
     cutoff: f64,
 }

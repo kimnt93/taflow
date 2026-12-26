@@ -54,12 +54,7 @@ impl UpDownCaptureRatio {
 
     /// Append equal-length aligned slices through the persistent state.
     pub fn extend(&mut self, primary: &[f64], benchmark: &[f64]) -> MetricResult<Option<f64>> {
-        if primary.len() != benchmark.len() {
-            return Err(MetricError::LengthMismatch {
-                expected: primary.len(),
-                got: benchmark.len(),
-            });
-        }
+        self.input.check(primary, benchmark)?;
         for (&primary, &benchmark) in primary.iter().zip(benchmark) {
             self.append(primary, benchmark)?;
         }

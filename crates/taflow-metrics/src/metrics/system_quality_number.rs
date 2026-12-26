@@ -3,7 +3,7 @@ use crate::{primitives::OnlineMoments, MetricInputState, MetricResult, NanPolicy
 /// Square root of trade count times mean trade P&L divided by sample deviation.
 #[derive(Debug, Clone)]
 pub struct SystemQualityNumber {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     moments: OnlineMoments,
     trade_sum: f64,
     trade_sum_compensation: f64,
@@ -37,6 +37,7 @@ impl SystemQualityNumber {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

@@ -32,15 +32,37 @@ impl Exposure {
     }
 
     pub fn from_returns(&mut self, returns: &[f64]) -> MetricResult<&mut Self> {
-        self.bind(ExposureInputKind::Returns)?;
-        self.extend(returns)?;
+        self.whole_or_not_at_all(|metric| {
+            metric.bind(ExposureInputKind::Returns)?;
+            metric.ingest_all(returns)
+        })?;
         Ok(self)
     }
 
     pub fn from_positions(&mut self, positions: &[f64]) -> MetricResult<&mut Self> {
-        self.bind(ExposureInputKind::Positions)?;
-        self.extend(positions)?;
+        self.whole_or_not_at_all(|metric| {
+            metric.bind(ExposureInputKind::Positions)?;
+            metric.ingest_all(positions)
+        })?;
         Ok(self)
+    }
+
+    /// Take an input, or stay as before when it is refused. The state has a
+    /// fixed size, so the copy that is kept for that is small.
+    fn whole_or_not_at_all(
+        &mut self,
+        feed: impl FnOnce(&mut Self) -> MetricResult<()>,
+    ) -> MetricResult<()> {
+        let before = self.clone();
+        let fed = feed(self);
+        if fed.is_err() {
+            *self = before;
+        }
+        fed
+    }
+
+    fn ingest_all(&mut self, values: &[f64]) -> MetricResult<()> {
+        values.iter().try_for_each(|&value| self.ingest(value))
     }
 
     fn bind(&mut self, kind: ExposureInputKind) -> MetricResult<()> {
@@ -114,9 +136,7 @@ impl Exposure {
 
     /// Append a chronological slice through the same bounded native state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        for &value in values {
-            self.ingest(value)?;
-        }
+        self.whole_or_not_at_all(|metric| metric.ingest_all(values))?;
         Ok(self.value())
     }
 

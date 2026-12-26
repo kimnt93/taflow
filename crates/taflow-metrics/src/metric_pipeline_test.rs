@@ -94,3 +94,24 @@ fn validates_names_order_and_domain_selection() {
         )
         .is_err());
 }
+
+#[test]
+fn a_refused_input_changes_no_metric_and_leaves_the_domain_open() {
+    let mut pipeline = MetricPipeline::new();
+    pipeline
+        .add(
+            "omits",
+            SharpeRatio::new(252.0, 0.0, NanPolicy::Omit).unwrap(),
+        )
+        .unwrap()
+        .add(
+            "raises",
+            SharpeRatio::new(252.0, 0.0, NanPolicy::Raise).unwrap(),
+        )
+        .unwrap();
+    assert!(pipeline.from_returns(&[0.01, f64::NAN]).is_err());
+    assert_eq!(pipeline.len(), 0);
+    pipeline.from_equity(&[100.0, 101.0]).unwrap();
+    assert!(pipeline.extend(&[102.0, f64::NAN]).is_err());
+    assert_eq!(pipeline.len(), 1);
+}

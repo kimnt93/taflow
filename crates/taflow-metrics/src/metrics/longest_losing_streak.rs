@@ -3,7 +3,7 @@ use crate::{MetricInputState, MetricResult, NanPolicy};
 /// Longest run of strictly negative observations.
 #[derive(Debug, Clone)]
 pub struct LongestLosingStreak {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     current: usize,
     longest: usize,
 }
@@ -30,6 +30,7 @@ impl LongestLosingStreak {
     }
     /// Append observations through the same state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<usize>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

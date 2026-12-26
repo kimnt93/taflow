@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Arithmetic mean of strictly negative observations, retaining its sign.
 #[derive(Debug, Clone)]
 pub struct AverageLoss {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
 }
 

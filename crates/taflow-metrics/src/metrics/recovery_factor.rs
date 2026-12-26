@@ -3,7 +3,7 @@ use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy
 /// Absolute arithmetic return sum divided by absolute maximum drawdown.
 #[derive(Debug, Clone)]
 pub struct RecoveryFactor {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     drawdown: DrawdownState,
     return_sum: f64,
     return_sum_compensation: f64,
@@ -40,6 +40,7 @@ impl RecoveryFactor {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

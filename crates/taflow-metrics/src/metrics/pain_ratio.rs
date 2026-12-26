@@ -6,7 +6,7 @@ use crate::{
 /// Geometric annualized excess return divided by mean absolute drawdown.
 #[derive(Debug, Clone)]
 pub struct PainRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     growth: CompoundedGrowth,
     drawdown: DrawdownState,
     absolute_drawdown_sum: f64,
@@ -62,6 +62,7 @@ impl PainRatio {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

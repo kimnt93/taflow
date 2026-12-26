@@ -3,7 +3,7 @@ use crate::{MetricInputState, MetricResult, NanPolicy};
 /// Net sum of raw period or closed-trade profit and loss observations.
 #[derive(Debug, Clone)]
 pub struct NetProfit {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     sum: f64,
     compensation: f64,
 }

@@ -39,7 +39,11 @@ impl Beta {
     /// At least two usable pairs and non-zero benchmark variance are required.
     pub fn value(&self) -> Option<f64> {
         let benchmark_variance = self.moments.benchmark_variance(1)?;
-        if benchmark_variance == 0.0 {
+        let (_, benchmark_mean) = self.moments.means()?;
+        let benchmark = self.input.benchmark();
+        if benchmark_variance == 0.0
+            || benchmark.is_rounding(benchmark_variance, benchmark_mean, 0.0)
+        {
             return None;
         }
         self.moments

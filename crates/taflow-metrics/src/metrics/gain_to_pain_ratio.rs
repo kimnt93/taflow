@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Net return sum divided by the absolute sum of negative returns.
 #[derive(Debug, Clone)]
 pub struct GainToPainRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     returns: GainLossState,
 }
 

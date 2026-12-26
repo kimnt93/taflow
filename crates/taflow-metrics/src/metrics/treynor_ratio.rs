@@ -78,7 +78,14 @@ impl TreynorRatio {
     /// annualized excess return are required.
     pub fn value(&self) -> Option<f64> {
         let benchmark_variance = self.moments.benchmark_variance(1)?;
-        if benchmark_variance == 0.0 {
+        let (primary_mean, benchmark_mean) = self.moments.means()?;
+        let risk_free = self.period_risk_free_rate;
+        let (primary, benchmark) = (self.input.primary(), self.input.benchmark());
+        // A still primary side has a beta of zero, which has no ratio either.
+        if benchmark_variance == 0.0
+            || benchmark.is_rounding(benchmark_variance, benchmark_mean, risk_free)
+            || primary.is_rounding(self.moments.primary_variance(1)?, primary_mean, risk_free)
+        {
             return None;
         }
         let beta = self.moments.covariance(1)? / benchmark_variance;

@@ -1,4 +1,7 @@
+use std::any::Any;
+
 use crate::{
+    input::InputCheck,
     metrics::{
         AnnualizedReturn, AnnualizedVolatility, AverageDrawdown, CalmarRatio,
         ConditionalDrawdownAtRisk, DeflatedSharpeRatio, DownsideDeviation, EntropicValueAtRisk,
@@ -7,7 +10,7 @@ use crate::{
         ParametricValueAtRisk, ProbabilisticSharpeRatio, RecoveryFactor, SharpeRatio, SortinoRatio,
         StabilityOfTimeSeries, TailRatio, TotalReturn, UlcerIndex, UlcerPerformanceIndex,
     },
-    MetricError, MetricResult,
+    MetricError, MetricInputKind, MetricResult,
 };
 
 /// Semantic input domain selected for all metrics in a pipeline.
@@ -53,9 +56,14 @@ pub trait PipelineMetric: Send {
     fn len(&self) -> usize;
 }
 
+/// A metric of this crate: it can be asked before it is fed.
+trait CheckedMetric: PipelineMetric + InputCheck {}
+
+impl<M: PipelineMetric + InputCheck> CheckedMetric for M {}
+
 macro_rules! impl_return_pipeline_metric {
-    ($state:ty) => {
-        impl PipelineMetric for $state {
+    ($($state:ty),+ $(,)?) => {
+        $(impl PipelineMetric for $state {
             fn supports(&self, _: MetricPipelineInputKind) -> bool {
                 true
             }
@@ -86,44 +94,87 @@ macro_rules! impl_return_pipeline_metric {
             fn len(&self) -> usize {
                 <$state>::len(self)
             }
+        })+
+
+        /// Tell the metrics of this crate from those that a user wrote.
+        fn own<M: PipelineMetric + 'static>(metric: M) -> Metric {
+            let mut metric = Some(metric);
+            $(if let Some(found) = (&mut metric as &mut dyn Any).downcast_mut::<Option<$state>>() {
+                return Metric::Checked(Box::new(found.take().expect("just filled")));
+            })+
+            Metric::Foreign(Box::new(metric.expect("taken only by a return")))
         }
     };
 }
 
-impl_return_pipeline_metric!(SharpeRatio);
-impl_return_pipeline_metric!(SortinoRatio);
-impl_return_pipeline_metric!(TotalReturn);
-impl_return_pipeline_metric!(AnnualizedReturn);
-impl_return_pipeline_metric!(AnnualizedVolatility);
-impl_return_pipeline_metric!(MaximumDrawdown);
-impl_return_pipeline_metric!(DownsideDeviation);
-impl_return_pipeline_metric!(CalmarRatio);
-impl_return_pipeline_metric!(OmegaRatio);
-impl_return_pipeline_metric!(GainToPainRatio);
-impl_return_pipeline_metric!(PainIndex);
-impl_return_pipeline_metric!(UlcerIndex);
-impl_return_pipeline_metric!(AverageDrawdown);
-impl_return_pipeline_metric!(ConditionalDrawdownAtRisk);
-impl_return_pipeline_metric!(EntropicValueAtRisk);
-impl_return_pipeline_metric!(HistoricalExpectedShortfall);
-impl_return_pipeline_metric!(HistoricalValueAtRisk);
-impl_return_pipeline_metric!(ParametricExpectedShortfall);
-impl_return_pipeline_metric!(ParametricValueAtRisk);
-impl_return_pipeline_metric!(RecoveryFactor);
-impl_return_pipeline_metric!(StabilityOfTimeSeries);
-impl_return_pipeline_metric!(TailRatio);
-impl_return_pipeline_metric!(DeflatedSharpeRatio);
-impl_return_pipeline_metric!(ModifiedSharpeRatio);
-impl_return_pipeline_metric!(PainRatio);
-impl_return_pipeline_metric!(ProbabilisticSharpeRatio);
-impl_return_pipeline_metric!(UlcerPerformanceIndex);
+impl_return_pipeline_metric!(
+    SharpeRatio,
+    SortinoRatio,
+    TotalReturn,
+    AnnualizedReturn,
+    AnnualizedVolatility,
+    MaximumDrawdown,
+    DownsideDeviation,
+    CalmarRatio,
+    OmegaRatio,
+    GainToPainRatio,
+    PainIndex,
+    UlcerIndex,
+    AverageDrawdown,
+    ConditionalDrawdownAtRisk,
+    EntropicValueAtRisk,
+    HistoricalExpectedShortfall,
+    HistoricalValueAtRisk,
+    ParametricExpectedShortfall,
+    ParametricValueAtRisk,
+    RecoveryFactor,
+    StabilityOfTimeSeries,
+    TailRatio,
+    DeflatedSharpeRatio,
+    ModifiedSharpeRatio,
+    PainRatio,
+    ProbabilisticSharpeRatio,
+    UlcerPerformanceIndex,
+);
+
+enum Metric {
+    Checked(Box<dyn CheckedMetric>),
+    Foreign(Box<dyn PipelineMetric>),
+}
+
+impl Metric {
+    fn get(&self) -> &dyn PipelineMetric {
+        match self {
+            Self::Checked(metric) => metric.as_ref(),
+            Self::Foreign(metric) => metric.as_ref(),
+        }
+    }
+
+    fn get_mut(&mut self) -> &mut dyn PipelineMetric {
+        match self {
+            Self::Checked(metric) => metric.as_mut(),
+            Self::Foreign(metric) => metric.as_mut(),
+        }
+    }
+}
 
 struct NamedMetric {
     name: String,
-    metric: Box<dyn PipelineMetric>,
+    metric: Metric,
 }
 
 /// Pipeline of configured metrics addressed by caller-provided names.
+///
+/// `append`, `extend` and the `from_*` methods ask every metric of this crate
+/// before the first one is fed. When one refuses, no metric has changed, and a
+/// first `from_*` call leaves the input domain open.
+///
+/// A [`PipelineMetric`] that you wrote cannot be asked, only fed. The pipeline
+/// feeds these first, in the order in which they were added, when no metric of
+/// this crate refuses. So when yours refuses, no metric of this crate has
+/// changed. What yours did before it returned the error stays, and so does the
+/// input that others of yours, added before it, have taken. With one such
+/// metric that changes nothing when it fails, the whole pipeline does so too.
 pub struct MetricPipeline {
     metrics: Vec<NamedMetric>,
     input_kind: Option<MetricPipelineInputKind>,
@@ -166,7 +217,7 @@ impl MetricPipeline {
         }
         self.metrics.push(NamedMetric {
             name,
-            metric: Box::new(metric),
+            metric: own(metric),
         });
         Ok(self)
     }
@@ -197,22 +248,52 @@ impl MetricPipeline {
         values: &[f64],
         initial_capital: Option<f64>,
     ) -> MetricResult<&mut Self> {
-        self.select(input_kind)?;
-        for entry in &mut self.metrics {
-            match input_kind {
-                MetricPipelineInputKind::Returns => entry.metric.from_returns(values)?,
-                MetricPipelineInputKind::LogReturns => entry.metric.from_log_returns(values)?,
-                MetricPipelineInputKind::Equity => entry.metric.from_equity(values)?,
-                MetricPipelineInputKind::PeriodPnl => entry.metric.from_pnl(
-                    values,
-                    initial_capital.expect("period P&L requires initial capital"),
-                )?,
-            }
-        }
+        self.check_domain(input_kind)?;
+        let initial_capital = initial_capital.unwrap_or_default();
+        let kind = match input_kind {
+            MetricPipelineInputKind::Returns => MetricInputKind::Returns,
+            MetricPipelineInputKind::LogReturns => MetricInputKind::LogReturns,
+            MetricPipelineInputKind::Equity => MetricInputKind::Equity,
+            MetricPipelineInputKind::PeriodPnl => MetricInputKind::PeriodPnl { initial_capital },
+        };
+        self.check_input(Some(kind), values)?;
+        self.feed(|metric| match input_kind {
+            MetricPipelineInputKind::Returns => metric.from_returns(values),
+            MetricPipelineInputKind::LogReturns => metric.from_log_returns(values),
+            MetricPipelineInputKind::Equity => metric.from_equity(values),
+            MetricPipelineInputKind::PeriodPnl => metric.from_pnl(values, initial_capital),
+        })?;
+        self.input_kind = Some(input_kind);
         Ok(self)
     }
 
-    fn select(&mut self, input_kind: MetricPipelineInputKind) -> MetricResult<()> {
+    /// Return the error of the first metric of this crate that would refuse.
+    fn check_input(&self, kind: Option<MetricInputKind>, values: &[f64]) -> MetricResult<()> {
+        self.metrics
+            .iter()
+            .try_for_each(|entry| match &entry.metric {
+                Metric::Checked(metric) => metric.check_input(kind, values),
+                Metric::Foreign(_) => Ok(()),
+            })
+    }
+
+    /// Feed every metric. Those that a user wrote come first: only they can
+    /// still refuse.
+    fn feed(
+        &mut self,
+        mut take: impl FnMut(&mut dyn PipelineMetric) -> MetricResult<()>,
+    ) -> MetricResult<()> {
+        for foreign in [true, false] {
+            for entry in &mut self.metrics {
+                if matches!(entry.metric, Metric::Foreign(_)) == foreign {
+                    take(entry.metric.get_mut())?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_domain(&self, input_kind: MetricPipelineInputKind) -> MetricResult<()> {
         if self
             .input_kind
             .is_some_and(|selected| selected != input_kind)
@@ -226,7 +307,7 @@ impl MetricPipeline {
         if let Some(entry) = self
             .metrics
             .iter()
-            .find(|entry| !entry.metric.supports(input_kind))
+            .find(|entry| !entry.metric.get().supports(input_kind))
         {
             return Err(MetricError::InvalidParameter {
                 name: "metric",
@@ -234,7 +315,6 @@ impl MetricPipeline {
                 reason: "metric does not support the selected pipeline input domain",
             });
         }
-        self.input_kind = Some(input_kind);
         Ok(())
     }
 
@@ -246,9 +326,8 @@ impl MetricPipeline {
                 reason: "call a semantic from_* method before append or extend",
             });
         }
-        for entry in &mut self.metrics {
-            entry.metric.append(value)?;
-        }
+        self.check_input(None, &[value])?;
+        self.feed(|metric| metric.append(value))?;
         Ok(self)
     }
 
@@ -260,16 +339,15 @@ impl MetricPipeline {
                 reason: "call a semantic from_* method before append or extend",
             });
         }
-        for entry in &mut self.metrics {
-            entry.metric.extend(values)?;
-        }
+        self.check_input(None, values)?;
+        self.feed(|metric| metric.extend(values))?;
         Ok(self)
     }
 
     pub fn compute(&mut self) -> Vec<(&str, Option<f64>)> {
         self.metrics
             .iter_mut()
-            .map(|entry| (entry.name.as_str(), entry.metric.compute()))
+            .map(|entry| (entry.name.as_str(), entry.metric.get_mut().compute()))
             .collect()
     }
 
@@ -279,13 +357,15 @@ impl MetricPipeline {
 
     pub fn reset(&mut self) -> &mut Self {
         for entry in &mut self.metrics {
-            entry.metric.reset();
+            entry.metric.get_mut().reset();
         }
         self
     }
 
     pub fn len(&self) -> usize {
-        self.metrics.first().map_or(0, |entry| entry.metric.len())
+        self.metrics
+            .first()
+            .map_or(0, |entry| entry.metric.get().len())
     }
 
     pub fn is_empty(&self) -> bool {

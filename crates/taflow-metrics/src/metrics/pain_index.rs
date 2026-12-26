@@ -3,7 +3,7 @@ use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy
 /// Mean absolute percentage drawdown over the complete return path.
 #[derive(Debug, Clone)]
 pub struct PainIndex {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     drawdown: DrawdownState,
     absolute_drawdown_sum: f64,
 }
@@ -33,6 +33,7 @@ impl PainIndex {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

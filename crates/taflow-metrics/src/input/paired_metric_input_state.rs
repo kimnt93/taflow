@@ -31,8 +31,10 @@ impl PairedMetricInputState {
                 benchmark: benchmark_kind.domain(),
             });
         }
-        self.primary.bind(primary_kind)?;
+        let mut primary = self.primary.clone();
+        primary.bind(primary_kind)?;
         self.benchmark.bind(benchmark_kind)?;
+        self.primary = primary;
         Ok(())
     }
 
@@ -85,6 +87,15 @@ impl PairedMetricInputState {
         // pair transactionality without cloning two converter states per row.
         self.primary.validate_next(primary)?;
         self.benchmark.validate_next(benchmark)?;
+        self.append_validated(primary, benchmark)
+    }
+
+    /// Convert a pair without a missing side that both sides accept.
+    fn append_validated(
+        &mut self,
+        primary: f64,
+        benchmark: f64,
+    ) -> MetricResult<Option<(f64, f64)>> {
         let primary_value = self.primary.append_validated(primary);
         let benchmark_value = self.benchmark.append_validated(benchmark);
         let pair = match (primary_value, benchmark_value) {
@@ -104,24 +115,61 @@ impl PairedMetricInputState {
     }
 
     /// Append equal-length slices and invoke `consume` for each usable pair.
+    ///
+    /// Both slices are checked first: when a pair is refused, nothing has
+    /// changed and `consume` was not called.
     pub fn extend_slices(
         &mut self,
         primary: &[f64],
         benchmark: &[f64],
         mut consume: impl FnMut(f64, f64),
     ) -> MetricResult<()> {
+        self.check(primary, benchmark)?;
+        for (&primary, &benchmark) in primary.iter().zip(benchmark) {
+            if primary.is_nan() || benchmark.is_nan() {
+                self.primary.skip_missing_pair();
+                self.benchmark.skip_missing_pair();
+            } else if let Some((primary, benchmark)) = self.append_validated(primary, benchmark)? {
+                consume(primary, benchmark);
+            }
+        }
+        Ok(())
+    }
+
+    /// Return the error that appending these pairs one by one would end with,
+    /// without a change of the state.
+    pub(crate) fn check(&self, primary: &[f64], benchmark: &[f64]) -> MetricResult<()> {
         if primary.len() != benchmark.len() {
             return Err(MetricError::LengthMismatch {
                 expected: primary.len(),
                 got: benchmark.len(),
             });
         }
+        // A pair that misses one side moves neither, so with a NaN the running
+        // capital of a side is not the one that this side alone would have.
+        let is_pnl = matches!(self.primary.kind(), MetricInputKind::PeriodPnl { .. });
+        let in_step = !is_pnl || !primary.iter().chain(benchmark).any(|value| value.is_nan());
+        if in_step
+            && self.primary.surely_accepts(primary)
+            && self.benchmark.surely_accepts(benchmark)
+        {
+            return Ok(());
+        }
+        let mut probe = self.clone();
         for (&primary, &benchmark) in primary.iter().zip(benchmark) {
-            if let Some((primary, benchmark)) = self.append(primary, benchmark)? {
-                consume(primary, benchmark);
-            }
+            probe.append(primary, benchmark)?;
         }
         Ok(())
+    }
+
+    /// The converter of the first side.
+    pub(crate) fn primary(&self) -> &MetricInputState {
+        &self.primary
+    }
+
+    /// The converter of the second side.
+    pub(crate) fn benchmark(&self) -> &MetricInputState {
+        &self.benchmark
     }
 
     /// Restore both converters to their configured fresh states.

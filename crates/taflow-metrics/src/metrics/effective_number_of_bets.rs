@@ -23,9 +23,31 @@ impl EffectiveNumberOfBets {
     }
 
     pub fn from_risk_contributions(&mut self, contributions: &[f64]) -> MetricResult<&mut Self> {
-        self.bind(false)?;
-        self.extend(contributions)?;
+        self.whole_or_not_at_all(|metric| {
+            metric.bind(false)?;
+            metric.append_all(contributions)
+        })?;
         Ok(self)
+    }
+
+    /// Take an input, or stay as before when it is refused. The state has a
+    /// fixed size, so the copy that is kept for that is small.
+    fn whole_or_not_at_all(
+        &mut self,
+        feed: impl FnOnce(&mut Self) -> MetricResult<()>,
+    ) -> MetricResult<()> {
+        let before = self.clone();
+        let fed = feed(self);
+        if fed.is_err() {
+            *self = before;
+        }
+        fed
+    }
+
+    fn append_all(&mut self, contributions: &[f64]) -> MetricResult<()> {
+        contributions
+            .iter()
+            .try_for_each(|&contribution| self.append(contribution).map(|_| ()))
     }
 
     /// Build PCA-independent risk contributions from weights and covariance.
@@ -34,7 +56,18 @@ impl EffectiveNumberOfBets {
         weights: &[f64],
         covariance: &[f64],
     ) -> MetricResult<&mut Self> {
-        self.bind(true)?;
+        self.whole_or_not_at_all(|metric| {
+            metric.bind(true)?;
+            metric.append_principal_components(weights, covariance)
+        })?;
+        Ok(self)
+    }
+
+    fn append_principal_components(
+        &mut self,
+        weights: &[f64],
+        covariance: &[f64],
+    ) -> MetricResult<()> {
         let dimension = weights.len();
         if dimension == 0 || covariance.len() != dimension * dimension {
             return Err(MetricError::InvalidParameter {
@@ -88,7 +121,7 @@ impl EffectiveNumberOfBets {
                 .sum::<f64>();
             self.append(eigenvalues[component].max(0.0) * exposure * exposure)?;
         }
-        Ok(self)
+        Ok(())
     }
 
     fn bind(&mut self, kind: bool) -> MetricResult<()> {
@@ -140,9 +173,7 @@ impl EffectiveNumberOfBets {
 
     /// Append independent risk contributions through the same state.
     pub fn extend(&mut self, contributions: &[f64]) -> MetricResult<Option<f64>> {
-        for &contribution in contributions {
-            self.append(contribution)?;
-        }
+        self.whole_or_not_at_all(|metric| metric.append_all(contributions))?;
         Ok(self.value())
     }
 

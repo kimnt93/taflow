@@ -3,7 +3,7 @@ use crate::{primitives::OnlineMoments, MetricError, MetricInputState, MetricResu
 /// Annualized sample standard deviation of normalized simple returns.
 #[derive(Debug, Clone)]
 pub struct AnnualizedVolatility {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     moments: OnlineMoments,
     annualization_scale: f64,
 }
@@ -45,9 +45,11 @@ impl AnnualizedVolatility {
 
     /// Return annualized sample volatility, or `None` with fewer than two returns.
     pub fn value(&self) -> Option<f64> {
-        self.moments
-            .standard_deviation(1)
-            .map(|standard_deviation| standard_deviation * self.annualization_scale)
+        let variance = self.moments.variance(1)?;
+        if self.input.is_rounding(variance, self.moments.mean()?, 0.0) {
+            return Some(0.0);
+        }
+        Some(variance.sqrt() * self.annualization_scale)
     }
 
     /// Return the current result without replaying prior observations.

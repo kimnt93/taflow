@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Expected P&L per period or closed trade, including breakeven observations.
 #[derive(Debug, Clone)]
 pub struct Expectancy {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
 }
 
@@ -26,6 +26,7 @@ impl Expectancy {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

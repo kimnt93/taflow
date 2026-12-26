@@ -23,8 +23,12 @@ impl Turnover {
     }
 
     pub fn from_weights(&mut self, weights: &[f64]) -> MetricResult<&mut Self> {
+        let was_bound = self.bound;
         self.bound = true;
-        self.extend(weights)?;
+        if let Err(error) = self.extend(weights) {
+            self.bound = was_bound;
+            return Err(error);
+        }
         Ok(self)
     }
 
@@ -66,8 +70,13 @@ impl Turnover {
 
     /// Append chronological weights through the same persistent state.
     pub fn extend(&mut self, weights: &[f64]) -> MetricResult<Option<f64>> {
+        // The state has a fixed size, so the copy that is kept is small.
+        let before = self.clone();
         for &weight in weights {
-            self.append(weight)?;
+            if let Err(error) = self.append(weight) {
+                *self = before;
+                return Err(error);
+            }
         }
         Ok(self.value())
     }

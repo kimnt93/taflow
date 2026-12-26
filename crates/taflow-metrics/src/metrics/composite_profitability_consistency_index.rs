@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Profit factor multiplied by decisive win rate and payoff ratio.
 #[derive(Debug, Clone)]
 pub struct CompositeProfitabilityConsistencyIndex {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     gains: GainLossState,
 }
 impl CompositeProfitabilityConsistencyIndex {
@@ -23,6 +23,7 @@ impl CompositeProfitabilityConsistencyIndex {
     }
     /// Append observations through the same state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

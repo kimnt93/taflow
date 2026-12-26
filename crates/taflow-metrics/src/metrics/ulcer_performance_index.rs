@@ -6,7 +6,7 @@ use crate::{
 /// Compounded whole-sample return divided by root-mean-square drawdown.
 #[derive(Debug, Clone)]
 pub struct UlcerPerformanceIndex {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     growth: CompoundedGrowth,
     drawdown: DrawdownState,
     squared_drawdown_sum: f64,
@@ -39,6 +39,7 @@ impl UlcerPerformanceIndex {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

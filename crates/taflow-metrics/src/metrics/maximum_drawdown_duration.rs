@@ -3,7 +3,7 @@ use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy
 /// Longest drawdown episode length in usable observations.
 #[derive(Debug, Clone)]
 pub struct MaximumDrawdownDuration {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     drawdown: DrawdownState,
     underwater_observations: usize,
     maximum_duration: usize,
@@ -41,6 +41,7 @@ impl MaximumDrawdownDuration {
 
     /// Append a chronological slice through the same state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<usize>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }
