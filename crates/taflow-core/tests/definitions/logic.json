@@ -95,6 +95,14 @@
       "allowed": "a volume profile with a bin size after 20 bars and a reset: the levels of a new state",
       "refused": "the same state: a value area that still counts the volume from before the reset",
       "tests": ["taf08_r16_every_way_gives_the_same_bits", "taf08_r16_a_slice_of_conditions_gives_the_same_counts"]
+    },
+    {
+      "id": "TAF15-R1",
+      "rule": "FairValueGap: the second bar must give NaN four times; the first possible signal is on the third bar, in one slice, in chunks, bar by bar and after a reset.",
+      "source": "https://github.com/kimnt93/taflow/issues/27, FairValueGap",
+      "allowed": "open, high, low, close of 10, 11, 9, 10.5 and of 13, 15, 12, 14: four times NaN on both bars",
+      "refused": "the same two bars: signal 1, top 12 and bottom 11 on the second one",
+      "tests": ["taf15_r1_a_gap_needs_three_bars"]
     }
   ],
   "faults": [
@@ -230,6 +238,20 @@
       "find": "        self.count = Some(count);\n",
       "replace": "",
       "noticed_by": ["TAF08-R16"]
+    },
+    {
+      "id": "TAF15-F1",
+      "file": "../../src/indicators/fair_value_gap.rs",
+      "find": "(self.two_back, self.last)",
+      "replace": "(self.two_back.or(self.last), self.last)",
+      "noticed_by": ["TAF15-R1"]
+    },
+    {
+      "id": "TAF15-F2",
+      "file": "../../src/indicators/fair_value_gap.rs",
+      "find": "        self.last = None;\n",
+      "replace": "",
+      "noticed_by": ["TAF15-R1"]
     }
   ]
 }
