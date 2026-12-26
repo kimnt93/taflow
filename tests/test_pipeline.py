@@ -14,6 +14,7 @@ so on random columns, and a failure names the smallest one.
 import contextlib
 import copy
 import inspect
+import math
 import os
 import pathlib
 import random
@@ -372,12 +373,34 @@ OPERATIONS = {
 
 
 def bits(value):
-    """Return what is equal only for the same type and the same bits."""
+    """Return what is equal only for the same type and the same bits.
+
+    Every NaN counts as the same one: no caller sees its sign, and Windows
+    gives it another one.
+    """
     if isinstance(value, (tuple, list)):
         return type(value), [bits(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return value.dtype, value.shape, [bits(item) for item in value.flat]
     if isinstance(value, float):
-        return type(value), struct.pack("<d", value)
+        return type(value), struct.pack("<d", math.nan if value != value else value)
     return type(value), repr(value)
+
+
+@pytest.mark.parametrize("wrap", [lambda x: x, lambda x: (1, [x]), np.array])
+def test_bits_forgive_the_sign_of_a_nan_only(wrap):
+    nan, other = math.nan, math.copysign(math.nan, -1.0)
+    assert struct.pack("<d", nan) != struct.pack("<d", other)
+    assert bits(wrap(nan)) == bits(wrap(other))
+    for one, two in (
+        (nan, 0.0),
+        (nan, None),
+        (0.0, -0.0),
+        (1.0, 1),
+        (1.0, math.nextafter(1.0, 2.0)),
+        (np.float64(1.0), np.float32(1.0)),
+    ):
+        assert bits(wrap(one)) != bits(wrap(two)), (one, two)
 
 
 def draw_graph(rng, skips=False, picks=False):
@@ -588,7 +611,7 @@ def same_columns(graph, plain, rows):
     for name, values in result.items():
         column = np.array([bar[name] for bar in expected], np.float64)
         assert values.dtype == np.float64
-        assert values.tobytes() == column.tobytes(), f"column {name} of {rows}"
+        assert bits(values) == bits(column), f"column {name} of {rows}"
     same_steps(graph, plain)
 
 
@@ -856,6 +879,9 @@ def test_taf10_r7_a_chained_node_recovers(rng):
 @contextlib.contextmanager
 def time_limit(seconds=5):
     """Stop what would run for ever: a node must not turn into an iterator."""
+    if not hasattr(signal, "SIGALRM"):  # Windows: there CI has the only limit.
+        yield
+        return
 
     def stop(_signal, _frame):
         raise TimeoutError(f"not done after {seconds} s")
