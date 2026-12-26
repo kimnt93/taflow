@@ -72,7 +72,8 @@
       "files": [
         "main.rs",
         "cases.rs",
-        "subjects.rs"
+        "subjects.rs",
+        "user_metrics.rs"
       ],
       "timeout": 1800
     }
@@ -210,7 +211,7 @@
     {
       "id": "TAF09-F6",
       "file": "../../src/input/metric_input_state.rs",
-      "find": "            $metric.input = before;\n",
+      "find": "                $metric.input = before;\n",
       "replace": "",
       "noticed_by": [
         "TAF09-R4"
