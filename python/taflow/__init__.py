@@ -1,6 +1,6 @@
 "Descriptive, stateful Python interface for TAFlow."
 
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 from .ma_type import MaType
 from .indicators import AccelerationBands

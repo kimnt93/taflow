@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "taflow"
-version = "0.1.2"
+version = "0.2.0"
 description = "Rust-powered batch and streaming technical analysis library"
 requires-python = ">=3.10"
 license = { text = "MIT" }

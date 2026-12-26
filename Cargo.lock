@@ -663,7 +663,7 @@ dependencies = [
 
 [[package]]
 name = "taflow"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "approx",
  "criterion",
@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "taflow-metrics"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "approx",
  "thiserror",
@@ -682,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "taflow-python"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "numpy",
  "pyo3",
