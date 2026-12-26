@@ -836,6 +836,7 @@ def test_taf10_r7_a_chained_node_recovers(rng):
     parts = [pipe.extend({"close": close[:cut]}), pipe.extend({"close": close[cut:]})]
     result = {name: np.concatenate([p[name] for p in parts]) for name in parts[0]}
     fed = np.stack([result[f"input {place}"] for place in range(inputs)])
+    assert np.isnan(fed[:, np.isnan(close)]).all(), "an old value came back"
     whole = ~np.isnan(fed).any(axis=0)
     alone = make().extend(*fed[:, whole]).compute()
     assert result["chained"][whole].tobytes() == alone.tobytes()
