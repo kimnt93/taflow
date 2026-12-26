@@ -138,3 +138,22 @@ fn a_fourth_candle_that_touches_an_end_gives_nothing() {
     let mirrored = values_on_every_way(&mirrored(&bars));
     assert_eq!(mirrored[bars.len() - 1], Some(0));
 }
+
+/// The fourth candle must close past the open of the first: a touch gives nothing in
+/// TA-Lib 0.7.1.
+#[test]
+fn a_fourth_close_on_the_first_open_gives_nothing() {
+    let mut before = vec![[1000, 1010, 990, 1005]; 10];
+    before.extend([
+        [1000, 1022, 998, 1020],
+        [1010, 1042, 1008, 1040],
+        [1030, 1062, 1028, 1060],
+    ]);
+    for (close, wanted) in [(999, 100), (1000, 0)] {
+        let bars = [before.as_slice(), &[[1070, 1072, 985, close]]].concat();
+        let signal = values_on_every_way(&bars)[before.len()];
+        assert_eq!(signal, Some(wanted), "a close of {close}");
+        let mirrored = values_on_every_way(&mirrored(&bars));
+        assert_eq!(mirrored[before.len()], Some(-wanted), "a close of {close}");
+    }
+}
