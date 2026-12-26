@@ -2,14 +2,29 @@ use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
 use numpy::PyArray1;
 use pyo3::prelude::*;
+use pyo3::sync::MutexExt;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use taflow::indicators::{SessionVolumeLevels as State, SessionVolumeLevelsValue};
 
-#[pyclass]
-pub struct SessionVolumeLevels {
+/// A long `extend` runs without the GIL. Another thread that uses the same object
+/// meanwhile waits for it at the lock, as it did for the GIL.
+#[pyclass(frozen)]
+pub struct SessionVolumeLevels(Mutex<Levels>);
+
+struct Levels {
     inner: State,
     point_of_control: Vec<f64>,
     value_area_high: Vec<f64>,
     value_area_low: Vec<f64>,
+}
+
+impl SessionVolumeLevels {
+    /// No Python code may run while the lock is held: it could ask for it again.
+    fn lock(&self, py: Python<'_>) -> MutexGuard<'_, Levels> {
+        self.0
+            .lock_py_attached(py)
+            .unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 #[pymethods]
@@ -21,34 +36,38 @@ impl SessionVolumeLevels {
             Some(bin_size) => State::with_bin_size(bin_size, value_area),
             None => State::new(bins, value_area),
         };
-        Ok(Self {
+        Ok(Self(Mutex::new(Levels {
             inner: state
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
             point_of_control: Vec::new(),
             value_area_high: Vec::new(),
             value_area_low: Vec::new(),
-        })
+        })))
     }
     fn append(
-        &mut self,
+        &self,
+        py: Python<'_>,
         high: f64,
         low: f64,
         close: f64,
         volume: f64,
         anchor: bool,
     ) -> (f64, f64, f64) {
-        let value = self.inner.append(high, low, close, volume, anchor);
-        self.point_of_control.push(value.point_of_control);
-        self.value_area_high.push(value.value_area_high);
-        self.value_area_low.push(value.value_area_low);
+        let mut levels = self.lock(py);
+        let value = levels.inner.append(high, low, close, volume, anchor);
+        levels.point_of_control.push(value.point_of_control);
+        levels.value_area_high.push(value.value_area_high);
+        levels.value_area_low.push(value.value_area_low);
         (
             value.point_of_control,
             value.value_area_high,
             value.value_area_low,
         )
     }
+    #[allow(clippy::too_many_arguments)]
     fn extend(
-        &mut self,
+        &self,
+        py: Python<'_>,
         high: AlignedArray1<f64>,
         low: AlignedArray1<f64>,
         close: AlignedArray1<f64>,
@@ -62,43 +81,57 @@ impl SessionVolumeLevels {
             volume.as_slice()?,
             anchor.as_slice()?,
         );
-        self.inner
-            .extend_slice_into(
+        py.detach(|| {
+            let levels = &mut *self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            levels.inner.extend_slice_into(
                 high,
                 low,
                 close,
                 volume,
                 anchor,
-                &mut self.point_of_control,
-                &mut self.value_area_high,
-                &mut self.value_area_low,
+                &mut levels.point_of_control,
+                &mut levels.value_area_high,
+                &mut levels.value_area_low,
             )
-            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
+        })
+        .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
+        let (point_of_control, value_area_high, value_area_low) = {
+            let levels = self.lock(py);
+            (
+                levels.point_of_control.clone(),
+                levels.value_area_high.clone(),
+                levels.value_area_low.clone(),
+            )
+        };
         (
-            PyArray1::from_vec(py, self.point_of_control.clone()),
-            PyArray1::from_vec(py, self.value_area_high.clone()),
-            PyArray1::from_vec(py, self.value_area_low.clone()),
+            PyArray1::from_vec(py, point_of_control),
+            PyArray1::from_vec(py, value_area_high),
+            PyArray1::from_vec(py, value_area_low),
         )
     }
     #[getter]
-    fn value(&self) -> Option<(f64, f64, f64)> {
-        self.inner.value().map(|value: SessionVolumeLevelsValue| {
-            (
-                value.point_of_control,
-                value.value_area_high,
-                value.value_area_low,
-            )
-        })
+    fn value(&self, py: Python<'_>) -> Option<(f64, f64, f64)> {
+        self.lock(py)
+            .inner
+            .value()
+            .map(|value: SessionVolumeLevelsValue| {
+                (
+                    value.point_of_control,
+                    value.value_area_high,
+                    value.value_area_low,
+                )
+            })
     }
-    fn reset(&mut self) {
-        self.inner.reset();
-        self.point_of_control.clear();
-        self.value_area_high.clear();
-        self.value_area_low.clear();
+    fn reset(&self, py: Python<'_>) {
+        let mut levels = self.lock(py);
+        levels.inner.reset();
+        levels.point_of_control.clear();
+        levels.value_area_high.clear();
+        levels.value_area_low.clear();
     }
-    fn __len__(&self) -> usize {
-        self.point_of_control.len()
+    fn __len__(&self, py: Python<'_>) -> usize {
+        self.lock(py).point_of_control.len()
     }
 }
