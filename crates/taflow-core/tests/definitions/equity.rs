@@ -200,6 +200,27 @@ fn taf08_r15_the_variance_ratio_compares_two_horizons() {
         let answer = state.with_ratio_of(VarianceRatioOf::Horizons);
         assert!(answer.is_err(), "TAF08-R15: period {period}, q {q}");
     }
+    // A variance that overflows is no result.
+    for spread in [0.0, 1e200, 0.0, 1e200, 0.0] {
+        state.append(spread, 0.0);
+    }
+    assert_eq!(state.value(), None, "TAF08-R15: a variance above f64");
+    // Spreads of a few 1e-5 and 1e-7 between two series near 100,000 are no rounding.
+    for ticks in [100_000, 10_000_000] {
+        let place = 100_000 * ticks;
+        let pairs = [0, 3, 1, 4, 2, 7].map(|spread| (place + spread, place));
+        let mut state = RollingVarianceRatio::new(6, 2)
+            .and_then(|state| state.with_ratio_of(VarianceRatioOf::Horizons))
+            .unwrap();
+        for (a, b) in pairs {
+            state.append(a as f64 / ticks as f64, b as f64 / ticks as f64);
+        }
+        let (got, wanted) = (state.value(), Some(ratio(&pairs, 2)));
+        assert!(
+            near(got, wanted, 1e-2),
+            "TAF08-R15: {got:?}, not {wanted:?}"
+        );
+    }
     rule(
         "TAF08-R15",
         |draw, _| {

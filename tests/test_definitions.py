@@ -116,9 +116,9 @@ CHOICES = [
         "ratio_of",
         "horizons",
         "series",
-        ([0.0, 1.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0]),
-        [NAN, NAN, NAN, NAN, 0.0],
-        [NAN, NAN, NAN, NAN, 0.0],
+        ([0.0, 1.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0, 1.0]),
+        [NAN, NAN, NAN, NAN, 2.0 / 27.0],
+        [NAN, NAN, NAN, NAN, 1.5],
     ),
     Choice(
         taflow.BreakOfStructureChangeOfCharacter,
@@ -167,6 +167,14 @@ def test_each_definition_gives_its_numbers(choice: Choice) -> None:
             choice.result(**{choice.keyword: value}), columns, strict=True
         ):
             np.testing.assert_allclose(got, wanted, rtol=1e-12)
+
+
+@each_choice
+def test_each_series_shows_the_change(choice: Choice) -> None:
+    results = [
+        choice.result(**{choice.keyword: value}) for value in (choice.new, choice.kept)
+    ]
+    assert not np.array_equal(*results, equal_nan=True)
 
 
 @each_choice

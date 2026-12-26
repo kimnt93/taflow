@@ -242,6 +242,44 @@ fn taf08_r18_a_fall_of_one_tick_is_a_drawdown() {
     );
 }
 
+/// Bars that move by a hundredth without a new peak: their rounding adds up to 1e-10.
+fn many_small_moves(peak: f64) -> Vec<f64> {
+    let moves = (0..200_000).map(|bar| if bar % 2 == 0 { 9e5 } else { 9.09e5 });
+    std::iter::once(peak).chain(moves).collect()
+}
+
+/// A peak, 10% down, up to 1e-11 below the peak, 20% down: one drawdown.
+fn nearly_back_at(peak: f64) -> [f64; 4] {
+    [1.0, 0.9, 1.0 - 1e-11, 0.8].map(|part| peak * part)
+}
+
+#[test]
+fn taf08_r18_the_rounding_before_a_new_peak_does_not_count() {
+    let mut equity = many_small_moves(1e6);
+    equity.extend(nearly_back_at(2e6));
+    let average = average_drawdown().from_equity(&equity).unwrap().value();
+    // 10% below the first peak, 20% below the second.
+    assert!(near(average, Some(0.15), 1e-9), "TAF08-R18: {average:?}");
+}
+
+#[test]
+fn taf08_r19_the_rounding_before_a_reset_does_not_count() {
+    let (before, after) = (many_small_moves(1e6), nearly_back_at(1e6));
+    macro_rules! check {
+        ($state:expr) => {{
+            let mut state = $state;
+            state.from_equity(&before).unwrap();
+            state.reset();
+            let value = state.from_equity(&after).unwrap().value();
+            assert!(near(value, Some(0.2), 1e-9), "TAF08-R19: {value:?}");
+        }};
+    }
+    check!(average_drawdown());
+    check!(ConditionalDrawdownAtRisk::new(0.3, NanPolicy::Omit)
+        .unwrap()
+        .with_peak_tolerance(PeakTolerance::Rounding));
+}
+
 fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
     let numbers = case.numbers();
     let bits = |value: Option<f64>| value.map(f64::to_bits);

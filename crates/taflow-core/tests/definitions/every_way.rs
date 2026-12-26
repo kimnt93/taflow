@@ -17,7 +17,7 @@ fn row<const N: usize>(values: [f64; N]) -> Row {
 
 trait Subject {
     fn append(&mut self, bar: Bar) -> Row;
-    /// The value, or what the history has where there is none.
+    /// The value, or the NaN that the history has where there is none.
     fn value(&self) -> Row;
     fn reset(&mut self);
 }
@@ -33,7 +33,10 @@ macro_rules! subject {
             fn value(&self) -> Row {
                 match $class::value(self) {
                     Some(value) => row([$(value.$output),+]),
-                    None => row([f64::NAN]),
+                    None => row([$({
+                        stringify!($output);
+                        f64::NAN
+                    }),+]),
                 }
             }
             fn reset(&mut self) {
@@ -120,7 +123,7 @@ fn append_all(state: &mut dyn Subject, bars: &[Bar]) -> Result<Vec<Row>, String>
     let mut rows = Vec::new();
     for (number, &bar) in bars.iter().enumerate() {
         rows.push(state.append(bar));
-        if state.value() != rows[number] && state.value() != row([f64::NAN]) {
+        if state.value() != rows[number] {
             return Err(format!("bar {number}: the value is not the last row"));
         }
     }

@@ -112,6 +112,11 @@ fn taf08_r9_volume_stays_at_its_price() {
         (3.5 * 0.1, 5.5 * 0.1),
         "TAF08-R9"
     );
+    // Five floats below 0.9, more than rounding explains, so not in the bin from 0.9.
+    let mut state = SessionVolumeLevels::with_bin_size(0.1, 1.0).unwrap();
+    let price = (0..5).fold(0.9, |price: f64, _| price.next_down());
+    let last = state.append(price, price, price, 5.0, true);
+    assert_eq!(last.point_of_control, 8.5 * 0.1, "TAF08-R9: {price:?}");
     rule(
         "TAF08-R9",
         |draw, _| {

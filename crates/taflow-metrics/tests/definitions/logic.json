@@ -27,7 +27,7 @@
       "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
       "allowed": "a peak of 100,000,000,000 ticks, down 10%, 100,000 bars without a change, up to one tick below the peak, down 20%: one drawdown of 0.2",
       "refused": "the same equity: two drawdowns, 0.15 on average",
-      "tests": ["taf08_r18_a_fall_of_one_tick_is_a_drawdown"]
+      "tests": ["taf08_r18_a_fall_of_one_tick_is_a_drawdown", "taf08_r18_the_rounding_before_a_new_peak_does_not_count"]
     },
     {
       "id": "TAF08-R19",
@@ -35,7 +35,7 @@
       "source": "AGENTS.md: batch, repeated extend and scalar append leave identical state and histories",
       "allowed": "an equity in chunks of 7 with empty ones between them: the value of the whole",
       "refused": "a second pass after a reset that still has the open episode of the first one",
-      "tests": ["taf08_r19_every_way_gives_the_same_bits"]
+      "tests": ["taf08_r19_every_way_gives_the_same_bits", "taf08_r19_the_rounding_before_a_reset_does_not_count"]
     }
   ],
   "faults": [
