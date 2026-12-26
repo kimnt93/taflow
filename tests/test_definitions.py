@@ -14,6 +14,7 @@ from typing import Any, Callable, NamedTuple
 
 import numpy as np
 import pandas as pd
+import polars as pl
 import pytest
 import taflow
 import taflow.metrics
@@ -593,3 +594,122 @@ def _in_threads(work: Callable[[], object], count: int = 4) -> None:
     with ThreadPoolExecutor(count) as pool:
         for done in [pool.submit(work) for _ in range(count)]:
             done.result()
+
+
+# Session ids, one of them missing
+
+
+def _objects(*ids: Any) -> np.ndarray:
+    array = np.empty(len(ids), dtype=object)
+    array[:] = ids
+    return array
+
+
+@pytest.mark.parametrize("large", [LARGE, 2**63 + 2**20, 2**70], ids=str)
+@pytest.mark.parametrize("missing", [None, NAN, np.float32(NAN)], ids=repr)
+@pytest.mark.parametrize("container", [list, tuple, lambda ids: _objects(*ids)])
+def test_a_missing_session_rounds_no_other(
+    container: Callable[[list], Any], missing: Any, large: int
+) -> None:
+    ids = [large, large + 1, large + 1, missing, missing, large + 1, large]
+    expected = [True, True, False, True, True, True, True]
+    assert SessionFlags(container(ids)).tolist() == expected
+    assert SessionFlags(container([missing, *ids])).tolist() == [True, *expected]
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "UInt64"])
+@pytest.mark.parametrize(
+    "column",
+    [
+        lambda ids, dtype: pd.Series(ids, dtype=dtype),
+        lambda ids, dtype: pd.Index(ids, dtype=dtype),
+        lambda ids, dtype: pl.Series(ids, dtype=getattr(pl, dtype)),
+    ],
+    ids=["pandas", "pandas index", "polars"],
+)
+def test_a_null_in_a_column_rounds_no_other(
+    column: Callable[[list, str], Any], dtype: str
+) -> None:
+    large = LARGE if dtype == "Int64" else 2**63 + 2**20
+    ids = [None, 0, large, large + 1, large + 1, None, None, 0, 0]
+    expected = [True, True, True, True, False, True, True, True, False]
+    assert SessionFlags(column(ids, dtype)).tolist() == expected
+    whole = [large, large + 1, large + 1]
+    assert SessionFlags(column(whole, dtype)).tolist() == [True, True, False]
+    assert SessionFlags(column([], dtype)).tolist() == []
+
+
+@pytest.mark.parametrize("bars", [1, 60, 150, 400])
+@pytest.mark.parametrize("first", [None, 7, LARGE])
+def test_every_container_gives_the_same_flags(first: int | None, bars: int) -> None:
+    rng = np.random.default_rng(bars)
+    kinds = [None, 0, 7, LARGE, LARGE + 1, 2**62, 2**62 + 1]
+    ids = [first, *(kinds[k] for k in rng.integers(0, len(kinds), bars - 1))]
+    expected = [True] + [
+        None in (before, now) or before != now for before, now in zip(ids, ids[1:])
+    ]
+    for same in (
+        ids,
+        tuple(ids),
+        _objects(*ids),
+        pd.Series(_objects(*ids)),
+        pd.Series(ids, dtype="Int64"),
+        pd.Series(ids, dtype="UInt64"),
+        pd.array(ids, dtype="Int64"),
+        pl.Series(ids, dtype=pl.Int64),
+        pl.Series(ids, dtype=pl.UInt64),
+    ):
+        assert SessionFlags(same).tolist() == expected
+    whole = [0 if one is None else one for one in ids]
+    expected = [True] + [before != now for before, now in zip(whole, whole[1:])]
+    array = np.array(whole)
+    for same in (
+        whole,
+        array,
+        array.astype(">i8"),
+        array.astype("u8"),
+        np.repeat(array, 2)[::2],
+        pd.Series(whole),
+        pd.Series(whole, dtype="Int64"),
+        pl.Series(whole),
+    ):
+        assert SessionFlags(same).tolist() == expected
+
+
+@pytest.mark.parametrize(
+    ("ids", "expected"),
+    [
+        ([LARGE, LARGE + 1, 0.5], [True, False, True]),
+        ([LARGE, LARGE + 1, None, 0.5], [True, False, True, True]),
+        ([LARGE, LARGE + 1, "7"], [True, False, True]),
+        ([LARGE, LARGE + 1, True, 1], [True, True, True, False]),
+        ([None, None], [True, True]),
+    ],
+    ids=str,
+)
+def test_only_integers_and_missing_ones_are_exact(ids: list, expected: list) -> None:
+    for same in (ids, tuple(ids), _objects(*ids)):
+        assert SessionFlags(same).tolist() == expected
+
+
+# The texts are those of taflow 0.1.2.
+@pytest.mark.parametrize(
+    ("ids", "error", "text"),
+    [
+        (np.zeros((2, 2)), TypeError, "dimensionality mismatch:\n from=2, to=1"),
+        (np.zeros((2, 2), int), TypeError, "dimensionality mismatch:\n from=2, to=1"),
+        ([[1, 2], [3, 4]], TypeError, "dimensionality mismatch:\n from=2, to=1"),
+        (5, TypeError, "dimensionality mismatch:\n from=0, to=1"),
+        (np.arange(6.0)[::2], TypeError, "The given array is not contiguous"),
+        (["a"], ValueError, "could not convert string to float: 'a'"),
+        ([1, pd.NA], TypeError, "float() argument must be a string or a real number"),
+        ([1, pd.NaT], TypeError, "float() argument must be a string or a real number"),
+        (_objects(1, pd.NA), TypeError, "float() argument must be a string or"),
+        ([10**400], OverflowError, "int too large to convert to float"),
+    ],
+    ids=str,
+)
+def test_refused_sessions_say_why(ids: Any, error: type, text: str) -> None:
+    with pytest.raises(error) as refused:
+        SessionFlags(ids)
+    assert text in str(refused.value)
