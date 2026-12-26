@@ -145,7 +145,7 @@
       "rule": "R7: the money flow index is 0 when the positive plus the negative flow of the window is below 1.",
       "source": "https://github.com/kimnt93/taflow/issues/17, Notes",
       "allowed": "MoneyFlowIndex(2) on the prices 1, 2 and 2 with a rise of a flow of exactly 1: 100 on bar 2",
-      "refused": "the same prices with a flow of 0, or of the last number below 1: 100 on bar 2",
+      "refused": "the same prices with a flow of 0, or of the last number below 1, and the prices -1, -2 and -3 with a volume of 10: 100 on bar 2",
       "tests": [
         "taf07_r7_the_money_flow_index_is_zero_below_a_flow_of_one"
       ]
@@ -366,8 +366,8 @@
     {
       "id": "TAF07-F14",
       "file": "../src/indicators/money_flow_index.rs",
-      "find": "positive_sum + negative_sum < 1.0",
-      "replace": "positive_sum + negative_sum <= 1.0",
+      "find": "total < 1.0",
+      "replace": "total <= 1.0",
       "noticed_by": [
         "TAF07-R7"
       ]
@@ -375,8 +375,8 @@
     {
       "id": "TAF07-F15",
       "file": "../src/indicators/money_flow_index.rs",
-      "find": "positive_sum + negative_sum < 1.0",
-      "replace": "positive_sum + negative_sum <= 0.0",
+      "find": "total < 1.0",
+      "replace": "total <= 0.0",
       "noticed_by": [
         "TAF07-R7"
       ]
@@ -384,8 +384,26 @@
     {
       "id": "TAF07-F16",
       "file": "../src/indicators/money_flow_index.rs",
-      "find": "positive_sum + negative_sum < 1.0",
+      "find": "total < 1.0",
       "replace": "positive_sum < 1.0",
+      "noticed_by": [
+        "TAF07-R7"
+      ]
+    },
+    {
+      "id": "TAF07-F17",
+      "file": "../src/indicators/money_flow_index.rs",
+      "find": "let rises = typical_price > previous;\n        let falls = typical_price < previous;",
+      "replace": "let rises = typical_price != previous && (typical_price > previous) == (amount > 0.0);\n        let falls = typical_price != previous && !rises;",
+      "noticed_by": [
+        "TAF07-R7"
+      ]
+    },
+    {
+      "id": "TAF07-F18",
+      "file": "../src/indicators/money_flow_index.rs",
+      "find": "} else if below_zero {",
+      "replace": "} else if false {",
       "noticed_by": [
         "TAF07-R7"
       ]

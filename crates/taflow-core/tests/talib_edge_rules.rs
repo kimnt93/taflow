@@ -220,7 +220,8 @@ fn taf07_r6_equal_candle_ends_give_the_signal_of_talib() {
 }
 
 /// R7: the flow of a bar is its typical price times its volume, positive when the
-/// price rose and negative when it fell.
+/// price rose and negative when it fell. At a price below zero the amount is below
+/// zero as well, on the same side.
 fn expected_index(bars: &[Bar], period: usize) -> Option<f64> {
     let last = bars.len().checked_sub(period + 1)?;
     let price = |bar: &Bar| (bar.high + bar.low + bar.close) / 3.0;
@@ -252,7 +253,7 @@ fn index_is_right(period: usize, bars: &[Bar], chunks: &[usize]) -> Result<(), S
                 None => got.is_nan(),
                 // The edge is exact; the index itself is rounded in another order.
                 Some(0.0) => got == 0.0,
-                Some(wanted) => (got - wanted).abs() <= 1e-10,
+                Some(wanted) => (got - wanted).abs() <= 1e-10 * wanted.abs().max(1.0),
             };
             if !right {
                 let wanted = expected_index(&bars[..=bar], period);
@@ -265,14 +266,18 @@ fn index_is_right(period: usize, bars: &[Bar], chunks: &[usize]) -> Result<(), S
     Ok(())
 }
 
-/// Prices of 1, 2 and 4 and volumes in steps of 1/64, so that the flow of a window
-/// is often exactly 1 or one step beside it.
+/// Prices of 1, 2 and 4, in half of the cases of both signs, and volumes in steps of
+/// 1/64, so that the flow of a window is often exactly 1 or one step beside it.
 fn draw_flows(draw: &mut Draw) -> Vec<Bar> {
     let volumes = [0.0, 0.0, 0.0, 1.0, 16.0, 31.0, 32.0, 33.0, 63.0, 64.0, 65.0];
     let large = draw.one_in(4);
+    let both_signs = draw.one_in(2);
     (0..draw.within(0, 24))
         .map(|_| {
-            let price = draw.of(&[1.0, 1.0, 1.0, 2.0, 4.0]);
+            let mut price = draw.of(&[1.0, 1.0, 1.0, 2.0, 4.0]);
+            if both_signs && draw.one_in(2) {
+                price = -price;
+            }
             let volume = draw.of(&volumes) / 64.0;
             Bar {
                 open: price,
@@ -314,6 +319,16 @@ fn taf07_r7_the_money_flow_index_is_zero_below_a_flow_of_one() {
         index_is_right(2, &bars, &[1, 2])
             .unwrap_or_else(|why| panic!("TAF07-R7: {why}; a flow of {flow}"));
     }
+    let falls = [-1.0, -2.0, -3.0].map(|price| Bar {
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 10.0,
+    });
+    assert_eq!(expected_index(&falls, 2), Some(0.0));
+    index_is_right(2, &falls, &[1, 2])
+        .unwrap_or_else(|why| panic!("TAF07-R7: {why}; a fall below zero"));
     drawn("TAF07-R7", draw_flows, |bars, chunks| {
         (2..5).try_for_each(|period| index_is_right(period, bars, chunks))
     });
