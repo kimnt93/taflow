@@ -63,7 +63,7 @@ pub(crate) mod rolling_statistics;
 mod session_flags;
 pub(crate) mod sorted_ring;
 pub(crate) mod vhgw;
-pub use session_flags::session_flags;
+pub use session_flags::{session_changes, session_flags};
 mod helpers;
 pub(crate) mod lagged_common;
 pub(crate) mod operator_states;
