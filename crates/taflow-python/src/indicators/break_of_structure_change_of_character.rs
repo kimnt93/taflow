@@ -3,7 +3,7 @@ use crate::conversion::Columns4;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::indicators::BreakOfStructureChangeOfCharacter;
+use taflow::indicators::{BreakOfStructureChangeOfCharacter, StructureFrom};
 
 #[pyclass]
 pub struct BreakOfStructureChangeOfCharacterOperator {
@@ -17,10 +17,17 @@ pub struct BreakOfStructureChangeOfCharacterOperator {
 #[pymethods]
 impl BreakOfStructureChangeOfCharacterOperator {
     #[new]
-    fn new(swing_length: usize) -> PyResult<Self> {
+    #[pyo3(signature = (swing_length, from_swings=false))]
+    fn new(swing_length: usize, from_swings: bool) -> PyResult<Self> {
+        let structure_from = if from_swings {
+            StructureFrom::Swings
+        } else {
+            StructureFrom::Bars
+        };
         Ok(Self {
             inner: BreakOfStructureChangeOfCharacter::new(swing_length)
-                .map_err(|error| PyValueError::new_err(error.to_string()))?,
+                .map_err(|error| PyValueError::new_err(error.to_string()))?
+                .with_structure_from(structure_from),
             bos: Vec::new(),
             choch: Vec::new(),
             level: Vec::new(),
