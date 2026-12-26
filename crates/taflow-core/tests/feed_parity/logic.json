@@ -3,6 +3,7 @@
     "../../src/stream/pattern.rs", "../../src/stream/vhgw.rs",
     "../../src/stream/rolling_extrema.rs", "../../src/stream/regression.rs",
     "../../src/stream/moving_average_dispatcher.rs",
+    "../../src/indicators/bollinger_bands.rs",
     "../../src/indicators/candle_abandoned_baby.rs", "../../src/indicators/candle_advance_block.rs",
     "../../src/indicators/candle_belt_hold.rs", "../../src/indicators/candle_breakaway.rs",
     "../../src/indicators/candle_closing_marubozu.rs",
@@ -182,6 +183,13 @@
       "find": "if beats(tail, prefix) { tail } else { prefix }",
       "replace": "if beats(prefix, tail) { prefix } else { tail }",
       "noticed_by": ["TAF14-R5"]
+    },
+    {
+      "id": "TAF14-F11",
+      "file": "../../src/indicators/bollinger_bands.rs",
+      "find": "                            middle_out[start + fed] = f64::NAN;\n",
+      "replace": "",
+      "noticed_by": ["TAF14-R1"]
     }
   ]
 }

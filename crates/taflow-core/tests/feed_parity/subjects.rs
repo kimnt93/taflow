@@ -4,11 +4,12 @@ use taflow::indicators::*;
 use taflow::ma_type::MaType;
 use taflow::stream::StreamingIndicator;
 
-/// The outputs of one bar; a class with one output leaves the second at 0.
-pub type Row = [f64; 2];
-/// One bar, or the series of one: open, high, low and close of a candle, high,
-/// low, close and volume of `KlingerVolumeOscillator`, high, low and close of an
-/// extremum, else one or two returns.
+/// The outputs of one bar; a class with fewer than three leaves the others at 0.
+pub type Row = [f64; 3];
+/// One bar, or the series of one: open, high, low and close of a candle, of which
+/// `BollingerBands` takes the high, high, low, close and volume of
+/// `KlingerVolumeOscillator`, high, low and close of an extremum, else one or two
+/// returns.
 pub type Bar = [f64; 4];
 pub type Series<'a> = [&'a [f64]; 4];
 
@@ -24,6 +25,7 @@ pub trait Subject {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Bands,
     Candle,
     Extremum,
     Returns,
@@ -51,17 +53,19 @@ macro_rules! subject {
         impl Subject for $class {
             fn tick(&mut self, [$a, $b, $c, $d]: Bar) -> (Option<Row>, Row) {
                 let $state = self;
-                let value = $append.map(|value| [f64::from(value), 0.0]);
+                let value = $append.map(|value| [f64::from(value), 0.0, 0.0]);
                 (value, value.unwrap_or($silent))
             }
             fn feed(&mut self, [$a, $b, $c, $d]: Series) -> Vec<Row> {
                 let $state = self;
                 let mut $out = Vec::new();
                 $extend;
-                $out.iter().map(|&value| [f64::from(value), 0.0]).collect()
+                $out.iter()
+                    .map(|&value| [f64::from(value), 0.0, 0.0])
+                    .collect()
             }
             fn latest(&self) -> Option<Row> {
-                self.value().map(|value| [f64::from(value), 0.0])
+                self.value().map(|value| [f64::from(value), 0.0, 0.0])
             }
             fn restart(&mut self) {
                 self.reset();
@@ -72,12 +76,12 @@ macro_rules! subject {
 
 macro_rules! candles {
     ($($class:ident)*) => {
-        $(subject!($class, [0.0, 0.0], |s, o, h, l, c| s.append(o, h, l, c),
+        $(subject!($class, [0.0; 3], |s, o, h, l, c| s.append(o, h, l, c),
             |out| s.extend_slices_into(o, h, l, c, &mut out).unwrap());)*
         const CANDLES: &[Class] = &[$(Class {
             name: stringify!($class),
             kind: Kind::Candle,
-            silent: [0.0, 0.0],
+            silent: [0.0; 3],
             make: |_| Box::new($class::new()),
         }),*];
     };
@@ -85,12 +89,12 @@ macro_rules! candles {
 
 macro_rules! returns {
     ($($class:ident($($more:expr),*))*) => {
-        $(subject!($class, [NAN, 0.0], |s, a, _b, _c, _d| s.append(a),
+        $(subject!($class, [NAN, 0.0, 0.0], |s, a, _b, _c, _d| s.append(a),
             |out| s.extend_slice_into(a, &mut out));)*
         const RETURNS: &[Class] = &[$(Class {
             name: stringify!($class),
             kind: Kind::Returns,
-            silent: [NAN, 0.0],
+            silent: [NAN, 0.0, 0.0],
             make: |[period, ..]| Box::new($class::new(period $(, $more)*).unwrap()),
         }),*];
     };
@@ -131,7 +135,7 @@ returns! {
 
 subject!(
     MovingAverage,
-    [NAN, 0.0],
+    [NAN, 0.0, 0.0],
     |s, a, _b, _c, _d| s.append(a),
     |out| s.extend_slice_into(a, &mut out)
 );
@@ -139,7 +143,7 @@ subject!(
 // It has no bulk path: the extension module appends bar by bar too.
 subject!(
     RollingTreynorRatio,
-    [NAN, 0.0],
+    [NAN, 0.0, 0.0],
     |s, a, b, _c, _d| s.append(a, b),
     |out| out.extend(
         a.iter()
@@ -153,8 +157,8 @@ impl Subject for KlingerVolumeOscillator {
         let value = self.append(high, low, close, volume);
         let (oscillator, signal) = self.outputs();
         (
-            value.map(|v| [v.oscillator, v.signal]),
-            [oscillator, signal],
+            value.map(|v| [v.oscillator, v.signal, 0.0]),
+            [oscillator, signal, 0.0],
         )
     }
     fn feed(&mut self, [high, low, close, volume]: Series) -> Vec<Row> {
@@ -164,15 +168,62 @@ impl Subject for KlingerVolumeOscillator {
         oscillator
             .into_iter()
             .zip(signal)
-            .map(|(oscillator, signal)| [oscillator, signal])
+            .map(|(oscillator, signal)| [oscillator, signal, 0.0])
             .collect()
     }
     fn latest(&self) -> Option<Row> {
-        self.value().map(|v| [v.oscillator, v.signal])
+        self.value().map(|v| [v.oscillator, v.signal, 0.0])
     }
     fn restart(&mut self) {
         self.reset();
     }
+}
+
+impl Subject for BollingerBands {
+    fn tick(&mut self, [_, price, ..]: Bar) -> (Option<Row>, Row) {
+        let value = self.append(price).map(|v| [v.upper, v.middle, v.lower]);
+        (value, value.unwrap_or([NAN; 3]))
+    }
+    fn feed(&mut self, [_, price, ..]: Series) -> Vec<Row> {
+        let (mut upper, mut middle, mut lower) = (Vec::new(), Vec::new(), Vec::new());
+        self.extend_slices_into(price, &mut upper, &mut middle, &mut lower);
+        assert_eq!([upper.len(), middle.len()], [lower.len(); 2]);
+        (0..lower.len())
+            .map(|bar| [upper[bar], middle[bar], lower[bar]])
+            .collect()
+    }
+    fn latest(&self) -> Option<Row> {
+        self.value().map(|v| [v.upper, v.middle, v.lower])
+    }
+    fn restart(&mut self) {
+        self.reset();
+    }
+}
+
+/// `BollingerBands` once for each average, so that each has its own cases.
+macro_rules! bands {
+    ($($average:ident)*) => {
+        const BANDS: &[Class] = &[$(Class {
+            name: concat!("BollingerBands of ", stringify!($average)),
+            kind: Kind::Bands,
+            silent: [NAN; 3],
+            make: |[period, ..]| {
+                Box::new(BollingerBands::new(period, 2.0, 1.5, MaType::$average).unwrap())
+            },
+        }),*];
+    };
+}
+
+bands! {
+    SimpleMovingAverage ExponentialMovingAverage WeightedMovingAverage
+    DoubleExponentialMovingAverage TripleExponentialMovingAverage
+    TriangularMovingAverage KaufmanAdaptiveMovingAverage
+    MesaAdaptiveMovingAverage TripleExponentialAverage
+}
+
+/// The two outputs of an extremum as a row.
+pub fn row([first, second]: [f64; 2]) -> Row {
+    [first, second, 0.0]
 }
 
 /// A class around a rolling maximum, a rolling minimum or both. An output that
@@ -183,8 +234,8 @@ macro_rules! extremum {
         impl Subject for $class {
             fn tick(&mut self, [$high, $low, $close, _]: Bar) -> (Option<Row>, Row) {
                 let $state = self;
-                let value = $append.map(|$value| $row);
-                (value, value.unwrap_or([NAN; 2]))
+                let value = $append.map(|$value| row($row));
+                (value, value.unwrap_or(row([NAN; 2])))
             }
             fn feed(&mut self, [$high, $low, $close, _]: Series) -> Vec<Row> {
                 let $state = self;
@@ -196,11 +247,11 @@ macro_rules! extremum {
                 $first
                     .into_iter()
                     .zip($second)
-                    .map(|(a, b)| [a, b])
+                    .map(|(a, b)| row([a, b]))
                     .collect()
             }
             fn latest(&self) -> Option<Row> {
-                self.value().map(|$value| $row)
+                self.value().map(|$value| row($row))
             }
             fn restart(&mut self) {
                 self.reset();
@@ -278,7 +329,7 @@ pub fn extrema() -> Vec<Class> {
             Class {
                 name: stringify!($class),
                 kind: Kind::Extremum,
-                silent: [NAN, NAN],
+                silent: [NAN, NAN, 0.0],
                 make: $make,
             }
         };
@@ -322,13 +373,13 @@ pub fn classes() -> Vec<Class> {
     let treynor = Class {
         name: "RollingTreynorRatio",
         kind: Kind::Returns,
-        silent: [NAN, 0.0],
+        silent: [NAN, 0.0, 0.0],
         make: |[period, ..]| Box::new(RollingTreynorRatio::new(period).unwrap()),
     };
     let average = Class {
         name: "MovingAverage",
         kind: Kind::Returns,
-        silent: [NAN, 0.0],
+        silent: [NAN, 0.0, 0.0],
         make: |[period, left, right]| {
             let average_type = MaType::try_from(((left + right) % 9) as i32).unwrap();
             Box::new(MovingAverage::new(period, average_type).unwrap())
@@ -337,10 +388,10 @@ pub fn classes() -> Vec<Class> {
     let klinger = Class {
         name: "KlingerVolumeOscillator",
         kind: Kind::Volume,
-        silent: [NAN, NAN],
+        silent: [NAN, NAN, 0.0],
         make: |[fast, more, signal]| {
             Box::new(KlingerVolumeOscillator::new(fast, fast + more, signal).unwrap())
         },
     };
-    [CANDLES, RETURNS, &[treynor, average, klinger]].concat()
+    [CANDLES, RETURNS, BANDS, &[treynor, average, klinger]].concat()
 }

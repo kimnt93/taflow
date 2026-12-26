@@ -15,8 +15,9 @@ class BollingerBands:
     defaults to 5, ``deviations_up`` and ``deviations_down`` default to 2.0,
     and ``moving_average_type`` defaults to 0 (SMA, matching TA-Lib
     ``BBANDS``). Rust owns the rolling average, deviation, and warm-up; the
-    output order is ``(upper, middle, lower)`` with NaN until the period is
-    available. Lifecycle mutators return ``self``.
+    output order is ``(upper, middle, lower)``, all three NaN until both the
+    average and the deviation have a result. Lifecycle mutators return
+    ``self``.
     """
 
     def __init__(

@@ -7,7 +7,8 @@ use std::fmt;
 use super::subjects::{Bar, Class, Kind, Series, Subject};
 
 const SEED: u64 = 0x5EED_0014;
-const USUAL_CASES: u64 = 7_500;
+/// About a hundred for each class.
+const USUAL_CASES: u64 = 8_500;
 
 /// Bars that decide the edge of each pattern that a random walk hardly makes:
 /// open, high, low and close in cents from the close before the pattern.
@@ -263,7 +264,7 @@ fn draw_bars(draw: &mut Draw, kind: Kind, bars: usize) -> Vec<Bar> {
     let candles = draw_candles(draw, bars);
     let mut change = || (draw.within(0, 400) as f64 - 200.0) / 100.0;
     match kind {
-        Kind::Candle | Kind::Extremum => candles,
+        Kind::Bands | Kind::Candle | Kind::Extremum => candles,
         Kind::Volume => candles
             .iter()
             .map(|&[_, high, low, close]| [high, low, close, 100.0 * (change() + 2.0)])
@@ -307,9 +308,11 @@ fn draw_case(draw: &mut Draw, class: Class) -> Case {
         1 => draw.within(58, 82),
         _ => draw.within(90, 220),
     };
+    // The bands of the MESA average need a period above its warm-up of 33 bars.
+    let longest = if class.kind == Kind::Bands { 40 } else { 9 };
     let mut case = Case {
         class,
-        periods: [(); 3].map(|()| draw.within(2, 9)),
+        periods: [longest, 9, 9].map(|most| draw.within(2, most)),
         bars: draw_bars(draw, class.kind, bars),
         steps: Vec::new(),
     };
@@ -378,6 +381,12 @@ fn fixed(class: Class) -> Vec<Case> {
     if class.kind == Kind::Extremum {
         return long_zeros(class);
     }
+    // The first chunk of the bands ends after the warm-up of the MESA average and
+    // before that of the deviation.
+    let (period, first): (usize, &[Step]) = match class.kind {
+        Kind::Bands => (40, &[Step::Chunk(36), Step::Chunk(164)]),
+        _ => (4, &[Step::Chunk(200)]),
+    };
     let mut cases = Vec::new();
     // The three stars have a sum that begins at bar 0 and one that begins at bar 2.
     for place in [1, 2, 8] {
@@ -395,9 +404,9 @@ fn fixed(class: Class) -> Vec<Case> {
             bars[place][inputs].fill(value);
             cases.push(Case {
                 class,
-                periods: [4, 3, 3],
+                periods: [period, 3, 3],
                 bars,
-                steps: vec![Step::Chunk(200), Step::Ticks(3), Step::Chunk(0)],
+                steps: [first, &[Step::Ticks(3), Step::Chunk(0)]].concat(),
             });
         }
     }
