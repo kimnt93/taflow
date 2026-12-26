@@ -57,3 +57,62 @@ fn the_order_of_the_periods_does_not_matter() {
         assert_eq!(history(periods), sorted, "{periods:?}");
     }
 }
+
+/// The history on every split into two chunks and bar by bar, which must agree.
+fn on_every_way(bars: &[[f64; 3]], [first, second, third]: [usize; 3]) -> Vec<f64> {
+    let [high, low, close] = [0, 1, 2].map(|column| {
+        let prices = bars.iter().map(|bar| bar[column]);
+        prices.collect::<Vec<_>>()
+    });
+    let mut state = UltimateOscillator::new(first, second, third).unwrap();
+    let ticked: Vec<f64> = (0..bars.len())
+        .map(|bar| state.append(high[bar], low[bar], close[bar]))
+        .map(|value| value.unwrap_or(f64::NAN))
+        .collect();
+    for cut in 0..=bars.len() {
+        state.reset();
+        let mut history = Vec::new();
+        for part in [0..cut, cut..bars.len()] {
+            let (high, low, close) = (&high[part.clone()], &low[part.clone()], &close[part]);
+            state
+                .extend_slices_into(high, low, close, &mut history)
+                .unwrap();
+        }
+        let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&history), bits(&ticked), "a cut at {cut}");
+        assert_eq!(
+            state.value().unwrap_or(f64::NAN).to_bits(),
+            bits(&ticked)[bars.len() - 1]
+        );
+    }
+    ticked
+}
+
+/// The sliding sums of a still window keep a rounding error, here 2.8e-17, which
+/// TA-Lib 0.7.1 takes as zero, for each of the three sums on its own.
+#[test]
+fn a_rounding_error_of_the_sums_is_not_a_range() {
+    let bars = [0.1, 0.2, 0.4, 0.4, 0.4].map(|price| [price; 3]);
+    let still = on_every_way(&bars, [2, 2, 2]);
+    assert_eq!(still[2..], [100.0, 100.0, 0.0]);
+    for (periods, wanted) in [([2, 2, 3], 100.0 / 7.0), ([2, 3, 3], 300.0 / 7.0)] {
+        let history = on_every_way(&bars, periods);
+        assert!(
+            (history[4] - wanted).abs() < 1e-12,
+            "{periods:?}: {history:?}"
+        );
+    }
+    // An error of -1.4e-14 is over the limit, and TA-Lib divides by it.
+    let bars = [95.5, 16.8, 41.5, 158.0, 158.0, 158.0].map(|price| [price; 3]);
+    assert_eq!(on_every_way(&bars, [2, 2, 2])[5], 100.0);
+}
+
+/// TA-Lib 0.7.1 takes a range as zero when it lies strictly between -1e-14 and 1e-14.
+#[test]
+fn the_least_range_is_that_of_talib() {
+    let below = f64::from_bits(1e-14_f64.to_bits() - 1);
+    for (range, wanted) in [(below, 0.0), (1e-14, 100.0)] {
+        let history = on_every_way(&[[0.0; 3], [range, 0.0, range]], [1, 1, 1]);
+        assert_eq!(history[1], wanted, "a range of {range:e}");
+    }
+}
