@@ -377,6 +377,32 @@ fn a_variance_above_the_error_of_the_mean_is_real() {
     assert_relative_eq!(volatility.unwrap(), 18.0_f64.sqrt() * f64::EPSILON);
 }
 
+/// Two still bars are at most twice their error apart: 8 epsilon for a level and
+/// for a P&L without finer digits.
+#[test]
+fn a_move_beyond_the_errors_of_two_bars_is_real() {
+    let initial_capital = 1.0;
+    let step = |epsilons: f64, from: usize, to: usize| -> Vec<f64> {
+        let size = epsilons * f64::EPSILON;
+        let in_it = |bar| (from..to).contains(&bar);
+        (0..50)
+            .map(|bar| if in_it(bar) { size } else { 0.0 })
+            .collect()
+    };
+    for (epsilons, is_real) in [(7.0, false), (9.0, true)] {
+        let levels: Vec<f64> = step(epsilons, 25, 50).iter().map(|x| 1.0 + x).collect();
+        let pnl = step(epsilons, 25, 26);
+        for (kind, values) in [
+            (MetricInputKind::Equity, levels),
+            (MetricInputKind::PeriodPnl { initial_capital }, pnl),
+        ] {
+            let (ratio, volatility) = ratio_and_volatility(kind, &values);
+            assert_eq!(ratio.is_some(), is_real, "{epsilons} {kind:?}");
+            assert_eq!(volatility.unwrap() > 0.0, is_real, "{epsilons} {kind:?}");
+        }
+    }
+}
+
 /// A risk-free rate is taken off, which rounds. The returns are still as given.
 #[test]
 fn a_small_spread_of_returns_as_given_is_real() {

@@ -69,7 +69,7 @@ fn one_bar_of_a_still_excess_that_moves_is_real() {
 /// The rounding of a bar that grows a lot is larger than that of the others.
 #[test]
 fn a_still_excess_over_one_large_move_has_no_deviation() {
-    for (large, place) in [(40.0, 3), (2.7, 250), (900.0, 499)] {
+    for (large, place) in [(40.0, 3), (2.7, 250), (900.0, 499), (900.0, 301)] {
         let mut steps: Vec<f64> = (0..500).map(|bar| f64::from(bar % 7) / 128.0).collect();
         steps[place] = large;
         let still = vec![1.0 / 64.0; steps.len()];
@@ -204,5 +204,60 @@ fn the_error_of_each_side_is_from_its_own_growth() {
         primary[3] = epsilons * f64::EPSILON;
         let (error, _) = error_and_ratio(Some(capital), &primary, &benchmark);
         assert_eq!(error.unwrap() > 0.0, is_real, "{epsilons}");
+    }
+}
+
+/// What was there before a reset neither ends a still excess nor gives a bar a
+/// larger error.
+#[test]
+fn a_reset_forgets_the_growths_and_the_errors() {
+    let capital = 1.0e9;
+    let benchmark = vec![0.0; 40];
+    let answer = |error: &mut TrackingError, primary: &[f64]| {
+        error
+            .from_pnl(primary, &benchmark[..primary.len()], capital, capital)
+            .unwrap();
+        error.value().unwrap()
+    };
+    // A growth of 0.1% on each bar, and `more` of the capital on one.
+    let growth = |more: f64| -> Vec<f64> {
+        let mut level = capital;
+        let mut next = |bar| {
+            let pnl = level * (0.001 + if bar == 20 { more } else { 0.0 });
+            level += pnl;
+            pnl
+        };
+        (0..40).map(&mut next).collect()
+    };
+    for (more, is_real) in [(0.0, false), (1.0e-13, true)] {
+        let mut new = TrackingError::new(1.0, false, NanPolicy::Omit).unwrap();
+        let mut old = new.clone();
+        let wanted = answer(&mut new, &growth(more));
+        assert_eq!(wanted > 0.0, is_real);
+        // An excess of 1, and a capital that falls to a part of 1e-9.
+        answer(&mut old, &[1.0e9, -1_999_999_998.0, 0.5, 0.5]);
+        old.reset();
+        assert_eq!(answer(&mut old, &growth(more)), wanted);
+        assert_eq!(format!("{old:?}"), format!("{new:?}"));
+    }
+}
+
+/// Two still bars are at most twice their error apart: 16 epsilon for equity.
+#[test]
+fn a_move_beyond_the_errors_of_two_pairs_is_real() {
+    let levels = |epsilons: f64| -> Vec<f64> {
+        let level = |bar| {
+            if bar > 25 {
+                1.0 + epsilons * f64::EPSILON
+            } else {
+                1.0
+            }
+        };
+        (0..=50).map(level).collect()
+    };
+    for (epsilons, is_real) in [(15.0, false), (18.0, true)] {
+        let (error, ratio) = error_and_ratio(None, &levels(epsilons), &levels(0.0));
+        assert_eq!(error.unwrap() > 0.0, is_real, "{epsilons}");
+        assert_eq!(ratio.is_some(), is_real, "{epsilons}");
     }
 }
