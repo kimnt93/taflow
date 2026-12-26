@@ -31,7 +31,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
     - An open near the body before is enough: 100 or -100, before 0.
   - `CandleThreeStarsInSouth`: the second candle opens above the first close, and its low is between the first low and the first close: 100, before 0. With a lower low: 0, before 100.
   - `CandleThreeWhiteSoldiers`: the averages for near and far end before their candle: 100, before 0, or 0, before 100.
-  - `CandleStickSandwich` and `CandleThreeStarsInSouth`: a series in chunks gives the same signals as at once, also after a NaN or a huge price.
   - `IntradayMomentumIndex`: a window without any move gives NaN, before 50.
   - `MoneyFlowIndex`: a window with a money flow below 1 gives 0, before 100 without any flow.
   - `MoneyFlowIndex` with prices or volumes below zero: a falling price is a negative flow. Prices -1, -2 and -3 with volume 10 and period 2 give 0, before 100.
