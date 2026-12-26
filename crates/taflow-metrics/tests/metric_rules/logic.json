@@ -1,0 +1,284 @@
+{
+  "covered": [
+    "../../src/input/input_check.rs",
+    "../../src/input/metric_input_state.rs",
+    "../../src/input/paired_metric_input_state.rs",
+    "../../src/metric_pipeline.rs",
+    "../../src/metrics/alpha.rs",
+    "../../src/metrics/annualized_volatility.rs",
+    "../../src/metrics/average_drawdown.rs",
+    "../../src/metrics/beta.rs",
+    "../../src/metrics/coefficient_of_determination.rs",
+    "../../src/metrics/common_sense_ratio.rs",
+    "../../src/metrics/composite_profitability_consistency_index.rs",
+    "../../src/metrics/conditional_drawdown_at_risk.rs",
+    "../../src/metrics/deflated_sharpe_ratio.rs",
+    "../../src/metrics/effective_number_of_bets.rs",
+    "../../src/metrics/expectancy.rs",
+    "../../src/metrics/exposure.rs",
+    "../../src/metrics/information_ratio.rs",
+    "../../src/metrics/kelly_criterion.rs",
+    "../../src/metrics/longest_losing_streak.rs",
+    "../../src/metrics/longest_winning_streak.rs",
+    "../../src/metrics/maximum_drawdown_duration.rs",
+    "../../src/metrics/modified_sharpe_ratio.rs",
+    "../../src/metrics/pain_index.rs",
+    "../../src/metrics/pain_ratio.rs",
+    "../../src/metrics/payoff_ratio.rs",
+    "../../src/metrics/probabilistic_sharpe_ratio.rs",
+    "../../src/metrics/recovery_factor.rs",
+    "../../src/metrics/sharpe_ratio.rs",
+    "../../src/metrics/sortino_ratio.rs",
+    "../../src/metrics/stability_of_time_series.rs",
+    "../../src/metrics/system_quality_number.rs",
+    "../../src/metrics/tail_ratio.rs",
+    "../../src/metrics/tracking_error.rs",
+    "../../src/metrics/treynor_ratio.rs",
+    "../../src/metrics/ulcer_index.rs",
+    "../../src/metrics/ulcer_performance_index.rs",
+    "../../src/metrics/up_down_capture_ratio.rs"
+  ],
+  "compile": [
+    [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "taflow-metrics",
+      "--test",
+      "metric_rules",
+      "--no-run"
+    ]
+  ],
+  "tests": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "taflow-metrics",
+        "--no-fail-fast",
+        "--test",
+        "metric_rules",
+        "--"
+      ],
+      "results": "cargo",
+      "only": [
+        "{test}"
+      ],
+      "files": [
+        "main.rs",
+        "cases.rs",
+        "subjects.rs"
+      ],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF09-R1",
+      "rule": "`extend` on a metric and on `MetricPipeline` checks the whole input first, then applies it. For a metric this holds for `append` and each `from_*` too: after a refused call it is as if that call was never made.",
+      "source": "R13 in https://github.com/kimnt93/taflow/issues/21, Notes; `append` and `from_*` are added",
+      "allowed": "SharpeRatio with 2 returns, extend([.03, inf, .04]) refused: still 2 returns, and the ratio of these 2",
+      "refused": "the same call: 3 returns, as the .03 before the inf was taken",
+      "tests": [
+        "taf09_r1_a_metric_takes_an_input_whole_or_not_at_all"
+      ]
+    },
+    {
+      "id": "TAF09-R2",
+      "rule": "`extend` on a metric and on `MetricPipeline` checks the whole input first, then applies it. For a pipeline: when a metric of the crate refuses, no metric of the pipeline has changed; when one that a user wrote refuses and changes nothing itself, neither.",
+      "source": "R13 in https://github.com/kimnt93/taflow/issues/21, Notes; what holds for a metric of a user is added",
+      "allowed": "SharpeRatio(omit) and TailRatio(raise), from_returns([.01, NaN]) refused by the second: both have 0 returns",
+      "refused": "the same call: the SharpeRatio has 1 return",
+      "tests": [
+        "taf09_r2_a_pipeline_takes_an_input_whole_or_not_at_all"
+      ]
+    },
+    {
+      "id": "TAF09-R3",
+      "rule": "The same holds with `nan_policy=\"raise\"`.",
+      "source": "https://github.com/kimnt93/taflow/issues/21, Notes",
+      "allowed": "TotalReturn(raise) with 2 returns, extend([.03, NaN]) refused: 2 returns and their total",
+      "refused": "the same call: a total of 3 returns",
+      "tests": [
+        "taf09_r3_a_missing_value_with_raise_changes_nothing"
+      ]
+    },
+    {
+      "id": "TAF09-R4",
+      "rule": "A first `from_*` call that is refused leaves the domain open, for both sides of a pair and for a pipeline.",
+      "source": "added: R13 for the choice of the domain",
+      "allowed": "Beta: from_equity([1, 0], [1, 2]) refused, then from_returns([.1, .2], [.1, .3]) is taken",
+      "refused": "the same second call refused, as equity was already selected",
+      "tests": [
+        "taf09_r4_a_refused_first_input_leaves_the_domain_open"
+      ]
+    },
+    {
+      "id": "TAF09-R5",
+      "rule": "The error of a refused call is that of the first value that one `append` after another would refuse; in a pipeline, that of the first metric that refuses, in the order in which they were added.",
+      "source": "added: callers see the errors of before",
+      "allowed": "SharpeRatio(omit).from_returns([.1, NaN, -2, inf]): return at position 2, must be at least -1",
+      "refused": "the same call: the infinite value at position 3",
+      "tests": [
+        "taf09_r5_the_error_is_that_of_the_first_bad_value"
+      ]
+    },
+    {
+      "id": "TAF09-R6",
+      "rule": "On constant growth, `from_equity` and `from_returns` of `SharpeRatio` and the deflated and probabilistic ratios both give no value.",
+      "source": "R14 in https://github.com/kimnt93/taflow/issues/21, Notes",
+      "allowed": "SharpeRatio.from_equity of 100 * 1.01^k, k to 60: no value",
+      "refused": "the same equity: 1.7e15",
+      "tests": [
+        "taf09_r6_constant_growth_has_no_ratio_to_its_deviation"
+      ]
+    },
+    {
+      "id": "TAF09-R7",
+      "rule": "Each metric gives for an equity, or a P&L with its capital, the answer that it gives for the returns of it; on constant growth of one side or of both too.",
+      "source": "added: R14 for the other metrics that divide by a deviation",
+      "allowed": "Beta to a benchmark of 1% a day: no value from equity and none from returns",
+      "refused": "the same series: a number from equity and none from returns",
+      "tests": [
+        "taf09_r7_equity_gives_the_answer_of_its_returns"
+      ]
+    },
+    {
+      "id": "TAF09-R8",
+      "rule": "No result changes for accepted input with a real deviation: a spread above the rounding of the conversion, and any spread of returns as given, keep their result to the last bit.",
+      "source": "https://github.com/kimnt93/taflow/issues/21, Notes; the bits are added",
+      "allowed": "Beta of the returns [1e-18, 3e-18] to [2e-18, 1e-18]: -2",
+      "refused": "the same returns: no value, as their variance is below 1e-30",
+      "tests": [
+        "taf09_r8_a_real_deviation_keeps_its_result"
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF09-F1",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "        self.ensure_bound()?;\n        self.check(values)?;\n",
+      "replace": "        self.ensure_bound()?;\n",
+      "noticed_by": [
+        "TAF09-R1",
+        "TAF09-R3"
+      ]
+    },
+    {
+      "id": "TAF09-F2",
+      "file": "../../src/metrics/kelly_criterion.rs",
+      "find": "        self.input.check(values)?;\n",
+      "replace": "",
+      "noticed_by": [
+        "TAF09-R1"
+      ]
+    },
+    {
+      "id": "TAF09-F3",
+      "file": "../../src/metric_pipeline.rs",
+      "find": "        self.check_input(Some(kind), values)?;\n",
+      "replace": "",
+      "noticed_by": [
+        "TAF09-R2",
+        "TAF09-R4"
+      ]
+    },
+    {
+      "id": "TAF09-F4",
+      "file": "../../src/metric_pipeline.rs",
+      "find": "        self.check_input(None, values)?;\n",
+      "replace": "",
+      "noticed_by": [
+        "TAF09-R2"
+      ]
+    },
+    {
+      "id": "TAF09-F5",
+      "file": "../../src/metric_pipeline.rs",
+      "find": "for foreign in [true, false]",
+      "replace": "for foreign in [false, true]",
+      "noticed_by": [
+        "TAF09-R2"
+      ]
+    },
+    {
+      "id": "TAF09-F6",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "            $metric.input = before;\n",
+      "replace": "",
+      "noticed_by": [
+        "TAF09-R4"
+      ]
+    },
+    {
+      "id": "TAF09-F7",
+      "file": "../../src/input/paired_metric_input_state.rs",
+      "find": "        let mut primary = self.primary.clone();\n        primary.bind(primary_kind)?;\n        self.benchmark.bind(benchmark_kind)?;\n        self.primary = primary;\n",
+      "replace": "        self.primary.bind(primary_kind)?;\n        self.benchmark.bind(benchmark_kind)?;\n",
+      "noticed_by": [
+        "TAF09-R1"
+      ]
+    },
+    {
+      "id": "TAF09-F8",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "(value.is_nan() & omits_nan)",
+      "replace": "value.is_nan()",
+      "noticed_by": [
+        "TAF09-R3"
+      ]
+    },
+    {
+      "id": "TAF09-F9",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "            probe.append(value)?;\n",
+      "replace": "            if !value.is_nan() {\n                probe.append(value)?;\n            }\n",
+      "noticed_by": [
+        "TAF09-R5"
+      ]
+    },
+    {
+      "id": "TAF09-F10",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "MetricInputKind::Equity => 4.0 * growth,",
+      "replace": "MetricInputKind::Equity => 0.0,",
+      "noticed_by": [
+        "TAF09-R6",
+        "TAF09-R7"
+      ]
+    },
+    {
+      "id": "TAF09-F11",
+      "file": "../../src/metrics/beta.rs",
+      "find": "\n            || benchmark.is_rounding(benchmark_variance, benchmark_mean, 0.0)",
+      "replace": "",
+      "noticed_by": [
+        "TAF09-R7"
+      ]
+    },
+    {
+      "id": "TAF09-F12",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "            _ => return 0.0,\n        };\n        f64",
+      "replace": "            _ => 4.0 * growth,\n        };\n        f64",
+      "noticed_by": [
+        "TAF09-R8"
+      ]
+    },
+    {
+      "id": "TAF09-F13",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "f64::EPSILON * (wrong",
+      "replace": "1.0e-12 * (wrong",
+      "noticed_by": [
+        "TAF09-R8"
+      ]
+    }
+  ]
+}
