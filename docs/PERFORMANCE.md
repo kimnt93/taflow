@@ -21,11 +21,12 @@ Three properties are asserted on every verification run, for all 393 indicators:
 2. **Streaming matches batch, bitwise** — a 9,000-bar backfill followed by
    1,000 live `append` calls equals the one-shot result exactly.
 3. **Chunk invariance, bitwise** — feeding the same data in chunks of 1, 10, or
-   1000 produces identical output *and* identical internal state.
+   1000 produces identical output.
 
-Property 3 is the demanding one. It means a bulk fast path may not merely
-produce the right answer; it must leave the state exactly where a per-bar run
-would have left it. Every kernel below was written to that standard.
+Properties 2 and 3 are the demanding ones. The run compares outputs, not the inside
+of a state, but the next bars show a state that went wrong. So a bulk fast path may
+not merely produce the right answer; it must leave the state exactly where a per-bar
+run would have left it. Every kernel below was written to that standard.
 
 ## Boundary and memory
 
@@ -33,12 +34,13 @@ would have left it. Every kernel below was written to that standard.
 boxed floats — `extend` produced an array, Python called `.tolist()` on it,
 and `compute()` rebuilt an array from the list. Multi-output indicators were
 worse: they stored one Python tuple per bar and transposed with `zip(*)` on
-every `compute()`. Now every class keeps a `Vec<f64>` per output in Rust and
-`compute()` is a single memcpy. This removed a 3–12× overhead on ~55 classes;
+every `compute()`. Now every class keeps a `Vec` per output in Rust and
+`compute()` is one copy of each. This removed a 3–12× overhead on ~55 classes;
 SMA's end-to-end API time went from 10.6× its own kernel time to about 1.1×.
 
-**Bulk slice kernels.** `extend` no longer loops per bar through
-`Option<f64>`. Each family has a real slice kernel: a warm-up prologue with
+**Bulk slice kernels.** Many classes have a real slice kernel, so `extend` does not
+loop per bar through `Option<f64>`; the others step bar by bar in Rust. A kernel has a
+warm-up prologue with
 the branches, then a branch-free steady loop that indexes the input slice
 directly (the evicted element is just `inputs[i - period]`, so no ring buffer
 is touched inside the loop) and writes `NaN` in place for warm-up.
@@ -79,7 +81,7 @@ work.
 incrementally, matching the batch path's summation order exactly so the two
 stay bitwise equal.
 
-**Sorted-ring order statistics** for median, quantile, rank and winsorize — a
+**Sorted-ring order statistics** for median, quantile and winsorize — a
 FIFO ring paired with a sorted array maintained by binary-search insert and
 `copy_within`. Entropy and mode use incremental count maps instead of
 rebuilding a histogram per bar.
