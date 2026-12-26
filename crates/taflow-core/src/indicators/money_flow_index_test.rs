@@ -80,6 +80,25 @@ fn a_negative_price_keeps_the_side_of_its_flow() {
     }
 }
 
+/// A price below zero changes the order of the arithmetic, until a reset.
+#[test]
+fn a_reset_forgets_a_price_below_zero() {
+    let price = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 9.0];
+    let volume = [1.0, 7.0, 3.0, 6.0, 9.0, 5.0, 8.0, 2.0];
+    let run = |state: &mut MoneyFlowIndex| {
+        let mut bulk = Vec::new();
+        state
+            .extend_slices_into(&price, &price, &price, &volume, &mut bulk)
+            .unwrap();
+        bulk.iter().map(|value| value.to_bits()).collect::<Vec<_>>()
+    };
+    let mut used = MoneyFlowIndex::new(2).unwrap();
+    used.append(1.0, 1.0, 1.0, 1.0);
+    used.append(-2.0, -2.0, -2.0, 1.0);
+    used.reset();
+    assert_eq!(run(&mut used), run(&mut MoneyFlowIndex::new(2).unwrap()));
+}
+
 /// The history on every split into two chunks and bar by bar, which must agree.
 fn on_every_way(price: &[f64], volume: &[f64], period: usize) -> Vec<f64> {
     let mut state = MoneyFlowIndex::new(period).unwrap();
