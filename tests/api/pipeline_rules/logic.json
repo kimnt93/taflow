@@ -1,5 +1,5 @@
 {
-  "covered": ["../../../python/taflow/execution.py"],
+  "covered": ["../../../python/taflow/execution.py", "../../../python/taflow/session.py"],
   "prepare": [
     {
       "command": {"run": ["uv", "sync", "--locked", "--no-install-project"], "dir": "../../.."},
@@ -30,6 +30,13 @@
     },
     {
       "command": {"run": ["uv", "run", "--no-sync", "python", "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA", "tests/test_pipeline.py", "-k", "taf10_r5 or taf10_r6 or taf10_r7"], "dir": "../../.."},
+      "results": "pytest",
+      "only": ["-k", "{test}"],
+      "files": ["../../test_pipeline.py"],
+      "timeout": 1800
+    },
+    {
+      "command": {"run": ["uv", "run", "--no-sync", "python", "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA", "tests/test_pipeline.py", "-k", "taf15_r5 or taf15_r6 or taf15_r7"], "dir": "../../.."},
       "results": "pytest",
       "only": ["-k", "{test}"],
       "files": ["../../test_pipeline.py"],
@@ -92,6 +99,30 @@
       "allowed": "SMA(2) with skip_nan of SMA(3) of [1, 2, 3, 4, 5]: [NaN, NaN, NaN, 2.5, 3.5]",
       "refused": "the same graph: NaN on every bar",
       "tests": ["test_taf10_r7_a_chained_node_recovers"]
+    },
+    {
+      "id": "TAF15-R5",
+      "rule": "TAPipeline.extend: ids as int64 or as datetime64[ns] that float64 would round stay exact. Session flags made in a pipeline are the same from extend, in one call or in several, as from append bar by bar, and equal session_flags; beside a missing id too.",
+      "source": "https://github.com/kimnt93/taflow/issues/27, TAPipeline.extend; the several calls and the missing id are written for this change",
+      "allowed": "the ids 10^18, 10^18 + 1, 10^18 + 1: 1, 1, 0",
+      "refused": "the same ids: 1, 0, 0, the two ids look like one",
+      "tests": ["test_taf15_r5_extend_keeps_the_ids_that_append_keeps"]
+    },
+    {
+      "id": "TAF15-R6",
+      "rule": "A column of numbers below 2^53, or of floats of any size, reaches the nodes and the outputs as the float64 of numpy, with the same type and the same bits.",
+      "source": "https://github.com/kimnt93/taflow/issues/27, Guards: what float64 holds does not change",
+      "allowed": "the integers 1, 2, 3: three times a np.float64",
+      "refused": "the same integers: three times a Python int",
+      "tests": ["test_taf15_r6_what_float64_holds_does_not_change"]
+    },
+    {
+      "id": "TAF15-R7",
+      "rule": "session_flags compares datetime64 and timedelta64 by their count, in each container.",
+      "source": "https://github.com/kimnt93/taflow/issues/27, session_flags",
+      "allowed": "two times in datetime64[ns] one nanosecond apart: true, true",
+      "refused": "the same times: true, false",
+      "tests": ["test_taf15_r7_sessions_a_nanosecond_apart_are_two"]
     }
   ],
   "faults": [
@@ -103,6 +134,11 @@
     {"id": "TAF10-F6", "file": "../../../python/taflow/execution.py", "find": "np.nan if value[index] is None else value[index]", "replace": "np.nan if value[index] is None else value[-1]", "noticed_by": ["TAF10-R4"]},
     {"id": "TAF10-F7", "file": "../../../python/taflow/execution.py", "find": "        elif id(node) not in seen:\n", "replace": "        elif id(node) not in seen or isinstance(node, _Indicator):\n", "noticed_by": ["TAF10-R3", "TAF10-R4"]},
     {"id": "TAF10-F8", "file": "../../../python/taflow/execution.py", "find": "        if length:\n            for name, node", "replace": "        if not length:\n            for name, node", "noticed_by": ["TAF10-R5"]},
-    {"id": "TAF10-F9", "file": "../../../python/taflow/execution.py", "find": "                        raise _raw_tuple(name, len(value)) from None\n", "replace": "                        raise\n", "noticed_by": ["TAF10-R5"]}
+    {"id": "TAF10-F9", "file": "../../../python/taflow/execution.py", "find": "                        raise _raw_tuple(name, len(value)) from None\n", "replace": "                        raise\n", "noticed_by": ["TAF10-R5"]},
+    {"id": "TAF15-F6", "file": "../../../python/taflow/execution.py", "find": "_column(values) for name", "replace": "as_float64_series(values) for name", "noticed_by": ["TAF15-R5"]},
+    {"id": "TAF15-F7", "file": "../../../python/taflow/execution.py", "find": "return integers if is_rounded else floats", "replace": "return integers if is_rounded else column", "noticed_by": ["TAF15-R5"]},
+    {"id": "TAF15-F8", "file": "../../../python/taflow/execution.py", "find": "    if not (np.abs(column) >= _ROUNDED_FROM).any():\n        return column\n", "replace": "", "noticed_by": ["TAF15-R6"]},
+    {"id": "TAF15-F9", "file": "../../../python/taflow/execution.py", "find": "        integers[bar] = np.nan\n", "replace": "        integers[bar] = 0\n", "noticed_by": ["TAF15-R5"]},
+    {"id": "TAF15-F10", "file": "../../../python/taflow/session.py", "find": "    whole = _whole_numbers(session_id)\n", "replace": "    whole = None\n", "noticed_by": ["TAF15-R7"]}
   ]
 }

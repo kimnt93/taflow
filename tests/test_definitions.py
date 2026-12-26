@@ -21,6 +21,7 @@ from typing import Any, Callable, NamedTuple
 import numpy as np
 import pandas as pd
 import polars as pl
+import pyarrow as pa
 import pytest
 import taflow
 import taflow.metrics
@@ -427,6 +428,31 @@ def test_integer_sessions_are_compared_exactly(ids: Any) -> None:
 )
 def test_other_sessions_are_compared_as_before(ids: Any, expected: list) -> None:
     assert SessionFlags(ids).tolist() == expected
+
+
+DATES = pd.Series(np.array([LARGE, LARGE + 1, LARGE + 1]).view("M8[ns]"))
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        DATES.dt.tz_localize("UTC"),
+        # In New York the same three times have other digits, not another order.
+        DATES.dt.tz_localize("UTC").dt.tz_convert("America/New_York"),
+        DATES.astype("timestamp[ns][pyarrow]"),
+        pd.Series([LARGE, LARGE + 1, LARGE + 1]).astype("category"),
+        pa.array([LARGE, LARGE + 1, LARGE + 1]),
+        pa.array(DATES),
+    ],
+    ids=["UTC", "New York", "pandas of pyarrow", "category", "pyarrow", "dates"],
+)
+def test_sessions_of_every_column_are_compared_exactly(ids: Any) -> None:
+    assert SessionFlags(ids).tolist() == [True, True, False]
+
+
+def test_a_null_of_pyarrow_rounds_no_other_session() -> None:
+    ids = pa.array([LARGE, LARGE + 1, LARGE + 1, None, None])
+    assert SessionFlags(ids).tolist() == [True, True, False, True, True]
 
 
 # FairValueGap

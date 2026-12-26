@@ -114,6 +114,13 @@ fn array_changes<T: Element + Clone + PartialEq>(
     Ok(session_changes(ids.as_slice()?))
 }
 
+/// Flags of an array of datetime64 or timedelta64, compared by their counts.
+fn count_changes(array: &Bound<'_, PyUntypedArray>) -> PyResult<Vec<bool>> {
+    let int64 = numpy::dtype::<i64>(array.py());
+    let counts = array.call_method1(intern!(array.py(), "astype"), (int64,))?;
+    array_changes::<i64>(counts.cast()?)
+}
+
 /// Identifiers as float64: numpy converts the others, or refuses them.
 fn as_float64<'py>(ids: &Bound<'py, PyAny>) -> PyResult<AlignedArray1<'py, f64>> {
     static AS_ARRAY: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
@@ -168,8 +175,8 @@ fn object_changes(array: &Bound<'_, PyUntypedArray>) -> PyResult<Option<Vec<bool
 /// Build causal session-boundary flags from numeric session identifiers.
 ///
 /// Takes an array, a list or a tuple. Integers are compared as they are, whatever their
-/// type; what numpy can only convert is compared as float64. With `refuse_rounded`,
-/// float64 values that may be rounded integers give `None`.
+/// type, and dates as their counts; what numpy can only convert is compared as float64.
+/// With `refuse_rounded`, float64 values that may be rounded integers give `None`.
 #[pyfunction]
 #[pyo3(signature = (session_id, refuse_rounded=false))]
 pub fn session_flags_array<'py>(
@@ -191,6 +198,7 @@ pub fn session_flags_array<'py>(
             (b'u', 1) => Some(array_changes::<u8>(array)?),
             (b'f', 4) => Some(array_changes::<f32>(array)?),
             (b'b', _) => Some(array_changes::<bool>(array)?),
+            (b'm' | b'M', _) => Some(count_changes(array)?),
             (b'O', _) => object_changes(array)?,
             _ => None,
         }
