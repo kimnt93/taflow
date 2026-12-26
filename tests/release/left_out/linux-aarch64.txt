@@ -1,0 +1,19 @@
+# Left out of the release run on linux-aarch64: comparisons with TA-Lib, whose
+# results have other last digits on ARM than on x86-64. TAFlow gives the same
+# bits on both.
+# The outputs of all these classes are compared there with those of 0.1.2.
+tests/accumulation_distribution_test.py::test_accumulation_distribution_matches_talib_matrix_and_lifecycle
+tests/average_true_range_test.py::test_average_true_range_matches_talib_and_lifecycle[14]
+tests/average_true_range_test.py::test_average_true_range_matches_talib_and_lifecycle[30]
+tests/differential/test_differential.py::test_indicator_equals_talib[BollingerBands]
+tests/differential/test_differential.py::test_indicator_equals_talib[RollingCorrelation]
+tests/differential/test_differential.py::test_indicator_equals_talib[RollingStandardDeviation]
+tests/differential/test_differential.py::test_indicator_equals_talib[HilbertTransformDominantCyclePhase]
+tests/differential/test_differential.py::test_indicator_equals_talib[HilbertTransformSineWave]
+tests/differential/test_differential.py::test_known_failure_still_fails[BollingerBands talib quiet]
+tests/differential/test_differential.py::test_known_failure_still_fails[MovingAverageConvergenceDivergenceExtended talib long1]
+tests/differential/test_differential.py::test_known_failure_still_fails[StochasticRelativeStrengthIndex talib long]
+tests/hilbert_transform_dominant_cycle_period_test.py::test_hilbert_transform_dominant_cycle_period_matches_talib_and_lifecycle
+tests/hilbert_transform_phasor_test.py::test_hilbert_transform_phasor_matches_talib_and_lifecycle
+tests/normalized_average_true_range_test.py::test_normalized_average_true_range_matches_talib_and_lifecycle[14]
+tests/normalized_average_true_range_test.py::test_normalized_average_true_range_matches_talib_and_lifecycle[30]

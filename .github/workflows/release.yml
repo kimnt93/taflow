@@ -1,0 +1,416 @@
+# docs/RELEASING.md explains a release. tests/release holds the checks that this
+# file calls, and tests/release/test_workflow.py holds the rules of this file.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # These two build and test everything, and publish nothing.
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tests/release/**
+      - pyproject.toml
+      - Cargo.toml
+      - Cargo.lock
+      - uv.lock
+      - LICENSE
+      - crates/*/Cargo.toml
+      - crates/*/LICENSE
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: "1.98.1"
+  UV_VERSION: "0.13.17"
+  # The files of the repository are UTF-8, also on Windows.
+  PYTHONUTF8: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Versions and approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to read the environment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the versions
+        run: python3 tests/release/release_checks.py versions
+      - name: Compare the tag with the versions
+        if: github.event_name == 'push'
+        run: python3 tests/release/release_checks.py versions --tag "$TAG"
+        env:
+          TAG: ${{ github.ref_name }}
+      - name: Ask whether a release waits for an approval
+        if: github.event_name == 'push'
+        run: python3 tests/release/release_checks.py environment
+        env: &github
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Say whether a release would wait for an approval
+        if: github.event_name != 'push'
+        run: python3 tests/release/release_checks.py environment --report
+        env: *github
+
+  wheel:
+    name: Wheel ${{ matrix.target }}
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            runner: ubuntu-24.04
+            container: quay.io/pypa/manylinux_2_28_x86_64:2026.12.26-1@sha256:277f0f39fe27975b3e40beaab66f459089f574bd0429b84baa319052a9fada8a
+            compatibility: manylinux_2_28
+            rust-host: x86_64-unknown-linux-gnu
+            rustup-sha256: dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+          - target: linux-aarch64
+            runner: ubuntu-24.04-arm
+            container: quay.io/pypa/manylinux_2_28_aarch64:2026.12.26-1@sha256:26d6f1dc5123defd732bff3c3684b6b641176f73f1fedd14bf232193169de671
+            compatibility: manylinux_2_28
+            rust-host: aarch64-unknown-linux-gnu
+            rustup-sha256: 62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125
+          - target: musl-x86_64
+            runner: ubuntu-24.04
+            container: &musl quay.io/pypa/musllinux_1_2_x86_64:2026.12.26-1@sha256:5fdd4aec2d1a380ca260a4de3be54caefd5630548d7c1cf1fdeec3d9226d9d7e
+            compatibility: musllinux_1_2
+            rust-host: x86_64-unknown-linux-musl
+            rustup-sha256: a397e77f0ad7c5238e11a33ac1b3dfe93afe226fe58eea5193b137046c9e1fce
+          - target: macos-arm64
+            runner: macos-15
+            compatibility: pypi
+          - target: macos-x86_64
+            runner: macos-15-intel
+            compatibility: pypi
+          - target: windows-x86_64
+            runner: windows-2025
+            compatibility: pypi
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The images of the containers bring uv.
+      - &uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: ${{ !matrix.container }}
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - name: Install rustup in the container
+        if: matrix.container
+        run: |
+          curl -sSfL -o rustup-init \
+            "https://static.rust-lang.org/rustup/archive/1.29.4/$RUST_HOST/rustup-init"
+          echo "$RUSTUP_SHA256  rustup-init" | sha256sum -c -
+          chmod +x rustup-init
+          ./rustup-init -y --no-modify-path --profile minimal --default-toolchain none
+          rm rustup-init
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        env:
+          RUST_HOST: ${{ matrix.rust-host }}
+          RUSTUP_SHA256: ${{ matrix.rustup-sha256 }}
+      - &rust
+        name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Build
+        run: |
+          uv sync --locked --no-default-groups --group build --no-install-project --python 3.13
+          uv run --no-sync maturin build --release --locked \
+            --compatibility "$COMPATIBILITY" --out dist
+        env:
+          COMPATIBILITY: ${{ matrix.compatibility }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+          overwrite: true
+
+  source-package:
+    name: Source package
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *uv
+      - *rust
+      - name: Build
+        run: |
+          uv sync --locked --no-default-groups --group build --no-install-project --python 3.13
+          uv run --no-sync maturin sdist --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-source
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          overwrite: true
+
+  test:
+    name: Test ${{ matrix.target }}
+    needs: [wheel, source-package]
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            runner: ubuntu-24.04
+          - target: linux-aarch64
+            runner: ubuntu-24.04-arm
+            left_out: tests/release/left_out/linux-aarch64.txt
+          - target: musl-x86_64
+            runner: ubuntu-24.04
+            container: *musl
+            without: &numba numba llvmlite
+          - target: macos-arm64
+            runner: macos-15
+            left_out: tests/release/left_out/macos-arm64.txt
+          - target: macos-x86_64
+            runner: macos-15-intel
+            without: *numba
+          - target: windows-x86_64
+            runner: windows-2025
+          - target: source
+            runner: ubuntu-24.04
+    steps:
+      # Windows would change the line ends of the files that the tests read.
+      - name: Keep the line ends
+        run: git config --global core.autocrlf false
+      - *checkout
+      - *uv
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built-${{ matrix.target }}
+          path: dist
+      # The runner has another Rust, and a user of the source package needs one.
+      - name: Install Rust
+        if: matrix.target == 'source'
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      # A user has only this file and what it asks for.
+      - name: Install it alone and try it
+        run: |
+          uv export --locked --only-group build --no-hashes --output-file build.txt --quiet
+          uv venv --python 3.13 alone
+          uv pip install --python alone --build-constraints build.txt dist/*
+          uv run --no-project --python alone python tests/release/try_package.py
+      # numba has no wheel for musl and for macOS on Intel. No test is left out for it:
+      # smartmoneyconcepts names it and does not use it, pandas-ta-classic does without.
+      - name: Install the locked development dependencies, then the package
+        run: |
+          leave_out=()
+          for package in $WITHOUT; do leave_out+=(--no-install-package "$package"); done
+          uv sync --locked --no-install-project --python 3.13 "${leave_out[@]}"
+          uv pip install --no-deps --build-constraints build.txt dist/*
+        env:
+          WITHOUT: ${{ matrix.without }}
+      # The job Rust of ci.yml compares the public Rust interface: it has the tools.
+      # The list of an ARM target says why these tests are left out.
+      - name: Test
+        run: |
+          uv run --no-sync python tests/release/try_package.py
+          uv run --no-sync python -m pytest -q -rs --deselect \
+            tests/api/test_rust_interface.py::test_the_crate_keeps_the_public_interface \
+            -p left_out ${LEFT_OUT:+--left-out "$LEFT_OUT"}
+        env:
+          LEFT_OUT: ${{ matrix.left_out }}
+          PYTHONPATH: tests/release
+      - name: Write down what was tested
+        run: |
+          uv run --no-project --python alone python tests/release/release_checks.py \
+            record --to "tested/$TARGET.txt" dist/*
+        env:
+          TARGET: ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-${{ matrix.target }}
+          path: tested
+          if-no-files-found: error
+          overwrite: true
+
+  crates:
+    name: Crates
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *rust
+      - name: Try the upload
+        run: cargo publish --dry-run --locked -p taflow -p taflow-metrics
+      - name: Package
+        run: |
+          cargo package --locked --no-verify -p taflow -p taflow-metrics
+          mkdir dist
+          cp target/package/*.crate dist/
+      - name: Test the packages outside the repository
+        run: |
+          mkdir "$RUNNER_TEMP/crates"
+          for crate in dist/*.crate; do tar xzf "$crate" -C "$RUNNER_TEMP/crates"; done
+          for folder in "$RUNNER_TEMP"/crates/*/; do
+            cmp LICENSE "$folder/LICENSE"
+            cargo test --locked --manifest-path "$folder/Cargo.toml"
+          done
+      - name: Write down what was tested
+        run: python3 tests/release/release_checks.py record --to tested/crates.txt dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-crates
+          path: dist
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-crates
+          path: tested
+          if-no-files-found: error
+          overwrite: true
+
+  collect:
+    name: Files of the release
+    needs: [check, wheel, source-package, test, crates]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to read the environment
+    outputs:
+      sums: ${{ steps.collect.outputs.sums }}
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: built-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tested-*
+          path: tested
+          merge-multiple: true
+      - name: Compare every file with the one that was tested
+        id: collect
+        run: python3 tests/release/release_checks.py collect --files dist --records tested
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+          overwrite: true
+      # Again, because an hour can have passed since the first job.
+      - name: Ask whether the release waits for an approval
+        if: github.event_name == 'push'
+        run: python3 tests/release/release_checks.py environment
+        env: *github
+
+  pypi:
+    name: PyPI
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: &all [check, wheel, source-package, test, crates, collect]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # trusted publishing
+    steps:
+      - *checkout
+      - &release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Compare the files with those that were tested
+        run: |
+          rm dist/*.crate
+          python3 tests/release/release_checks.py compare --only .whl .tar.gz --files dist/*
+        env: &sums
+          SUMS: ${{ needs.collect.outputs.sums }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist
+          # A second run after a half-finished upload sends only what is missing.
+          skip-existing: true
+          # They would go to the public log of Sigstore, too.
+          attestations: false
+
+  crates-io:
+    name: crates.io
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: *all
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # trusted publishing
+    steps:
+      - *checkout
+      - *rust
+      - name: Find the crates that wait for this version
+        id: crates
+        run: python3 tests/release/release_checks.py crates
+      # cargo packs a crate again for the upload. The same source and the same cargo
+      # give the same file, and this proves it.
+      - name: Compare the packages with those that were tested
+        if: steps.crates.outputs.upload
+        run: |
+          cargo package --locked --no-verify -p taflow -p taflow-metrics
+          python3 tests/release/release_checks.py compare --only .crate --files target/package/*.crate
+        env: *sums
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: steps.crates.outputs.upload
+      # --no-verify: no build script of a dependency runs beside the token.
+      - name: Publish
+        if: steps.crates.outputs.upload
+        run: |
+          for crate in $CRATES; do
+            cargo publish --locked --no-verify -p "$crate"
+          done
+        env:
+          CRATES: ${{ steps.crates.outputs.upload }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  github-release:
+    name: GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: *all
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write # the release and its files
+    steps:
+      - *checkout
+      - *release
+      - name: Compare the files with those that were tested
+        run: python3 tests/release/release_checks.py compare --files dist/*
+        env: *sums
+      - name: Publish
+        run: python3 tests/release/release_checks.py github-release --tag "$TAG" dist/*
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
