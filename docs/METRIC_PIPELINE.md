@@ -74,7 +74,7 @@ the crate, whatever the order of `add`.
 
 An empty input constructs streaming state. `append`, `extend`, and `reset`
 return the same Python adapter. `value` and `compute` return an ordered
-`dict[str, float | None]`. `len(pipeline)` is the number of usable normalized
+`dict[str, float | int | None]`. `len(pipeline)` is the number of usable normalized
 returns. The first equity level establishes a baseline and is not counted as a
 return.
 
@@ -119,10 +119,13 @@ the pipeline will not guess or reinterpret inputs.
 
 ## Performance model
 
-Bulk `extend` releases the GIL and performs conversion plus fan-out in one
-native loop. Most metrics keep a few numbers, whatever the length of the series. These keep every
+Bulk `extend` converts and checks the input once, and then calls `extend` of each
+metric, which releases the GIL. It takes about as long as the metrics one by one: with
+four metrics and 2,000,000 returns, 35 ms both ways. Use it for one input, one set of
+names and one result, not for speed.
+
+Most metrics keep a few numbers, whatever the length of the series. These keep every
 observation: `HistoricalValueAtRisk`, `HistoricalExpectedShortfall`, `TailRatio`,
 `CommonSenseRatio` and `EntropicValueAtRisk`. `ConditionalDrawdownAtRisk` keeps one
-number for each drawdown. For one metric, the
-standalone class remains the simpler API; the pipeline is intended for several
-metrics sharing one input conversion and one native boundary crossing.
+number for each drawdown. For one metric, the standalone class remains the simpler
+API.
