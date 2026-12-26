@@ -155,7 +155,8 @@ same data reproduces the original result.
 ## Accepted data
 
 NumPy arrays, Python lists, pandas Series, Polars Series, and Arrow arrays are
-accepted. Data is converted to contiguous `float64` once per `extend` call.
+accepted, but no Arrow array of booleans. Numbers are converted to contiguous
+`float64` once per `extend` call.
 
 ```python
 import numpy as np

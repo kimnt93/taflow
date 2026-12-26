@@ -10,7 +10,9 @@ The docs check runs the examples on this page, except the adapter stub.
 ## Input: pass what you have
 
 Every indicator accepts NumPy arrays, Python lists, pandas Series, Polars
-Series, and Arrow arrays interchangeably:
+Series, and Arrow arrays of numbers interchangeably. An input of booleans, such as
+`anchor` or `condition`, takes all of these but an Arrow array: pass
+`flags.to_numpy(zero_copy_only=False)`.
 
 ```python
 import numpy as np, pandas as pd, polars as pl, pyarrow as pa
@@ -157,13 +159,17 @@ assert flags.sum() == frame["date"].nunique()
 _, high, low = Sessions().extend(new_session=flags, high=frame["high"], low=frame["low"]).compute()
 ```
 
-- An identifier is a number, or a date of a pandas or Polars column or of a NumPy
-  `datetime64` array. Text and a list of `datetime.date` raise an error: number them
-  first, such as with `pd.factorize(names)[0]`.
-- Integers are compared exactly, also those above 2^53. Other numbers are compared as
-  `float64`.
-- A missing identifier (`None`, NaN or a null) differs from every other one, also from
-  another missing one. `NaT` counts as one identifier of its own.
+- An identifier is a number or a date. Dates can stand in a `datetime64` column of
+  pandas, a date or datetime column of Polars, an Arrow array, or a NumPy
+  `datetime64` array.
+- `datetime.date` objects raise an error, in a list and in a pandas column such as
+  `frame["time"].dt.date`: use `frame["time"].dt.normalize()`. Text that is not a
+  number raises one too: use `pd.factorize(names)[0]`.
+- Integers are compared exactly, also those above 2^53, but not in a list that also
+  holds a `float`. Other numbers are compared as `float64`.
+- A missing number (`None`, NaN or a null) differs from every other identifier, also
+  from another missing one. Missing dates that follow each other count as one
+  identifier: `NaT`, and a null in a date column of Polars or an Arrow array.
 - Integers beside a missing one are exact in a list, a NumPy array, and a pandas or
   Polars column of 64-bit integers. An Arrow array with a null, and a pandas category,
   are compared as `float64`, where 10^18 and 10^18 + 1 are equal.
