@@ -7,16 +7,8 @@ BreakOfStructureChangeOfCharacter | varies | any | default | 56:81bd52d1be | eac
 
 # Metrics: from_equity is not from_returns of the same series.
 AverageDrawdown.from_equity | equity | recovery | * | 2:6b3184e3a1 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
-Beta.from_equity | equity | still-benchmark | * | 2:b31a8f8115 | a benchmark of constant growth: the rounding of the equity leaves a spread that is not zero
-CoefficientOfDetermination.from_equity | equity | gains losses still-benchmark | * | 6:130321347f | constant growth of one side: the rounding of the equity leaves a spread that is not zero
 ConditionalDrawdownAtRisk.from_equity | equity | recovery | other | 1:0a054ea536 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
-DeflatedSharpeRatio.from_equity | equity | gains losses | * | 6:6e650cf6df | constant growth: the rounding of the equity leaves a spread that is not zero
-InformationRatio.from_equity | equity | still-excess | * | 3:9ba485f13e | a constant excess: the rounding of the equity leaves a spread that is not zero
-MetricPipeline.from_equity | equity | gains losses | * | 6:d4499fcc12 | constant growth: the rounding of the equity leaves a spread that is not zero
 MetricPipeline.from_equity | equity | recovery | * | 1:99656bb1a4 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
-ProbabilisticSharpeRatio.from_equity | equity | gains losses | * | 6:6e650cf6df | constant growth: the rounding of the equity leaves a spread that is not zero
-SharpeRatio.from_equity | equity | gains losses | * | 6:e6844e88fc | constant growth: the rounding of the equity leaves a spread that is not zero
-TreynorRatio.from_equity | equity | gains losses still-benchmark | * | 9:d859d7c29b | constant growth of one side: the rounding of the equity leaves a spread that is not zero
 
 # Rule R5: another result than TA-Lib.
 BollingerBands | talib | quiet | together-2 average-3 average-7 average-8 raised | 266:4930a39272 | near-zero variance of a still window: the sliding sums round in another way
