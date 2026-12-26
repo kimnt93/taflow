@@ -1494,12 +1494,6 @@ def _windows(values, period: int):
         yield stop - 1, values[stop - period : stop]
 
 
-def _largest_fall(window) -> float:
-    """Return the largest (from - to) / from of any value to a later one."""
-    falls = (window[:, None] - window[None, :]) / window[:, None]
-    return float(np.triu(falls).max())
-
-
 def counts_since_true(condition, before_first: str):
     """Look back from each bar for the last true condition."""
     output = np.full(len(condition), np.nan)
@@ -1532,14 +1526,13 @@ def fixed_bin_levels(high, low, close, volume, anchor, bin_size, value_area=0.7)
     return tuple(outputs)
 
 
-def calmar_of_returns(equity, basis: str, timeperiod: int):
-    """Mean simple return of a bar over the largest fall of the window."""
-    output = np.full(len(equity), np.nan)
-    for bar, window in _windows(equity, timeperiod):
-        fall = _largest_fall(window)
-        mean = np.mean(window[1:] / window[:-1] - 1.0)
-        output[bar] = mean / fall if fall > 0.0 else 0.0
-    return output
+def wickra_calmar(equity, basis: str, timeperiod: int):
+    """Wickra CalmarRatio of the simple returns, one less than the equities."""
+    import wickra
+
+    returns = equity[1:] / equity[:-1] - 1.0
+    ratios = wickra.CalmarRatio(period=timeperiod - 1).batch(returns)
+    return np.append(np.nan, np.asarray(ratios, dtype=np.float64))
 
 
 def wickra_recovery(equity, basis: str, timeperiod: int):
@@ -1603,7 +1596,7 @@ def structures_of_swings(high, low, close, structure_from: str, swing_length: in
 NEW_DEFINITIONS = {
     "BarsSince": ({"before_first": "nan"}, counts_since_true),
     "SessionVolumeLevels": ({"bin_size": 0.5}, fixed_bin_levels),
-    "RollingCalmar": ({"basis": "fraction", "timeperiod": 20}, calmar_of_returns),
+    "RollingCalmar": ({"basis": "fraction", "timeperiod": 20}, wickra_calmar),
     "RollingRecoveryFactor": (
         {"basis": "fraction", "timeperiod": 20},
         wickra_recovery,

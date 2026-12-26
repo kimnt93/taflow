@@ -205,6 +205,14 @@ def test_a_change_is_announced_where_the_class_is_made(choice: Choice) -> None:
 
 
 @each_choice
+def test_none_counts_as_not_given(choice: Choice) -> None:
+    if choice.kept is None:
+        pytest.skip("None is a choice of its own")
+    with pytest.warns(FutureWarning, match=choice.keyword):
+        choice.cls(**choice.settings, **{choice.keyword: None})
+
+
+@each_choice
 def test_a_chosen_definition_is_silent(choice: Choice) -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -337,6 +345,14 @@ def test_recovery_is_that_of_wickra() -> None:
     windows = np.lib.stride_tricks.sliding_window_view(equity, period)
     expected = [wickra.RecoveryFactor().batch(window)[-1] for window in windows]
     np.testing.assert_allclose(state.compute()[period - 1 :], expected, rtol=1e-12)
+
+
+def test_calmar_is_that_of_wickra() -> None:
+    equity, period = _equity(400), 30
+    state = taflow.RollingCalmar(period, basis="fraction").extend(equity)
+    returns = equity[1:] / equity[:-1] - 1.0
+    expected = wickra.CalmarRatio(period=period - 1).batch(returns)
+    np.testing.assert_allclose(state.compute()[1:], expected, rtol=1e-9)
 
 
 def test_the_scale_of_the_equity_does_not_matter() -> None:

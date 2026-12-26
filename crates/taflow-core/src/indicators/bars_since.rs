@@ -3,7 +3,7 @@
 /// What [`BarsSince`] gives before the first true condition.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum BeforeFirst {
-    /// A count from 0, as if the bar before the first one were true.
+    /// A count from 0, as if the first bar were true.
     #[default]
     Zero,
     /// No value: there is no true condition to count from.
