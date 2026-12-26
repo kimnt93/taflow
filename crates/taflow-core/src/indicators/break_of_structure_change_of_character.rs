@@ -15,6 +15,19 @@ pub struct BreakOfStructureChangeOfCharacterValue {
     pub broken: f64,
 }
 
+/// The bars from which [`BreakOfStructureChangeOfCharacter`] takes the four points
+/// of a structure.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StructureFrom {
+    /// The last four bars, each of which must be a swing. With a length above 1 two
+    /// lows, or two highs, that are two bars apart are both swings only when they
+    /// are equal, so there is never an event.
+    #[default]
+    Bars,
+    /// The last four swings, with any number of bars between them.
+    Swings,
+}
+
 /// Causal break-of-structure and change-of-character events.
 #[derive(Debug, Clone)]
 /// Persistent Rust state or aligned output type for `BreakOfStructureChangeOfCharacter`.
@@ -22,6 +35,7 @@ pub struct BreakOfStructureChangeOfCharacterValue {
 /// The state consumes chronological inputs causally, preserves warm-up
 /// values, and exposes the current result through its public API.
 pub struct BreakOfStructureChangeOfCharacter {
+    structure_from: StructureFrom,
     swing: SwingHighLow,
     swings: VecDeque<(f64, f64)>,
     pending: Option<(f64, f64)>,
@@ -38,12 +52,21 @@ impl BreakOfStructureChangeOfCharacter {
     pub fn new(swing_length: usize) -> TaResult<Self> {
         check_size("swing_length", swing_length)?;
         Ok(Self {
+            structure_from: StructureFrom::default(),
             swing: SwingHighLow::new(swing_length)?,
             swings: VecDeque::with_capacity(4),
             pending: None,
             trend: None,
             value: None,
         })
+    }
+
+    /// Selects the points of a structure, and starts anew.
+    #[must_use]
+    pub fn with_structure_from(mut self, structure_from: StructureFrom) -> Self {
+        self.structure_from = structure_from;
+        self.reset();
+        self
     }
 
     /// Computes or updates `append` through the native Rust kernel.
@@ -73,7 +96,9 @@ impl BreakOfStructureChangeOfCharacter {
             }
         }
 
-        if let Some(swing) = self.swing.append(high, low) {
+        let every_bar = self.structure_from == StructureFrom::Bars;
+        let point = self.swing.append(high, low);
+        if let Some(swing) = point.filter(|swing| every_bar || !swing.signal.is_nan()) {
             self.swings.push_back((swing.signal, swing.level));
             if self.swings.len() > 4 {
                 self.swings.pop_front();

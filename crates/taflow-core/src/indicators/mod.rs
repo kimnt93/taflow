@@ -1244,7 +1244,7 @@ pub use anchored_volume_weighted_average_price::{
 pub use average_daily_dollar_value::AverageDailyDollarValue;
 pub use bollinger_bands::{BollingerBands, BollingerBandsValue};
 pub use break_of_structure_change_of_character::{
-    BreakOfStructureChangeOfCharacter, BreakOfStructureChangeOfCharacterValue,
+    BreakOfStructureChangeOfCharacter, BreakOfStructureChangeOfCharacterValue, StructureFrom,
 };
 pub use candle_abandoned_baby::CandleAbandonedBaby;
 pub use candle_advance_block::CandleAdvanceBlock;

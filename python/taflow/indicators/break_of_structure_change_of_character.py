@@ -5,16 +5,48 @@ import numpy as np
 from .._adapter_protocol import adapter_length
 from .._native import BreakOfStructureChangeOfCharacterOperator as _Native
 from .._series import as_float64_series
+from .._transition import choose
 
 
 class BreakOfStructureChangeOfCharacter:
     """Causal BOS and CHOCH events over required high, low, and close series.
     swing_length controls swing confirmation; outputs are bos, choch, level,
     broken with NaN until an event exists.
+
+    Parameters
+    ----------
+    swing_length : int, default 5
+        Bars on each side of a swing that must be below its high, or above its low.
+    structure_from : {"swings", "bars"}, optional
+        Where the four points of a structure come from: low, high, higher low and
+        higher high, or the opposite. ``"swings"``: from the last four confirmed
+        swings, with any number of bars between them. ``"bars"``: from the last four
+        bars, each of which must be a swing; there is never an event with a
+        ``swing_length`` above 1. Without it the class uses ``"bars"`` and gives a
+        ``FutureWarning``: ``"swings"`` is the default from taflow 1.0.
+
+    Notes
+    -----
+    Each break of structure that ``smartmoneyconcepts`` ``bos_choch`` 0.0.27 finds
+    in the same swings is an event here with ``"swings"``. Two swings of one kind in
+    a row both count; that library first drops the weaker one, which can need later
+    bars.
     """
 
-    def __init__(self, swing_length: int = 5) -> None:
-        self._state = _Native(int(swing_length))
+    def __init__(
+        self, swing_length: int = 5, *, structure_from: str | None = None
+    ) -> None:
+        """Initialize an empty detector; see the class for the parameters."""
+        chosen = choose(
+            "structure_from",
+            structure_from,
+            "BreakOfStructureChangeOfCharacter counts a bar without a swing as a "
+            "point of the structure, so it has no event with a swing_length above 1; "
+            "from taflow 1.0 only swings count.",
+            new="swings",
+            kept="bars",
+        )
+        self._state = _Native(int(swing_length), from_swings=chosen == "swings")
 
     def append(
         self, high: float, low: float, close: float
