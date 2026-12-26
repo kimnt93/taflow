@@ -77,20 +77,35 @@ pub struct MetricInputState {
     pnl_moved: bool,
     /// A P&L had digits below the last place of the running capital.
     pnl_is_finer: bool,
-    /// The smallest and the largest return of a level or a P&L.
-    returns: [f64; 2],
+    /// The growths that lie within the error of every bar so far: of a P&L by
+    /// its own digits, and of a level or of a P&L between two levels.
+    common: [[f64; 2]; 2],
     len: usize,
     position: usize,
 }
 
-/// The range before the first return.
-const NO_RETURNS: [f64; 2] = [f64::INFINITY, f64::NEG_INFINITY];
+/// The lowest and the highest growth before the first return.
+const ANY_GROWTH: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
 /// Levels from `1 / SAFE_LEVEL` to `SAFE_LEVEL` have a finite ratio.
 const SAFE_LEVEL: f64 = 1.0e150;
 /// Every log return up to this one has a finite simple return.
 const SAFE_LOG_RETURN: f64 = 709.0;
-/// A capital that lost more than this factor is not followed any further.
+/// A capital that lost more than this factor makes the limit of a variance no larger.
 const LARGEST_CAPITAL_FALL: f64 = 1.0e8;
+
+/// Whether a P&L has a digit below the last place of this capital, the smaller
+/// one of those before and after it.
+///
+/// The difference of two levels has none, also when it is rounded. Adding it to
+/// the capital does not tell: that may round when the capital grows.
+#[inline]
+fn has_finer_digits(pnl: f64, capital: f64) -> bool {
+    const EXPONENT: u64 = f64::INFINITY.to_bits();
+    // A power of two with the last place of the capital.
+    let power = f64::from_bits(capital.to_bits() & EXPONENT);
+    let size = pnl.abs();
+    size < power && (power + size) - power != size
+}
 
 /// A quicker test that a P&L without a NaN keeps the capital a safe level.
 ///
@@ -164,7 +179,7 @@ impl MetricInputState {
             pnl_equity_sum: current_pnl_equity.unwrap_or(0.0),
             pnl_moved: false,
             pnl_is_finer: false,
-            returns: NO_RETURNS,
+            common: [ANY_GROWTH; 2],
             len: 0,
             position: 0,
         })
@@ -182,7 +197,7 @@ impl MetricInputState {
             pnl_equity_sum: 0.0,
             pnl_moved: false,
             pnl_is_finer: false,
-            returns: NO_RETURNS,
+            common: [ANY_GROWTH; 2],
             len: 0,
             position: 0,
         }
@@ -327,30 +342,61 @@ impl MetricInputState {
 
     fn next_equity_return(&mut self, level: f64) -> Option<f64> {
         let previous = self.previous_equity.replace(level)?;
-        Some(self.widen_the_range(level / previous - 1.0))
+        let simple_return = level / previous - 1.0;
+        if Self::is_left(self.common[1]) {
+            let [_, error] = Self::errors(simple_return, 0.0);
+            Self::narrow(&mut self.common[1], simple_return, error);
+        }
+        Some(simple_return)
     }
 
     fn next_pnl_return(&mut self, pnl: f64) -> Option<f64> {
         let equity = self
             .current_pnl_equity
             .expect("validated period-P&L mode owns equity state");
+        let simple_return = pnl / equity;
+        // The second error is the larger one, so its growths are the last to go.
+        if Self::is_left(self.common[1]) {
+            // What the capital has added up is its error before this P&L.
+            let fall = self.pnl_equity_sum / equity;
+            self.common = Self::narrowed(self.common, simple_return, fall);
+        }
         let next_equity = equity + pnl;
         self.current_pnl_equity = Some(next_equity);
         self.pnl_equity_sum += next_equity;
         self.pnl_moved |= pnl != 0.0;
-        self.pnl_is_finer |= next_equity - equity != pnl;
-        Some(self.widen_the_range(pnl / equity))
+        self.pnl_is_finer = self.pnl_is_finer || has_finer_digits(pnl, equity.min(next_equity));
+        Some(simple_return)
     }
 
-    fn widen_the_range(&mut self, simple_return: f64) -> f64 {
-        let [least, most] = &mut self.returns;
-        if simple_return < *least {
-            *least = simple_return;
+    /// `narrow` for both errors of a P&L. Apart, as it would slow down the loop
+    /// over a P&L that moves, which needs it on its first bars only.
+    #[cold]
+    #[inline(never)]
+    fn narrowed(mut common: [[f64; 2]; 2], simple_return: f64, fall: f64) -> [[f64; 2]; 2] {
+        for (common, error) in common.iter_mut().zip(Self::errors(simple_return, fall)) {
+            Self::narrow(common, simple_return, error);
         }
-        if simple_return > *most {
-            *most = simple_return;
+        common
+    }
+
+    /// Whether any growth lies between the lowest and the highest one. Once
+    /// there is none, no later bar brings one back.
+    #[inline]
+    pub(crate) fn is_left([lowest, highest]: [f64; 2]) -> bool {
+        lowest <= highest
+    }
+
+    /// Leave of the growths `common` those that lie within `error` of `value`.
+    #[inline]
+    pub(crate) fn narrow(common: &mut [f64; 2], value: f64, error: f64) {
+        let (low, high) = (value - error, value + error);
+        if low > common[0] {
+            common[0] = low;
         }
-        simple_return
+        if high < common[1] {
+            common[1] = high;
+        }
     }
 
     /// Convert a chronological slice and invoke `consume` for every usable
@@ -485,21 +531,41 @@ impl MetricInputState {
     /// Whether a variance of simple returns, each less `subtracted`, is only
     /// what the conversion to returns has rounded. `mean` is their mean.
     ///
-    /// Every return of a constant growth lies within the rounding of the growth,
-    /// so the smallest and the largest are at most two of them apart. The
-    /// variance alone does not tell: a real move on one of `n` still bars has a
-    /// deviation of only the move divided by the root of `n`.
+    /// Then one growth lies within the error of every bar. The variance alone
+    /// does not tell: a real move on one of `n` still bars has a deviation of
+    /// only the move divided by the root of `n`.
     pub(crate) fn is_rounding(&self, variance: f64, mean: f64, subtracted: f64) -> bool {
-        let simple_return = mean + subtracted;
-        let conversion = self.rounding(1.0 + simple_return, simple_return.abs());
+        if !Self::is_left(self.common[self.error_in_use()]) {
+            return false;
+        }
+        let conversion = self.rounding(mean + subtracted);
         // The subtraction rounds once more.
         let rounding = conversion + f64::EPSILON * subtracted.abs();
-        let [least, most] = self.returns;
-        conversion > 0.0 && variance < rounding * rounding && most - least <= 2.0 * conversion
+        conversion > 0.0 && variance < rounding * rounding
     }
 
-    /// The largest error of a simple return of this size (`growth` is one more
-    /// than the return), or zero for returns as the caller gave them.
+    /// The error that a simple return of this size would have on the next bar,
+    /// or zero for returns as the caller gave them.
+    pub(crate) fn rounding(&self, simple_return: f64) -> f64 {
+        let fall = match self.kind {
+            MetricInputKind::Equity => 0.0,
+            MetricInputKind::PeriodPnl { .. } => {
+                let capital = self.current_pnl_equity.unwrap_or(0.0);
+                (self.pnl_equity_sum / capital).min(LARGEST_CAPITAL_FALL)
+            }
+            _ => return 0.0,
+        };
+        Self::errors(simple_return, fall)[self.error_in_use()]
+    }
+
+    /// Which of the two `errors` counts, now that all P&L so far are known.
+    pub(crate) fn error_in_use(&self) -> usize {
+        let is_pnl = matches!(self.kind, MetricInputKind::PeriodPnl { .. });
+        usize::from(!is_pnl || self.pnl_moved && !self.pnl_is_finer)
+    }
+
+    /// The largest error of the simple return of one bar: of a P&L by its own
+    /// digits, and of a level or of a P&L between two levels.
     ///
     /// Equity: the return is `level / previous - 1`. Both levels are right to
     /// their last place and the quotient is rounded once more, so the quotient
@@ -508,31 +574,23 @@ impl MetricInputState {
     ///
     /// Period P&L: the return is `P&L / capital`, so its error is relative to
     /// the return. Each addition rounds the capital by an epsilon of what it was
-    /// then, and `pnl_equity_sum / capital` adds these up. A P&L that is the
-    /// difference of two levels has their error as well. It is told by its
-    /// digits: none is below the last place of the capital. Any P&L with such
-    /// digits gets this bound, so a constant P&L of 1 on a capital of 1e9 has no
-    /// spread, although its returns do fall by 1e-18 on each bar. The first 11
-    /// P&L of a growth of 1e-9 on that capital are exactly 1 as well.
+    /// then, and `fall`, the sum of these capitals over the one of this bar, adds
+    /// these up. A P&L that is the difference of two levels has their error as
+    /// well. It is told by its digits: none is below the last place of the
+    /// capital. Any P&L with such digits gets this bound, so a constant P&L of 1
+    /// on a capital of 1e9 has no spread, although its returns do fall by 1e-18
+    /// on each bar. The first P&L of a growth of 1e-9 on that capital is exactly 1
+    /// as well, so only a later bar can tell which error it has.
     ///
     /// Each has two more epsilon of the return, for the last operation on it
     /// and for the mean. Equal log returns have equal simple returns, so their
     /// conversion adds no spread.
-    pub(crate) fn rounding(&self, growth: f64, return_size: f64) -> f64 {
-        let wrong = match self.kind {
-            MetricInputKind::Equity => 4.0 * growth,
-            MetricInputKind::PeriodPnl { .. } => {
-                let capital = self.current_pnl_equity.unwrap_or(0.0);
-                let fall = (self.pnl_equity_sum / capital).min(LARGEST_CAPITAL_FALL);
-                if self.pnl_moved && !self.pnl_is_finer {
-                    (4.0 * growth).max(return_size * fall)
-                } else {
-                    return_size * fall
-                }
-            }
-            _ => return 0.0,
-        };
-        f64::EPSILON * (wrong + 2.0 * return_size)
+    #[inline]
+    pub(crate) fn errors(simple_return: f64, fall: f64) -> [f64; 2] {
+        let size = simple_return.abs();
+        let capital = size * fall;
+        let levels = (4.0 * (1.0 + simple_return)).max(capital);
+        [capital, levels].map(|wrong| f64::EPSILON * (wrong + 2.0 * size))
     }
 
     /// Restore fresh converter behavior while preserving mode and configuration.
@@ -545,7 +603,7 @@ impl MetricInputState {
         self.pnl_equity_sum = self.current_pnl_equity.unwrap_or(0.0);
         self.pnl_moved = false;
         self.pnl_is_finer = false;
-        self.returns = NO_RETURNS;
+        self.common = [ANY_GROWTH; 2];
         self.len = 0;
         self.position = 0;
     }

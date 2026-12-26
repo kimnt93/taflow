@@ -177,7 +177,7 @@ fn only_converted_returns_have_a_rounding() {
     let of = |kind| {
         MetricInputState::new(kind, NanPolicy::Omit)
             .unwrap()
-            .rounding(1.01, 0.01)
+            .rounding(0.01)
     };
     for kind in [MetricInputKind::Returns, MetricInputKind::LogReturns] {
         assert_eq!(of(kind), 0.0);
@@ -188,6 +188,16 @@ fn only_converted_returns_have_a_rounding() {
     let initial_capital = 100.0;
     let pnl = of(MetricInputKind::PeriodPnl { initial_capital }) / f64::EPSILON;
     assert!((0.01..0.1).contains(&pnl), "{pnl}");
+    // The variance of a capital that lost nearly all gets no larger limit. The
+    // bars after that loss still have their own error, a thousand times as large.
+    let kind = MetricInputKind::PeriodPnl {
+        initial_capital: 1.0e11,
+    };
+    let mut state = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+    state.append(1.0 - 1.0e11).unwrap();
+    assert_relative_eq!(state.rounding(-0.5) / f64::EPSILON, 0.5e8 + 1.0);
+    let [own, _] = MetricInputState::errors(-0.5, 1.0e11);
+    assert_relative_eq!(own / f64::EPSILON, 0.5e11 + 1.0);
 }
 
 #[test]
@@ -271,6 +281,25 @@ fn a_move_on_one_bar_of_a_still_series_is_no_rounding() {
     }
 }
 
+/// The capital falls to a hundredth of what it was, so the last bars have a large
+/// error. The first one, which moves, has not.
+#[test]
+fn an_early_move_of_a_capital_that_falls_is_real() {
+    let initial_capital = 1.0e9;
+    let mut capital = initial_capital;
+    let mut losses = Vec::new();
+    for bar in 0..250 {
+        let loss = capital * (if bar == 0 { 5.0e-14 } else { 0.0 } - 0.02);
+        losses.push(loss);
+        capital += loss;
+    }
+    let kind = MetricInputKind::PeriodPnl { initial_capital };
+    let (ratio, volatility) = ratio_and_volatility(kind, &losses);
+    // The numbers of version 0.1.2.
+    assert_relative_eq!(ratio.unwrap(), -6.322e12, max_relative = 1.0e-3);
+    assert_relative_eq!(volatility.unwrap(), 3.1636e-15, max_relative = 1.0e-3);
+}
+
 #[test]
 fn what_only_rounding_moves_has_no_ratio() {
     let initial_capital = 1.0e9;
@@ -287,9 +316,78 @@ fn what_only_rounding_moves_has_no_ratio() {
     }
 }
 
-/// The still bars, the move and the end of the range, whichever way they come.
+/// The first P&L of a growth of 1e-9 is exactly 1, as a difference of levels can
+/// be. A later one tells that it has the smaller error of its own digits.
 #[test]
-fn the_range_of_the_returns_is_kept_in_step() {
+fn a_later_pnl_tells_the_error_of_the_first() {
+    let initial_capital = 1.0e9;
+    let kind = MetricInputKind::PeriodPnl { initial_capital };
+    let growth = |first: f64| -> Vec<f64> {
+        let mut capital = initial_capital + first;
+        let mut pnl = vec![first];
+        for _ in 1..300 {
+            pnl.push(capital * 1.0e-9);
+            capital += pnl[pnl.len() - 1];
+        }
+        pnl
+    };
+    let still = growth(1.0);
+    for chunk in [1, 7, still.len()] {
+        let mut ratio = SharpeRatio::new(1.0, 0.0, NanPolicy::Omit).unwrap();
+        for values in still.chunks(chunk) {
+            assert_eq!(
+                ratio.from_pnl(values, initial_capital).unwrap().value(),
+                None
+            );
+        }
+    }
+    // One last place of the capital more: half an epsilon, and a hundred million
+    // times the error of that bar.
+    let step = 2.0_f64.powi(-23);
+    let moved = growth(1.0 + step);
+    assert_eq!(ratio_and_volatility(kind, &moved[..1]).0, None);
+    let (ratio, volatility) = ratio_and_volatility(kind, &moved);
+    let wanted = step / initial_capital / (moved.len() as f64).sqrt();
+    assert_relative_eq!(volatility.unwrap(), wanted, max_relative = 0.01);
+    assert_relative_eq!(ratio.unwrap(), 1.0e-9 / wanted, max_relative = 0.01);
+}
+
+/// Before its first bar the capital is exact: the return of -2% has an error of
+/// 0.06 epsilon there, and of 0.08 on the next bar.
+#[test]
+fn a_bar_has_the_error_of_the_capital_before_it() {
+    let initial_capital = 1.0e9;
+    let kind = MetricInputKind::PeriodPnl { initial_capital };
+    for (epsilons, is_real) in [(0.10, false), (0.16, true)] {
+        let first = initial_capital * (epsilons * f64::EPSILON - 0.02);
+        let second = (initial_capital + first) * -0.02;
+        let third = (initial_capital + first + second) * -0.02;
+        let (ratio, _) = ratio_and_volatility(kind, &[first, second, third]);
+        assert_eq!(ratio.is_some(), is_real, "{epsilons}");
+    }
+}
+
+/// One growth lies within the error of both bars, as each is 3 epsilon away from
+/// it. Their variance is above that error, so the result stays.
+#[test]
+fn a_variance_above_the_error_of_the_mean_is_real() {
+    let level = 1.0 + 6.0 * f64::EPSILON;
+    let (ratio, volatility) = ratio_and_volatility(MetricInputKind::Equity, &[1.0, 1.0, level]);
+    assert_relative_eq!(ratio.unwrap(), 0.5_f64.sqrt());
+    assert_relative_eq!(volatility.unwrap(), 18.0_f64.sqrt() * f64::EPSILON);
+}
+
+/// A risk-free rate is taken off, which rounds. The returns are still as given.
+#[test]
+fn a_small_spread_of_returns_as_given_is_real() {
+    let mut ratio = SharpeRatio::new(1.0, 0.9, NanPolicy::Omit).unwrap();
+    ratio.from_returns(&[0.0, 2.3e-16]).unwrap();
+    assert!(ratio.value().unwrap() < -1.0e15);
+}
+
+/// The still bars, the move and the growths that are left, whichever way they come.
+#[test]
+fn the_growths_that_are_left_are_kept_in_step() {
     let initial_capital = 2.5e13;
     let mut levels = vec![2.5e13; 40];
     levels[20..].fill(2.5e13 + 1.0);

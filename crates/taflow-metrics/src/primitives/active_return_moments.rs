@@ -1,51 +1,61 @@
 use super::OnlineMoments;
-use crate::PairedMetricInputState;
+use crate::{MetricInputKind, MetricInputState, PairedMetricInputState};
 
-/// Moments of the returns of one side less those of the other, and the sizes
-/// that say how much of their deviation is only rounding.
+/// Moments of the returns of one side less those of the other, and what tells
+/// whether their deviation is only rounding.
 ///
-/// The returns themselves may move while their difference stands still, so the
-/// error of each pair counts, and not one for the mean.
+/// The returns themselves may move while their difference stands still, so each
+/// pair has the error of its own two returns.
 #[derive(Debug, Clone)]
 pub(crate) struct ActiveReturnMoments {
     moments: OnlineMoments,
-    /// Sum of the squares of both growth factors together.
-    growth_squares: f64,
-    /// Sum of the squares of both sizes of a return together.
-    return_squares: f64,
-    /// The largest of both growth factors together.
-    largest_growth: f64,
-    /// The largest of both sizes of a return together.
-    largest_return: f64,
-    /// The smallest and the largest difference.
-    differences: [f64; 2],
+    /// The excesses that lie within the error of every pair so far, for each
+    /// two of the `errors` that can count: `primary + 2 * benchmark`.
+    common: [[f64; 2]; 4],
+    /// For P&L: the capital of each side before every bar so far, added up,
+    /// over the one it has now.
+    falls: [f64; 2],
 }
 
 impl Default for ActiveReturnMoments {
     fn default() -> Self {
         Self {
             moments: OnlineMoments::new(),
-            growth_squares: 0.0,
-            return_squares: 0.0,
-            largest_growth: 0.0,
-            largest_return: 0.0,
-            differences: [f64::INFINITY, f64::NEG_INFINITY],
+            common: [[f64::NEG_INFINITY, f64::INFINITY]; 4],
+            falls: [1.0; 2],
         }
     }
 }
 
 impl ActiveReturnMoments {
-    pub(crate) fn append(&mut self, primary: f64, benchmark: f64) {
+    /// Append the returns of one pair of values of this kind.
+    pub(crate) fn append(&mut self, kind: MetricInputKind, primary: f64, benchmark: f64) {
         let difference = primary - benchmark;
         self.moments.append(difference);
-        let [least, most] = self.differences;
-        self.differences = [least.min(difference), most.max(difference)];
-        let growth = (1.0 + primary) + (1.0 + benchmark);
-        let size = primary.abs() + benchmark.abs();
-        self.growth_squares += growth * growth;
-        self.return_squares += size * size;
-        self.largest_growth = self.largest_growth.max(growth);
-        self.largest_return = self.largest_return.max(size);
+        // The last error is the largest one, so its excesses are the last to go.
+        if !MetricInputState::is_left(self.common[3]) {
+            return;
+        }
+        match kind {
+            MetricInputKind::Equity => {
+                let [_, primary_error] = MetricInputState::errors(primary, 0.0);
+                let [_, benchmark_error] = MetricInputState::errors(benchmark, 0.0);
+                let error = primary_error + benchmark_error;
+                MetricInputState::narrow(&mut self.common[3], difference, error);
+            }
+            MetricInputKind::PeriodPnl { .. } => {
+                let primary_errors = MetricInputState::errors(primary, self.falls[0]);
+                let benchmark_errors = MetricInputState::errors(benchmark, self.falls[1]);
+                for (place, common) in self.common.iter_mut().enumerate() {
+                    let error = primary_errors[place % 2] + benchmark_errors[place / 2];
+                    MetricInputState::narrow(common, difference, error);
+                }
+                self.falls[0] = 1.0 + self.falls[0] / (1.0 + primary);
+                self.falls[1] = 1.0 + self.falls[1] / (1.0 + benchmark);
+            }
+            // Returns as given have no error, so no two that differ are one.
+            _ => MetricInputState::narrow(&mut self.common[3], difference, 0.0),
+        }
     }
 
     pub(crate) fn reset(&mut self) {
@@ -57,29 +67,13 @@ impl ActiveReturnMoments {
     }
 
     /// Sample deviation, and zero when it is only what the conversion of
-    /// `input` to returns has rounded.
-    ///
-    /// Then no two differences are further apart than twice the error of the
-    /// pair with the largest one. A real move on one of many still bars is.
+    /// `input` to returns has rounded: when one excess lies within the error of
+    /// every pair.
     pub(crate) fn standard_deviation(&self, input: &PairedMetricInputState) -> Option<f64> {
         let variance = self.moments.variance(1)?;
-        let error_of = |growth, size| {
-            let primary = input.primary().rounding(growth, size);
-            primary.max(input.benchmark().rounding(growth, size))
-        };
-        let count = self.moments.len() as f64;
-        let usual = error_of(
-            (self.growth_squares / count).sqrt(),
-            (self.return_squares / count).sqrt(),
-        );
-        let largest = error_of(self.largest_growth, self.largest_return);
-        let [least, most] = self.differences;
-        // Returns as given have no error, and a sum that overflowed says nothing.
-        if usual > 0.0
-            && usual.is_finite()
-            && variance < usual * usual
-            && most - least <= 2.0 * largest
-        {
+        let place = input.primary().error_in_use() + 2 * input.benchmark().error_in_use();
+        // A sum that overflowed says nothing.
+        if MetricInputState::is_left(self.common[place]) && variance.is_finite() {
             return Some(0.0);
         }
         Some(variance.sqrt())

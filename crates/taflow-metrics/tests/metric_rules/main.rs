@@ -677,39 +677,76 @@ struct Real {
     series: Series,
 }
 
-/// Still bars and a real move on one of them, or on a few. All moves together
-/// may be far below the rounding of all bars, as one move `x` on `n` bars has a
-/// deviation of `x / sqrt(n)`.
-fn draw_still_but_a_few(draw: &mut Draw, place: usize) -> Real {
+/// The classes that call a deviation zero when it is only rounding.
+const ASKS_FOR_ROUNDING: [&str; 10] = [
+    "SharpeRatio",
+    "DeflatedSharpeRatio",
+    "ProbabilisticSharpeRatio",
+    "AnnualizedVolatility",
+    "Beta",
+    "Alpha",
+    "CoefficientOfDetermination",
+    "TreynorRatio",
+    "TrackingError",
+    "InformationRatio",
+];
+
+/// Still bars, or a still excess of two sides, and a real move on one bar or on
+/// a few. All moves together may be far below the rounding of all bars, as one
+/// move `x` on `n` bars has a deviation of `x / sqrt(n)`. Each one is above the
+/// rounding of its own bar, and may be far below that of another: of a large bar
+/// of both sides, or of the last ones of a capital that falls.
+fn draw_still_but_a_few(draw: &mut Draw, classes: &[Class]) -> Real {
+    let name = draw.of(&ASKS_FOR_ROUNDING);
+    let place = classes.iter().position(|class| class.name == name).unwrap();
     let is_equity = draw.one_in(2);
     let bars = draw.of(&[30, 250, 250, 1_000]);
     let capital = [draw.number(1.0, 1.0e13), draw.number(1.0, 1.0e13)];
-    let mut side = |capital: f64| {
-        let growths = [0.0, 1.0e-4, -1.0e-4, 0.01, -0.01];
-        let growth: f64 = draw.of(&growths[..if bars > 250 { 3 } else { 5 }]);
-        // A little above twice the error of both sides of a pair together. The
-        // capital of a P&L has the rounding of every bar so far.
-        let fall = if is_equity {
-            0.0
-        } else {
-            bars as f64 * (1.0 + growth).min(1.0).powi(-bars)
-        };
-        let least = f64::EPSILON * (40.0 + 8.0 * fall * growth.abs());
-        let moved: Vec<(i32, f64)> = (0..draw.of(&[1, 1, 2, 5]))
+    let rates = [0.0, 1.0e-4, -1.0e-4, 0.01, -0.01, 0.02, -0.02];
+    let rates = &rates[..if bars > 250 { 3 } else { 7 }];
+    let still = [draw.of(rates), draw.of(rates)];
+    let large: Vec<(usize, f64)> = (0..draw.of(&[0, 0, 1, 3]))
+        .map(|_| (draw.within(0, bars - 1), draw.of(&[1.0, 5.0, 40.0])))
+        .collect();
+    let growth_of = |side: usize, bar: usize| {
+        let large = large.iter().find(|(place, _)| *place == bar);
+        still[side] + large.map_or(0.0, |(_, size)| *size)
+    };
+    // The largest error of both sides on each bar. The capital of a P&L has the
+    // rounding of every bar so far, of a capital that was larger when it falls.
+    let mut falls = [1.0; 2];
+    let errors: Vec<f64> = (0..bars)
+        .map(|bar| {
+            let error = |side: usize| {
+                let growth = growth_of(side, bar);
+                let fall = if is_equity { 0.0 } else { falls[side] };
+                f64::max(4.0 * (1.0 + growth), growth.abs() * fall) + 2.0 * growth.abs()
+            };
+            let both = f64::EPSILON * (error(0) + error(1));
+            falls = [0, 1].map(|side| 1.0 + falls[side] / (1.0 + growth_of(side, bar)));
+            both
+        })
+        .collect();
+    // Two moves on one bar must not cancel in the excess.
+    let sign = draw.of(&[1.0, -1.0]);
+    let mut side = |side: usize, sign: f64| {
+        let moved: Vec<(usize, f64)> = (0..draw.of(&[1, 1, 2, 5]))
             .map(|_| {
-                let size = least * 10.0_f64.powf(draw.number(0.0, 2.0));
-                let sign = draw.of(&[1.0, -1.0]);
-                (draw.within(0, bars as usize - 1) as i32, sign * size)
+                let last = draw.of(&[bars / 10, bars - 1]);
+                let bar = draw.within(0, last);
+                // Above its own error and that of a usual bar together.
+                let size = 3.0 * errors[bar] * 10.0_f64.powf(draw.number(0.0, 2.0));
+                (bar, sign * size)
             })
             .collect();
         let mut found = Vec::new();
-        let mut level = capital;
+        let mut level = capital[side];
         if is_equity {
             found.push(level);
         }
         for bar in 0..bars {
             let its_move = moved.iter().find(|(place, _)| *place == bar);
-            let simple_return = growth + its_move.map_or(0.0, |(_, size)| *size);
+            let simple_return = growth_of(side, bar) + its_move.map_or(0.0, |(_, size)| *size);
             let next = level * (1.0 + simple_return);
             found.push(if is_equity {
                 next
@@ -720,7 +757,7 @@ fn draw_still_but_a_few(draw: &mut Draw, place: usize) -> Real {
         }
         found
     };
-    let series = Series(side(capital[0]), side(capital[1]));
+    let series = Series(side(0, sign), side(1, -sign));
     let input = if is_equity {
         Input::Equity
     } else {
@@ -734,9 +771,6 @@ fn draw_still_but_a_few(draw: &mut Draw, place: usize) -> Real {
 }
 
 fn draw_real(draw: &mut Draw, place: usize) -> Real {
-    if draw.one_in(3) {
-        return draw_still_but_a_few(draw, place);
-    }
     let kind = draw.within(0, 3);
     let bars: i32 = draw.of(&[4, 5, 9, 30]);
     let capital = [draw.number(1.0, 1.0e6), draw.number(1.0, 1.0e6)];
@@ -836,7 +870,13 @@ fn taf09_r8_a_real_deviation_keeps_its_result() {
     let classes = equity_classes();
     every(
         "TAF09-R8",
-        |draw, number| draw_real(draw, number % classes.len()),
+        |draw, number| {
+            if draw.one_in(3) {
+                draw_still_but_a_few(draw, &classes)
+            } else {
+                draw_real(draw, number % classes.len())
+            }
+        },
         |_| Vec::new(),
         |real| {
             // The number of the case and the seed draw a long one again.
