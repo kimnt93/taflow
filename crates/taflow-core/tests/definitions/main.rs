@@ -62,6 +62,45 @@ fn taf08_r8_no_count_before_the_first_true_condition() {
     );
 }
 
+/// R16: a slice in two chunks and an empty one gives what one bar at a time gives.
+fn slices_count_the_same(conditions: &[bool]) -> Result<(), String> {
+    for before_first in [BeforeFirst::Nan, BeforeFirst::Zero] {
+        let new = || BarsSince::new().with_before_first(before_first);
+        let mut ticked = new();
+        let wanted: Vec<_> = conditions.iter().map(|&bar| ticked.append(bar)).collect();
+        for cut in 0..=conditions.len() {
+            let (mut state, mut counts) = (new(), Vec::new());
+            for part in [&conditions[..cut], &[], &conditions[cut..]] {
+                state.extend_slice_into(part, &mut counts);
+            }
+            let got: Vec<_> = counts
+                .iter()
+                .map(|count| (!count.is_nan()).then_some(*count))
+                .collect();
+            if got != wanted || state.value() != ticked.value() {
+                return Err(format!("{before_first:?}, cut at {cut}: {got:?}"));
+            }
+            if state.append(false) != ticked.clone().append(false) {
+                return Err(format!("{before_first:?}, cut at {cut}: the next bar"));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn taf08_r16_a_slice_of_conditions_gives_the_same_counts() {
+    rule(
+        "TAF08-R16",
+        |draw, _| {
+            let rare = draw.within(1, 12);
+            (0..draw.within(0, 20)).map(|_| draw.one_in(rare)).collect()
+        },
+        |conditions: &Vec<bool>| shorter(conditions),
+        |conditions| slices_count_the_same(conditions),
+    );
+}
+
 /// R12: two integers are the same session only when all their digits are.
 fn integers_keep_their_digits(ids: &[i64]) -> Result<(), String> {
     let digits: Vec<String> = ids.iter().map(i64::to_string).collect();
