@@ -36,7 +36,8 @@
     "../../src/metrics/treynor_ratio.rs",
     "../../src/metrics/ulcer_index.rs",
     "../../src/metrics/ulcer_performance_index.rs",
-    "../../src/metrics/up_down_capture_ratio.rs"
+    "../../src/metrics/up_down_capture_ratio.rs",
+    "../../src/primitives/active_return_moments.rs"
   ],
   "compile": [
     [
@@ -91,8 +92,8 @@
     },
     {
       "id": "TAF09-R2",
-      "rule": "`extend` on a metric and on `MetricPipeline` checks the whole input first, then applies it. For a pipeline: when a metric of the crate refuses, no metric of the pipeline has changed; when one that a user wrote refuses and changes nothing itself, neither.",
-      "source": "R13 in https://github.com/kimnt93/taflow/issues/21, Notes; what holds for a metric of a user is added",
+      "rule": "`extend` on a metric and on `MetricPipeline` checks the whole input first, then applies it. For a pipeline: when a metric of the crate refuses, no metric of the pipeline has changed. A metric that a user wrote is fed only when none of the crate refuses. When it was added first, refuses and changes nothing itself, no metric has changed; of two such metrics, the first has taken what the second refuses.",
+      "source": "R13 in https://github.com/kimnt93/taflow/issues/21, Notes; what holds for a metric of a user is added, as worded in the review of https://github.com/kimnt93/taflow/pull/22",
       "allowed": "SharpeRatio(omit) and TailRatio(raise), from_returns([.01, NaN]) refused by the second: both have 0 returns",
       "refused": "the same call: the SharpeRatio has 1 return",
       "tests": [
@@ -121,8 +122,8 @@
     },
     {
       "id": "TAF09-R5",
-      "rule": "The error of a refused call is that of the first value that one `append` after another would refuse; in a pipeline, that of the first metric that refuses, in the order in which they were added.",
-      "source": "added: callers see the errors of before",
+      "rule": "The error of a refused call is that of the first value that one `append` after another would refuse; in a pipeline, that of the first metric of the crate that refuses, in the order in which they were added. A metric that a user wrote gives the error only when none of the crate refuses, also when it was added before them.",
+      "source": "added: callers see the errors of before; what holds beside a metric of a user is from the review of https://github.com/kimnt93/taflow/pull/22",
       "allowed": "SharpeRatio(omit).from_returns([.1, NaN, -2, inf]): return at position 2, must be at least -1",
       "refused": "the same call: the infinite value at position 3",
       "tests": [
@@ -141,12 +142,13 @@
     },
     {
       "id": "TAF09-R7",
-      "rule": "Each metric gives for an equity, or a P&L with its capital, the answer that it gives for the returns of it; on constant growth of one side or of both too.",
-      "source": "added: R14 for the other metrics that divide by a deviation",
+      "rule": "Up to rounding, each metric gives for an equity, or a P&L with its capital, the answer that it gives for the returns of it; on constant growth of one side or of both too. The levels are right to their last place, and the capital of a P&L keeps more than 1e-8 of the sum of its levels. It does not hold where an answer turns on two equal numbers: a required return or a risk-free rate equal to the growth in SortinoRatio, OmegaRatio, DownsideDeviation and ModifiedSharpeRatio; an equity that regains its peak in MaximumDrawdownDuration and AverageDrawdown; and an excess that stands still over a benchmark that moves, whose returns the caller has rounded, in TrackingError and InformationRatio.",
+      "source": "added: R14 for the other metrics that divide by a deviation; its limits are from the review of https://github.com/kimnt93/taflow/pull/22",
       "allowed": "Beta to a benchmark of 1% a day: no value from equity and none from returns",
       "refused": "the same series: a number from equity and none from returns",
       "tests": [
-        "taf09_r7_equity_gives_the_answer_of_its_returns"
+        "taf09_r7_equity_gives_the_answer_of_its_returns",
+        "taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same"
       ]
     },
     {
@@ -297,6 +299,24 @@
       "replace": "last.takes_the_same(&gate) | true",
       "noticed_by": [
         "TAF09-R2"
+      ]
+    },
+    {
+      "id": "TAF09-F16",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": " && most - least <= 2.0 * conversion",
+      "replace": " && most >= least",
+      "noticed_by": [
+        "TAF09-R8"
+      ]
+    },
+    {
+      "id": "TAF09-F17",
+      "file": "../../src/primitives/active_return_moments.rs",
+      "find": "            && most - least <= 2.0 * largest\n",
+      "replace": "            && most >= least\n",
+      "noticed_by": [
+        "TAF09-R8"
       ]
     }
   ]

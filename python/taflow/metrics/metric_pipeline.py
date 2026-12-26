@@ -50,7 +50,8 @@ class MetricPipeline:
     asked. It is fed in its turn, once no metric of ``taflow.metrics`` refuses.
     When it raises, the metrics added before it have taken the input and those
     after it have not. Add it first, and let it raise before it changes
-    anything, and the whole pipeline takes an input or leaves it.
+    anything, and the whole pipeline takes an input or leaves it. Of two such
+    metrics, the first has then taken what the second refuses.
 
     Several threads may call ``append`` on a pipeline of metrics of
     ``taflow.metrics``: each call feeds every metric before the next one starts.

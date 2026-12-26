@@ -175,8 +175,8 @@ pub fn draw_calls(draw: &mut Draw, inputs: &[Input], paired: bool) -> Vec<Call> 
 pub fn draw_members(draw: &mut Draw, inputs: &[Input]) -> Members {
     (0..draw.within(1, 5))
         .map(|_| {
-            let place = if draw.one_in(6) {
-                PIPELINE_METRICS
+            let place = if draw.one_in(4) {
+                PIPELINE_METRICS + draw.within(0, 1)
             } else {
                 draw.within(0, PIPELINE_METRICS - 1)
             };

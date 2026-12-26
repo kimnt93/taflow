@@ -9,9 +9,13 @@ mod user_metrics;
 
 use cases::{draw_calls, draw_case, draw_members, every, simpler, Call, Case, Draw};
 use subjects::{
-    classes, equity_classes, pipeline, Class, Input, Members, Series, Subject, PIPELINE_METRICS,
+    classes, equity_classes, pipeline, Class, Input, Members, Series, Subject, NO_SEVEN,
+    PIPELINE_METRICS,
 };
-use taflow_metrics::{MetricResult, NanPolicy};
+use taflow_metrics::metrics::{
+    DownsideDeviation, ModifiedSharpeRatio, OmegaRatio, SortinoRatio, TrackingError,
+};
+use taflow_metrics::{MetricError, MetricPipeline, MetricResult, NanPolicy};
 
 const PIPELINE_INPUTS: &[Input] = &[
     Input::Returns,
@@ -75,12 +79,10 @@ type PipelineCase = (Members, Vec<Call>);
 
 fn every_pipeline(id: &str, check: impl Fn(&PipelineCase) -> Result<(), String>) {
     let make = |draw: &mut Draw, _| {
-        let mut members = draw_members(draw, PIPELINE_INPUTS);
-        // Two metrics of a user have a test of their own.
-        let mut seen = false;
-        members
-            .retain(|(place, ..)| *place < PIPELINE_METRICS || !std::mem::replace(&mut seen, true));
-        (members, draw_calls(draw, PIPELINE_INPUTS, false))
+        (
+            draw_members(draw, PIPELINE_INPUTS),
+            draw_calls(draw, PIPELINE_INPUTS, false),
+        )
     };
     let simpler = |(members, calls): &PipelineCase| {
         let mut found: Vec<_> = simpler(calls)
@@ -97,6 +99,63 @@ fn every_pipeline(id: &str, check: impl Fn(&PipelineCase) -> Result<(), String>)
     every(id, make, simpler, |case| format!("{case:?}"), check);
 }
 
+/// The metrics of the crate, or those of a user, each in a pipeline of its own.
+fn alone(members: &Members, of_a_user: bool) -> Vec<(usize, MetricPipeline)> {
+    let places = members.iter().enumerate();
+    places
+        .filter(|(_, (place, ..))| (*place >= PIPELINE_METRICS) == of_a_user)
+        .map(|(number, member)| (number, pipeline(&vec![member.clone()])))
+        .collect()
+}
+
+/// Plays the calls on a pipeline, and those that it takes on each of its metrics
+/// alone. When a metric of a user refuses, those of a user before it have taken
+/// the input, and no other has.
+fn is_each_alone(members: &Members, calls: &[Call]) -> Result<(), String> {
+    let mut subject = pipeline(members);
+    let (mut own, mut written) = (alone(members, false), alone(members, true));
+    for (number, call) in calls.iter().enumerate() {
+        let fed = feed(&mut subject, call);
+        let by_a_user = matches!(
+            &fed,
+            Err(MetricError::InvalidParameter { reason, .. }) if *reason == NO_SEVEN
+        );
+        if fed.is_ok() {
+            for (_, single) in &mut own {
+                feed(single, call).map_err(|error| format!("one alone refused: {error}"))?;
+            }
+        }
+        if fed.is_ok() || by_a_user {
+            let taken = written
+                .iter_mut()
+                .map(|(_, single)| feed(single, call).is_ok())
+                .take_while(|taken| *taken)
+                .count();
+            if (taken < written.len()) != by_a_user {
+                return Err(format!("after call {number}, {fed:?}: {taken} took it"));
+            }
+        }
+        let mut wanted = vec![None; members.len()];
+        let mut lengths = vec![0; members.len()];
+        for (number, single) in own.iter_mut().chain(&mut written) {
+            wanted[*number] = single.values()[0];
+            lengths[*number] = single.len();
+        }
+        let (got, length) = (subject.values(), lengths.first().copied().unwrap_or(0));
+        if got != wanted || subject.len() != length {
+            return Err(format!(
+                "after call {number}, {fed:?}: expected {wanted:?} of {length}, got {got:?} of {}",
+                subject.len()
+            ));
+        }
+        if by_a_user && written.len() > 1 {
+            // One alone may have a domain now that the pipeline has not.
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn taf09_r1_a_metric_takes_an_input_whole_or_not_at_all() {
     every_metric("TAF09-R1", |case| {
@@ -106,9 +165,7 @@ fn taf09_r1_a_metric_takes_an_input_whole_or_not_at_all() {
 
 #[test]
 fn taf09_r2_a_pipeline_takes_an_input_whole_or_not_at_all() {
-    every_pipeline("TAF09-R2", |(members, calls)| {
-        is_its_twin(|| Box::new(pipeline(members)), calls)
-    });
+    every_pipeline("TAF09-R2", |(members, calls)| is_each_alone(members, calls));
 }
 
 /// Each input with a missing value is refused, not taken without it.
@@ -154,13 +211,14 @@ fn taf09_r3_a_missing_value_with_raise_changes_nothing() {
         members.push((0, NanPolicy::Raise, None));
         let make = || Box::new(pipeline(&members)) as Box<dyn Subject>;
         let calls = missing(calls);
-        is_its_twin(make, &calls).and_then(|()| refuses_what_is_missing(make, &calls))
+        is_each_alone(&members, &calls).and_then(|()| refuses_what_is_missing(make, &calls))
     });
 }
 
 /// Refuses a first input of one domain, then takes another as a new one does.
 fn takes_another_domain(
     make: impl Fn() -> Box<dyn Subject>,
+    look: impl Fn(&mut dyn Subject) -> String,
     inputs: &[Input],
     calls: &[Call],
 ) -> Result<(), String> {
@@ -177,7 +235,7 @@ fn takes_another_domain(
             let none = Series::default();
             // One that was fed before it was added has its domain.
             let (got, wanted) = (subject.select(input, &none), new.select(input, &none));
-            if got != wanted || subject.look() != new.look() {
+            if got != wanted || look(&mut *subject) != look(&mut *new) {
                 return Err(format!(
                     "{refused:?} was refused ({error}), then {input:?} gives {got:?}, \
                      and a new one {wanted:?}"
@@ -194,10 +252,26 @@ fn takes_another_domain(
 fn taf09_r4_a_refused_first_input_leaves_the_domain_open() {
     every_metric("TAF09-R4", |case| {
         let make = || (case.class.make)(case.policy);
-        takes_another_domain(make, case.class.inputs, &case.calls)
+        takes_another_domain(
+            make,
+            |subject| subject.look(),
+            case.class.inputs,
+            &case.calls,
+        )
     });
     every_pipeline("TAF09-R4", |(members, calls)| {
-        takes_another_domain(|| Box::new(pipeline(members)), PIPELINE_INPUTS, calls)
+        // Of two metrics of a user one may have taken what the other refused.
+        let of_a_user = alone(members, true).len();
+        let look = |subject: &mut dyn Subject| {
+            if of_a_user < 2 {
+                return subject.look();
+            }
+            let values = subject.values().into_iter().zip(members);
+            let own = values.filter(|(_, (place, ..))| *place < PIPELINE_METRICS);
+            format!("{:?}", own.map(|(value, _)| value).collect::<Vec<_>>())
+        };
+        let make = || Box::new(pipeline(members)) as Box<dyn Subject>;
+        takes_another_domain(make, look, PIPELINE_INPUTS, calls)
     });
 }
 
@@ -244,24 +318,16 @@ fn taf09_r5_the_error_is_that_of_the_first_bad_value() {
         }
         Ok(())
     });
-    // The metrics of a pipeline are asked in the order in which they were added.
+    // The metrics of the crate are asked in the order in which they were added,
+    // then those of a user are fed in theirs.
     every_pipeline("TAF09-R5", |(members, calls)| {
-        let checked: Members = members
-            .iter()
-            .filter(|(place, ..)| *place < PIPELINE_METRICS)
-            .cloned()
-            .collect();
-        if checked.is_empty() {
-            return Ok(());
-        }
-        let mut subject = pipeline(&checked);
-        let mut singles: Vec<_> = checked
-            .iter()
-            .map(|member| pipeline(&vec![member.clone()]))
-            .collect();
+        let mut subject = pipeline(members);
+        let mut singles = alone(members, false);
+        singles.extend(alone(members, true));
         for call in calls {
             let fed = feed(&mut subject, call);
-            let wanted = singles.iter_mut().try_for_each(|single| feed(single, call));
+            let mut each = singles.iter_mut();
+            let wanted = each.try_for_each(|(_, single)| feed(single, call));
             compare(call, fed.clone(), wanted)?;
             if fed.is_err() {
                 return Ok(());
@@ -298,7 +364,7 @@ fn draw_growth(draw: &mut Draw, place: usize) -> Growth {
         place,
         rates,
         capital: 10.0_f64.powf(draw.number(-3.0, 9.0)),
-        bars: draw.of(&[2, 3, 4, 5, 12, 40]),
+        bars: draw.of(&[2, 3, 4, 5, 12, 40, 250]),
         way: draw.within(0, WAYS.len() - 1),
         seed: draw.within(0, 1 << 40) as u64,
     }
@@ -399,10 +465,15 @@ fn value_of(class: &Class, input: Input, series: &Series) -> Option<f64> {
 fn is_the_answer_of_the_returns(class: &Class, growth: &Growth) -> Result<(), String> {
     let (returns, levels) = growth.returns_and_levels();
     let wanted = value_of(class, Input::Returns, &returns);
-    let least_error = growth.least_error(&returns);
+    let mut least_error = growth.least_error(&returns);
     let mut inputs = vec![(Input::Equity, levels.clone())];
-    // A P&L of more than half the capital is no exact difference any more.
-    if growth.rates.iter().flatten().all(|rate| *rate >= -0.5) {
+    // The running capital has the rounding of what it was on every bar so far. It
+    // is not followed when it has lost nearly all. A P&L of at most half the
+    // capital is an exact difference, so few of these need no allowance.
+    let is_exact = growth.rates.iter().flatten().all(|rate| *rate >= -0.5);
+    let fall_of = |levels: &[f64]| levels.iter().sum::<f64>() / levels[growth.bars];
+    let fall = fall_of(&levels.0).max(fall_of(&levels.1));
+    if (is_exact && growth.bars <= 40) || fall < 1.0e8 {
         let capital = Input::Pnl([levels.0[0], levels.1[0]]);
         let of_levels = Series(Growth::period_pnl(&levels.0), Growth::period_pnl(&levels.1));
         inputs.push((capital, of_levels));
@@ -415,6 +486,9 @@ fn is_the_answer_of_the_returns(class: &Class, growth: &Growth) -> Result<(), St
         inputs.push((capital, of_capital));
     }
     for (input, series) in inputs {
+        if input != Input::Equity && !(is_exact && growth.bars <= 40) {
+            least_error = growth.least_error(&returns) * fall;
+        }
         let got = value_of(class, input, &series);
         // A deviation is zero, and not only small.
         let is_deviation = ["AnnualizedVolatility", "TrackingError"].contains(&class.name);
@@ -494,6 +568,106 @@ fn taf09_r7_equity_gives_the_answer_of_its_returns() {
     every_growth("TAF09-R7", &equity_classes(), is_the_answer_of_the_returns);
 }
 
+/// The answers to an equity and to the returns that it was made of.
+fn both(make: impl Fn() -> Box<dyn Subject>, returns: &[f64]) -> [Option<f64>; 2] {
+    let level = |level: &mut f64, simple_return: &f64| {
+        *level *= 1.0 + simple_return;
+        Some(*level)
+    };
+    let mut levels = vec![100.0];
+    levels.extend(returns.iter().scan(100.0, level));
+    [(Input::Returns, returns.to_vec()), (Input::Equity, levels)].map(|(input, values)| {
+        let mut metric = make();
+        metric.select(input, &Series(values, Vec::new())).unwrap();
+        metric.values()[0].map(f64::from_bits)
+    })
+}
+
+fn are_close(pair: [Option<f64>; 2], least_error: f64) -> bool {
+    match pair {
+        [Some(one), Some(other)] => (one - other).abs() <= least_error * one.abs().max(1.0),
+        pair => pair == [None, None],
+    }
+}
+
+/// The rule leaves out answers that turn on two equal numbers. This is what does
+/// hold there: a little beside them both answers are the same again.
+#[test]
+fn taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same() {
+    for growth in [0.01, -0.01, 0.0003, 0.03, 0.25] {
+        let returns = [growth; 12];
+        let omit = NanPolicy::Omit;
+        // With the growth itself, only what is no ratio has the same answer.
+        let deviation = || Box::new(DownsideDeviation::new(1.0, growth, omit).unwrap()) as _;
+        let found = both(deviation, &returns);
+        assert!(are_close(found, 1.0e-15), "TAF09-R7: {found:?} at {growth}");
+        for beside in [1.0e-6, -1.0e-6] {
+            let required = growth + beside;
+            for (name, found) in [
+                (
+                    "SortinoRatio",
+                    both(
+                        || Box::new(SortinoRatio::new(1.0, required, omit).unwrap()),
+                        &returns,
+                    ),
+                ),
+                (
+                    "OmegaRatio",
+                    both(
+                        || Box::new(OmegaRatio::new(1.0, required, omit).unwrap()),
+                        &returns,
+                    ),
+                ),
+                (
+                    "DownsideDeviation",
+                    both(
+                        || Box::new(DownsideDeviation::new(1.0, required, omit).unwrap()),
+                        &returns,
+                    ),
+                ),
+                (
+                    "ModifiedSharpeRatio",
+                    both(
+                        || Box::new(ModifiedSharpeRatio::new(1.0, required, 0.95, omit).unwrap()),
+                        &returns,
+                    ),
+                ),
+            ] {
+                assert!(
+                    are_close(found, 1.0e-6),
+                    "TAF09-R7: {name} of a growth of {growth} with {required}: {found:?}"
+                );
+            }
+        }
+    }
+    // An equity that regains its peak, and one that misses it by a little or
+    // passes it: only how long a fall lasts, and how many there are, is open.
+    for passes in [0.0, 1.0e-9, -1.0e-9] {
+        let returns = [0.1, -1.0 / 11.0, 0.1 + passes].repeat(5);
+        for class in equity_classes().iter().filter(|class| !class.paired) {
+            let of_falls = ["MaximumDrawdownDuration", "AverageDrawdown"].contains(&class.name);
+            if of_falls && passes == 0.0 {
+                continue;
+            }
+            let found = both(|| (class.make)(NanPolicy::Omit), &returns);
+            assert!(
+                are_close(found, 1.0e-12),
+                "TAF09-R7: {} beside the peak by {passes}: {found:?}",
+                class.name
+            );
+        }
+    }
+    // A still excess over a benchmark that moves: the caller has rounded the
+    // returns, so these keep a spread, and the equity has none.
+    let benchmark: Vec<f64> = (0..40).map(|bar| f64::from(bar % 7) * 0.003).collect();
+    let primary = benchmark.iter().map(|value| value + 0.001).collect();
+    let mut deviation = TrackingError::new(1.0, false, NanPolicy::Omit).unwrap();
+    let returns = Series(primary, benchmark);
+    Subject::select(&mut deviation, Input::Returns, &returns).unwrap();
+    let found = deviation.value().unwrap();
+    assert!(found < 1.0e-17, "TAF09-R7: a still excess has {found}");
+}
+
 /// Series of one kind whose returns deviate by `spread` of the smallest error
 /// that the conversion can have, or more, and the returns as they are converted.
 #[derive(Debug, Clone)]
@@ -503,7 +677,66 @@ struct Real {
     series: Series,
 }
 
+/// Still bars and a real move on one of them, or on a few. All moves together
+/// may be far below the rounding of all bars, as one move `x` on `n` bars has a
+/// deviation of `x / sqrt(n)`.
+fn draw_still_but_a_few(draw: &mut Draw, place: usize) -> Real {
+    let is_equity = draw.one_in(2);
+    let bars = draw.of(&[30, 250, 250, 1_000]);
+    let capital = [draw.number(1.0, 1.0e13), draw.number(1.0, 1.0e13)];
+    let mut side = |capital: f64| {
+        let growths = [0.0, 1.0e-4, -1.0e-4, 0.01, -0.01];
+        let growth: f64 = draw.of(&growths[..if bars > 250 { 3 } else { 5 }]);
+        // A little above twice the error of both sides of a pair together. The
+        // capital of a P&L has the rounding of every bar so far.
+        let fall = if is_equity {
+            0.0
+        } else {
+            bars as f64 * (1.0 + growth).min(1.0).powi(-bars)
+        };
+        let least = f64::EPSILON * (40.0 + 8.0 * fall * growth.abs());
+        let moved: Vec<(i32, f64)> = (0..draw.of(&[1, 1, 2, 5]))
+            .map(|_| {
+                let size = least * 10.0_f64.powf(draw.number(0.0, 2.0));
+                let sign = draw.of(&[1.0, -1.0]);
+                (draw.within(0, bars as usize - 1) as i32, sign * size)
+            })
+            .collect();
+        let mut found = Vec::new();
+        let mut level = capital;
+        if is_equity {
+            found.push(level);
+        }
+        for bar in 0..bars {
+            let its_move = moved.iter().find(|(place, _)| *place == bar);
+            let simple_return = growth + its_move.map_or(0.0, |(_, size)| *size);
+            let next = level * (1.0 + simple_return);
+            found.push(if is_equity {
+                next
+            } else {
+                level * simple_return
+            });
+            level = next;
+        }
+        found
+    };
+    let series = Series(side(capital[0]), side(capital[1]));
+    let input = if is_equity {
+        Input::Equity
+    } else {
+        Input::Pnl(capital)
+    };
+    Real {
+        place,
+        input,
+        series,
+    }
+}
+
 fn draw_real(draw: &mut Draw, place: usize) -> Real {
+    if draw.one_in(3) {
+        return draw_still_but_a_few(draw, place);
+    }
     let kind = draw.within(0, 3);
     let bars: i32 = draw.of(&[4, 5, 9, 30]);
     let capital = [draw.number(1.0, 1.0e6), draw.number(1.0, 1.0e6)];
@@ -605,7 +838,12 @@ fn taf09_r8_a_real_deviation_keeps_its_result() {
         "TAF09-R8",
         |draw, number| draw_real(draw, number % classes.len()),
         |_| Vec::new(),
-        |real| format!("{} {real:?}", classes[real.place].name),
+        |real| {
+            // The number of the case and the seed draw a long one again.
+            let mut text = format!("{} {real:?}", classes[real.place].name);
+            text.truncate(1_500);
+            text
+        },
         |real| {
             let class = &classes[real.place];
             let returns = converted(real.input, &real.series);
