@@ -434,6 +434,31 @@ def test_a_pipeline_inside_a_pipeline() -> None:
     assert "position 0: inf" in text
 
 
+@pytest.mark.parametrize("wrap", [False, True], ids=["alone", "inside"])
+def test_a_metric_that_is_configured_again_is_fed(wrap: bool) -> None:
+    """Its `__init__` makes a new state; the pipeline feeds that one."""
+    metrics = [SharpeRatio(), TotalReturn()]
+    added = [metrics[0], pipeline_of(metrics[1:])] if wrap else metrics
+    pipeline = pipeline_of(added)
+    metrics[0].__init__(periods_per_year=12.0)
+    metrics[1].__init__()
+    pipeline.from_returns([0.01, 0.02, 0.03]).append(0.05)
+    assert [len(metric) for metric in metrics] == [4, 4]
+    expected = SharpeRatio(periods_per_year=12.0).from_returns([0.01, 0.02, 0.03, 0.05])
+    assert metrics[0].compute() == expected.compute()
+    for metric in metrics:
+        metric.__init__()
+        metric.from_returns([0.5])
+    pipeline.append(0.25)
+    assert looks_of(metrics) == [
+        look(cls().from_returns([0.5, 0.25])) for cls in (SharpeRatio, TotalReturn)
+    ]
+    # A state that is new and has no domain refuses, and no metric is fed.
+    metrics[1].__init__()
+    refusal(lambda: pipeline.append(0.25))
+    assert [len(metric) for metric in metrics] == [2, 0]
+
+
 class Written:
     """A metric that a user wrote: the largest value; it takes no 7."""
 
