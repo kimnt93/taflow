@@ -8,7 +8,7 @@ fn err(e: impl ToString) -> PyErr {
 /// Native state backing `taflow.metrics.ParametricExpectedShortfall`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct ParametricExpectedShortfall {
-    inner: State,
+    pub(super) inner: State,
 }
 #[pymethods]
 impl ParametricExpectedShortfall {

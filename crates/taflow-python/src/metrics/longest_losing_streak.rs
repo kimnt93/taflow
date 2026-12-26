@@ -8,7 +8,7 @@ fn err(e: impl ToString) -> PyErr {
 /// Native state backing `taflow.metrics.LongestLosingStreak`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct LongestLosingStreak {
-    inner: State,
+    pub(super) inner: State,
 }
 #[pymethods]
 impl LongestLosingStreak {

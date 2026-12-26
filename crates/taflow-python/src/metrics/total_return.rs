@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::TotalReturn as State, NanPolicy};
 /// Native state backing `taflow.metrics.TotalReturn`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct TotalReturn {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]
