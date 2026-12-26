@@ -10,20 +10,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
   - `CandleEngulfing`: one equal end gives 80 or -80, before 100 or -100. Both ends equal give 0, before 100 or -100. The first output is on the third bar, before on the second.
   - `CandleHarami` and `CandleHaramiCross`: one or two equal ends give 80 or -80, before 0.
   - `CandleThreeOutside`: a second candle with an equal end is no engulfing: 0, before 100 or -100. The first output is on the fourth bar, before on the third.
-  - `CandleCounterAttack`, `CandleMatchingLow` and `CandleStickSandwich`: a close exactly on the limit for "equal" counts: 100, before 0.
-  - `CandleIdenticalThreeCrows`, `CandleOnNeck` and `CandleSeparatingLines`: a price exactly on the limit for "equal" or "near" counts, such as -100, before 0.
-  - `CandleConcealBabySwall`: the shadows and not the body of the fourth candle must cover the third: 100, before 0. The third candle needs more than a very short upper shadow.
-  - `CandleHikkake`: a setup that is confirmed on bar 4 or 5 is not confirmed again: 0, before -200.
-  - `CandleHikkakeModified`: a setup of the first bars can be confirmed on bars 11 to 13: 200, before 0.
+  - `CandleMatchingLow` and `CandleStickSandwich`: a close exactly on the limit for "equal" counts: 100, before 0.
+  - `CandleCounterAttack` and `CandleSeparatingLines`: a price exactly on the limit for "equal" counts: 100 or -100, before 0.
+  - `CandleIdenticalThreeCrows` and `CandleOnNeck`: a price exactly on the limit for "equal" counts: -100, before 0.
+  - `CandleConcealBabySwall`:
+    - The shadows and not the body of the fourth candle must cover the third: 100, before 0.
+    - A fourth candle that only touches the high or the low of the third gives 0, before 100.
+    - A third candle with a very short upper shadow gives 0, before 100.
+  - `CandleHikkake`: a setup that is confirmed on bar 4 or 5 is not confirmed again: 0, before 200 or -200.
+  - `CandleHikkakeModified`: a setup of the first bars can be confirmed on bars 11 to 13: 200 or -200, before 0.
   - `CandleRiseFallThreeMethods`: only the bodies of the three small candles must reach into the range of the first, and the first of them may close beyond it: 100 or -100, before 0.
-  - `CandleThreeBlackCrows`: the candle before must be white: 0, before -100. The first crow may open above it: -100, before 0. The average range no longer keeps the first bar of the series: -100, before 0.
-  - `CandleThreeLineStrike`: a fourth candle that only touches an end gives 0, before -100. An open near the body before is enough: 100, before 0.
+  - `CandleThreeBlackCrows`:
+    - The candle before must be white: 0, before -100.
+    - The first crow may open above the white candle: -100, before 0.
+    - A first crow that closes on the high of the white candle gives 0, before -100.
+    - A second or third crow that opens on an end of the body before gives 0, before -100.
+    - The average range no longer keeps the first bar of the series: -100, before 0, or 0, before -100.
+  - `CandleThreeLineStrike`:
+    - A fourth candle that only touches an end gives 0, before 100 or -100.
+    - An open near the body before is enough: 100 or -100, before 0.
   - `CandleThreeStarsInSouth`: the second candle opens above the first close, and its low is between the first low and the first close: 100, before 0. With a lower low: 0, before 100.
-  - `CandleThreeWhiteSoldiers`: the averages for near and far end before their candle: 100, before 0.
+  - `CandleThreeWhiteSoldiers`: the averages for near and far end before their candle: 100, before 0, or 0, before 100.
   - `CandleStickSandwich` and `CandleThreeStarsInSouth`: a series in chunks gives the same signals as at once, also after a NaN or a huge price.
   - `IntradayMomentumIndex`: a window without any move gives NaN, before 50.
   - `MoneyFlowIndex`: a window with a money flow below 1 gives 0, before 100 without any flow.
+  - `MoneyFlowIndex` with prices or volumes below zero: a falling price is a negative flow. Prices -1, -2 and -3 with volume 10 and period 2 give 0, before 100.
   - `UltimateOscillator`: the order of the periods does not matter: periods of 4, 2 and 3 give 69.754, as 2, 3 and 4 do, before 69.492.
+  - `UltimateOscillator`: a window without a range gives 0, also when the sums keep a rounding error. A close of 0.1, 0.2, 0.4, 0.4 and 0.4 with periods of 2 gives 0, before 100.
   - `PlusDirectionalIndicator` and `MinusDirectionalIndicator` with period 1: a ratio of 0 to 1, such as 0.6, before 60.
+  - `PlusDirectionalIndicator` and `MinusDirectionalIndicator` with any period: a true range below 1e-14 gives 0.
+    A close that moves by 1 for 19 bars and then stands still for 600 ends at 0 with period 14, before 66.7.
   - `PlusDirectionalMovement` and `MinusDirectionalMovement` with period 1: NaN on the first bar, before 0.
   - `MovingAverageConvergenceDivergenceExtended` with equal periods and two average types: the fast average minus the slow one, such as 0.083, before -0.083.
