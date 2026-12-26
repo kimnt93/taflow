@@ -4,6 +4,7 @@ use numpy::PyArray1;
 use pyo3::prelude::*;
 use pyo3::sync::MutexExt;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use taflow::error::TaResult;
 use taflow::indicators::{SessionVolumeLevels as State, SessionVolumeLevelsValue};
 
 /// A long `extend` runs without the GIL. Another thread that uses the same object
@@ -16,6 +17,31 @@ struct Levels {
     point_of_control: Vec<f64>,
     value_area_high: Vec<f64>,
     value_area_low: Vec<f64>,
+}
+
+impl Levels {
+    /// Not inlined: beside the code that gives the GIL back, the loop has too few
+    /// registers and reads its pointers from the stack at each bar.
+    #[inline(never)]
+    fn extend(
+        &mut self,
+        high: &[f64],
+        low: &[f64],
+        close: &[f64],
+        volume: &[f64],
+        anchor: &[bool],
+    ) -> TaResult<()> {
+        self.inner.extend_slice_into(
+            high,
+            low,
+            close,
+            volume,
+            anchor,
+            &mut self.point_of_control,
+            &mut self.value_area_high,
+            &mut self.value_area_low,
+        )
+    }
 }
 
 impl SessionVolumeLevels {
@@ -82,17 +108,8 @@ impl SessionVolumeLevels {
             anchor.as_slice()?,
         );
         py.detach(|| {
-            let levels = &mut *self.0.lock().unwrap_or_else(PoisonError::into_inner);
-            levels.inner.extend_slice_into(
-                high,
-                low,
-                close,
-                volume,
-                anchor,
-                &mut levels.point_of_control,
-                &mut levels.value_area_high,
-                &mut levels.value_area_low,
-            )
+            let mut levels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            levels.extend(high, low, close, volume, anchor)
         })
         .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
