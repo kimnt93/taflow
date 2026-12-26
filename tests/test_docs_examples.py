@@ -15,6 +15,8 @@ import re
 import numpy as np
 import pytest
 
+from scripts.verification.registry import ReferenceKind, build_registry
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = [ROOT / "README.md"] + sorted((ROOT / "docs").glob("*.md"))
 
@@ -116,3 +118,26 @@ def test_doc_examples_run(path):
         executed += 1
 
     assert executed, f"{path.name}: every python snippet was skipped"
+
+
+def test_the_readme_counts_the_references_as_the_registry_does():
+    """The badge and the features name how many classes match what."""
+    specs = build_registry().values()
+    formulas = sum(s.oracle_kind is ReferenceKind.REPOSITORY_FORMULA for s in specs)
+    libraries = sum(s.oracle_kind is ReferenceKind.EXTERNAL_LIBRARY for s in specs)
+    numpy = sum(s.oracle_source == "NumPy" for s in specs) - formulas
+    readme = " ".join((ROOT / "README.md").read_text().split())
+
+    assert f"correctness-{libraries}_library_%2B_{formulas}_formula-" in readme
+    assert (
+        f'alt="{libraries} classes match a function of a library, '
+        f'{formulas} a formula of this repository"'
+    ) in readme
+    assert (
+        f"All {len(specs)} classes match their reference: {libraries - numpy} match "
+        "TA-Lib, Wickra, pandas-ta-classic, or Smart Money Concepts, "
+        f"{numpy} match a function of NumPy, and {formulas} match a formula"
+    ) in readme
+
+    report = (ROOT / "verify" / "CORRECTNESS.md").read_text()
+    assert f"MATCH: {len(specs)}\n" in report
