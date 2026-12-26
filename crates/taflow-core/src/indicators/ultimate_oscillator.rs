@@ -126,10 +126,12 @@ impl UltimateOscillator {
         let true_high = high.max(previous);
         let bp = close - true_low;
         let tr = true_high - true_low;
-        // Eviction candidates are read at each period's lag BEFORE pushing;
-        // each period evicts exactly when its own ring would have been full.
+        // Eviction candidates are read at each period's lag BEFORE pushing. All
+        // three sums hold their full period at the first output, so each evicts
+        // from the bar after it.
+        let before = self.seen;
         let old = |sums: &FlowSums| {
-            (self.seen >= sums.period).then(|| {
+            (before >= self.max_period).then(|| {
                 (
                     ring_lag(&self.bp, sums.period),
                     ring_lag(&self.tr, sums.period),
@@ -147,7 +149,11 @@ impl UltimateOscillator {
             (&mut self.second, old2),
             (&mut self.third, old3),
         ] {
-            sums.advance(old.map(|o| o.0), old.map(|o| o.1), bp, tr);
+            // As in TA-Lib, a shorter sum starts late, to be full at the first
+            // output: earlier flows would leave another rounding error in it.
+            if before + sums.period >= self.max_period {
+                sums.advance(old.map(|o| o.0), old.map(|o| o.1), bp, tr);
+            }
         }
         self.value = (self.seen >= self.max_period)
             .then(|| Self::combined(&self.first, &self.second, &self.third));

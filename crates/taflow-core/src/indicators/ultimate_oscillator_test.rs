@@ -107,6 +107,34 @@ fn a_rounding_error_of_the_sums_is_not_a_range() {
     assert_eq!(on_every_way(&bars, [2, 2, 2])[5], 100.0);
 }
 
+/// The sum of a shorter period starts at the first output, as in TA-Lib 0.7.1. One
+/// that takes in the moves before it ends with another rounding error, and gives
+/// 100 and 0 here.
+#[test]
+fn the_shorter_sums_start_at_the_first_output() {
+    let bars = [9.1, 25.9, 163.2, 163.2, 163.2, 163.2, 163.2, 163.2].map(|price| [price; 3]);
+    let last = on_every_way(&bars, [2, 2, 3])[7];
+    assert!((last - 100.0 / 7.0).abs() < 1e-12, "{last}");
+
+    let mut bars = vec![
+        [116.6, 108.8, 111.7],
+        [130.1, 119.7, 124.3],
+        [147.7, 146.2, 147.1],
+        [146.9, 143.0, 143.2],
+        [161.8, 153.0, 157.8],
+        [164.7, 151.2, 158.7],
+        [155.5, 144.9, 148.8],
+        [155.3, 150.3, 151.4],
+        [166.2, 162.4, 165.2],
+        [194.9, 188.4, 191.4],
+        [203.9, 197.8, 203.2],
+        [241.6, 238.6, 240.9],
+    ];
+    bars.extend([[240.9; 3]; 31]);
+    let last = on_every_way(&bars, [7, 14, 28])[42];
+    assert!((last + 50.0 / 7.0).abs() < 1e-12, "{last}");
+}
+
 /// TA-Lib 0.7.1 takes a range as zero when it lies strictly between -1e-14 and 1e-14.
 #[test]
 fn the_least_range_is_that_of_talib() {
