@@ -324,3 +324,44 @@ fn the_range_of_the_returns_is_kept_in_step() {
         }
     }
 }
+
+/// A slice is tested as a whole first. Each of these passes that quick test when
+/// one limit of it is wider, and `append` refuses its last value.
+#[test]
+fn a_whole_slice_is_refused_where_one_by_one_is() {
+    let pnl = |initial_capital| MetricInputKind::PeriodPnl { initial_capital };
+    // Adding in blocks leaves 4 epsilon of the capital, one by one only 2: then
+    // 2.4 more are too much.
+    let mut collapse = vec![-(0.0625 - f64::EPSILON / 4.0); 16];
+    collapse.extend([-0.15 * f64::EPSILON; 16]);
+    let mut sixteenths = vec![-6.25; 16];
+    sixteenths[15] = -6.250000000000002;
+    for (limit, kind, before, values) in [
+        (
+            "the largest log return",
+            MetricInputKind::LogReturns,
+            0.5,
+            vec![709.0, 709.782_712_893_384_1],
+        ),
+        (
+            "the level before",
+            MetricInputKind::Equity,
+            1.0e-300,
+            vec![1.0e150],
+        ),
+        ("the safe level", pnl(1.0e-155), 0.0, vec![1.0e160]),
+        ("the margin of a block", pnl(1.0), 0.0, collapse),
+        ("the bars of a block", pnl(100.0), 0.0, sixteenths),
+    ] {
+        let mut whole = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+        whole.append(before).unwrap();
+        let mut single = whole.clone();
+        let refused = values
+            .iter()
+            .try_for_each(|&value| single.append(value).map(|_| ()))
+            .expect_err(limit);
+        let unchanged = format!("{whole:?}");
+        assert_eq!(whole.extend(&values, |_| Ok(())), Err(refused), "{limit}");
+        assert_eq!(format!("{whole:?}"), unchanged, "{limit}");
+    }
+}

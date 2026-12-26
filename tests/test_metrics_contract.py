@@ -460,13 +460,14 @@ def test_a_metric_that_is_configured_again_is_fed(wrap: bool) -> None:
 
 
 class Written:
-    """A metric that a user wrote: the largest value; it takes no 7."""
+    """A metric that a user wrote: the largest value; it takes no 7 unless told."""
 
-    def __init__(self) -> None:
+    def __init__(self, sevens: bool = False) -> None:
         self.taken: list[float] = []
+        self.sevens = sevens
 
     def _take(self, values: Any) -> Any:
-        if 7.0 in values:
+        if 7.0 in values and not self.sevens:
             raise RuntimeError("no 7")
         self.taken.extend(values)
         return self
@@ -531,6 +532,28 @@ def test_what_holds_for_a_metric_that_a_user_wrote() -> None:
         pipeline.from_returns([0.01, 7.0])
     assert [len(written), len(after)] == [0, 0]
     assert_open(pipeline)
+    # Of two, the first has taken what the second refuses.
+    written = [Written(sevens=True), Written()]
+    pipeline = pipeline_of([*written, after])
+    with pytest.raises(RuntimeError, match="no 7"):
+        pipeline.from_returns([0.01, 7.0])
+    assert [len(metric) for metric in (*written, after)] == [2, 0, 0]
+
+
+def test_a_metric_of_the_package_refuses_before_one_that_a_user_wrote() -> None:
+    """It is asked, so its error comes first also when it was added last."""
+    written, raises = Written(), SharpeRatio(nan_policy="raise")
+    pipeline = pipeline_of([written, TotalReturn(), raises])
+    kind, text = refusal(lambda: pipeline.from_returns([7.0, np.nan]))
+    assert kind is ValueError
+    assert "position 1" in text
+    pipeline.from_returns([0.01])
+    for refused in (lambda: pipeline.append(np.nan), lambda: pipeline.extend([7.0, np.nan])):
+        assert refusal(refused)[0] is ValueError
+    # Only a 7 that all of the package take gets to the one that takes none.
+    with pytest.raises(RuntimeError, match="no 7"):
+        pipeline.append(7.0)
+    assert [len(written), len(raises)] == [1, 1]
 
 
 def test_a_subclass_is_a_metric_that_a_user_wrote() -> None:
@@ -540,13 +563,18 @@ def test_a_subclass_is_a_metric_that_a_user_wrote() -> None:
         def from_returns(self, returns: Any, *, column: str | None = None) -> Any:
             return super().from_returns(np.asarray(returns) / 100.0)
 
+        def append(self, value: float) -> Any:
+            return super().append(value / 100.0)
+
     percent = np.array([-150.0, 2.0, 3.0])
     refusal(lambda: SharpeRatio().from_returns(percent))
-    pipeline = pipeline_of([InPercent()])
+    # A pipeline of one metric asks none, so there is another one beside it.
+    pipeline = pipeline_of([InPercent(), Written()])
     refusal(lambda: pipeline.from_returns(percent))
-    pipeline.from_returns([-50.0, 2.0, 3.0])
-    expected = SharpeRatio().from_returns([-0.5, 0.02, 0.03]).compute()
-    assert pipeline.compute() == {"0": expected}
+    pipeline.from_returns([-50.0, 2.0, 3.0]).append(-60.0)
+    expected = SharpeRatio().from_returns([-0.5, 0.02, 0.03, -0.6]).compute()
+    assert pipeline.compute() == {"0": expected, "1": 3.0}
+    assert len(pipeline) == 4
 
 
 def run_side_by_side(calls: list[Callable[[], Any]]) -> list[Exception]:

@@ -283,19 +283,22 @@ pub fn classes() -> Vec<Class> {
     .concat()
 }
 
-/// A metric that a user wrote: it refuses a 7 and knows how much it took.
-#[derive(Default)]
+/// The reason of a refusal by a metric that a user wrote.
+pub const NO_SEVEN: &str = "the metric of the user takes no 7";
+
+/// A metric that a user wrote: it knows what it took, and may refuse a 7.
 struct Foreign {
     taken: Vec<f64>,
+    takes_seven: bool,
 }
 
 impl Foreign {
     fn take(&mut self, values: &[f64]) -> MetricResult<()> {
-        if values.contains(&7.0) {
+        if !self.takes_seven && values.contains(&7.0) {
             return Err(MetricError::InvalidParameter {
                 name: "value",
                 value: "7".to_owned(),
-                reason: "the metric of the user takes no 7",
+                reason: NO_SEVEN,
             });
         }
         self.taken.extend(values);
@@ -339,8 +342,8 @@ impl PipelineMetric for Foreign {
 /// What a metric of a pipeline took on its own, before it was added.
 pub type Before = Option<(Input, Series)>;
 
-/// Metrics of a pipeline by their place in [`return_classes`]; the place after
-/// the last one is the metric of the user.
+/// Metrics of a pipeline by their place in [`pipeline`]; the two places after the
+/// last one are metrics of a user, of which the first refuses a 7.
 pub type Members = Vec<(usize, NanPolicy, Before)>;
 
 macro_rules! add {
@@ -359,7 +362,9 @@ macro_rules! add {
             place += 1;
         )+
         if place <= $place {
-            $pipeline.add($name, Foreign::default()).unwrap();
+            let takes_seven = $place > place;
+            let taken = Vec::new();
+            $pipeline.add($name, Foreign { taken, takes_seven }).unwrap();
         }
     }};
 }
