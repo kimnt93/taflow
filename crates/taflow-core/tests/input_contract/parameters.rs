@@ -382,8 +382,9 @@ fn taf06_r4_the_window_has_the_limit() {
 
 /// The answers on small sizes and plain floats are those of version 0.1.2.
 ///
-/// `refusals.txt` holds what 0.1.2 refused. FracDiff with an infinite `d` is not
-/// in it, because 0.1.2 did not return from that call.
+/// `refusals.txt` holds what 0.1.2 refused, and what the constructors refuse that
+/// came after it. FracDiff with an infinite `d` is not in it, because 0.1.2 did not
+/// return from that call.
 #[test]
 fn the_earlier_refusals_keep_their_text() {
     assert_eq!(refusals(), include_str!("refusals.txt"));

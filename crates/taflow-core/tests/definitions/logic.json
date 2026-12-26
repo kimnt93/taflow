@@ -1,0 +1,214 @@
+{
+  "covered": [
+    "../../src/indicators/bars_since.rs",
+    "../../src/indicators/session_volume_levels.rs",
+    "../../src/indicators/active_zone_list.rs",
+    "../../src/indicators/equity_basis.rs",
+    "../../src/indicators/rolling_calmar.rs",
+    "../../src/indicators/rolling_recovery_factor.rs",
+    "../../src/indicators/rolling_variance_ratio.rs",
+    "../../src/indicators/fair_value_gap.rs",
+    "../../src/indicators/break_of_structure_change_of_character.rs",
+    "../../src/stream/session_flags.rs"
+  ],
+  "compile": [
+    ["cargo", "test", "--locked", "--release", "-p", "taflow", "--test", "definitions", "--no-run"]
+  ],
+  "tests": [
+    {
+      "command": ["cargo", "test", "--locked", "--release", "-p", "taflow", "--no-fail-fast", "--test", "definitions", "--"],
+      "results": "cargo",
+      "only": ["{test}"],
+      "files": ["main.rs", "cases.rs", "volume.rs", "equity.rs", "events.rs", "every_way.rs", "../input_contract/draw.rs"],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF08-R8",
+      "rule": "R8: without a true condition there is no count: `BarsSince` with `before_first=\"nan\"` gives NaN before the first one.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "False, False, True, False with nan: none, none, 0, 1; with zero, as before: 0, 1, 0, 1",
+      "refused": "the same conditions with nan: 0, 1, 0, 1",
+      "tests": ["taf08_r8_no_count_before_the_first_true_condition"]
+    },
+    {
+      "id": "TAF08-R9",
+      "rule": "R9: with a `bin_size` the bins of the volume profile have a fixed size and place, and volume never moves when the range grows.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "bin size 1, volume 1 at 100.5 and then 1,000,000 at 199.5: point of control 199.5",
+      "refused": "the same bars: 100.979, a price near which nearly nothing was traded",
+      "tests": ["taf08_r9_volume_stays_at_its_price", "taf08_r9_a_wide_range_costs_no_more_than_its_bars"]
+    },
+    {
+      "id": "TAF08-R10",
+      "rule": "R10: `advance_flags` returns one flag for each zone active before the step, in that order, and leaves the state that `advance` leaves.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "zones 10 to 11 and 20 to 21, price 20.5: false, true",
+      "refused": "the same zones and price: false, one flag for two zones",
+      "tests": ["taf08_r10_one_flag_for_each_zone"]
+    },
+    {
+      "id": "TAF08-R11",
+      "rule": "R11: with the basis fraction a ratio of an equity does not change with its scale: recovery is (last/first - 1) / largest fractional drawdown, and Calmar the mean simple return of a bar over that drawdown.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "equity 100, 110, 99, 120: recovery 2, and 2 for twice the equity",
+      "refused": "the same equities: 200 and 400",
+      "tests": ["taf08_r11_the_scale_of_the_equity_changes_nothing"]
+    },
+    {
+      "id": "TAF08-R12",
+      "rule": "R12: integer session ids are compared exactly, float ids as before.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "ids 10^18 and 10^18 + 1: true, true",
+      "refused": "the same ids: true, false",
+      "tests": ["taf08_r12_integer_sessions_are_compared_exactly"]
+    },
+    {
+      "id": "TAF08-R13",
+      "rule": "With `max_zones` a new gap takes the place of the oldest open one; without it nothing changes.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "one zone at most, two open gaps, a bar that reaches the older one: no mitigation",
+      "refused": "the same bars: a mitigation of the gap that gave way",
+      "tests": ["taf08_r13_the_oldest_gap_gives_way"]
+    },
+    {
+      "id": "TAF08-R14",
+      "rule": "With `structure_from=\"swings\"` a structure is made of the last four swings, whatever bars lie between them.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "length 2, lows of 8 and 9 and highs of 12 and 14 with bars between them: a break of structure at 12",
+      "refused": "the same bars: no event, because each bar was taken for a swing",
+      "tests": ["taf08_r14_a_structure_is_made_of_swings"]
+    },
+    {
+      "id": "TAF08-R15",
+      "rule": "With `ratio_of=\"horizons\"` the ratio is the variance of the changes of the spread over q bars over q times that over one bar, and 1 when all changes are equal.",
+      "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
+      "allowed": "spread 0, 1, 0, 1, 0 and q 2: 0, as no change over two bars is left",
+      "refused": "the same spread for each q: the variance of a over that of b",
+      "tests": ["taf08_r15_the_variance_ratio_compares_two_horizons"]
+    },
+    {
+      "id": "TAF08-R16",
+      "rule": "Each new definition gives the same bits in one slice, in chunks, bar by bar and after a reset, and `value` is the last element of the history.",
+      "source": "AGENTS.md: batch, repeated extend and scalar append leave identical state and histories",
+      "allowed": "a volume profile with a bin size after 20 bars and a reset: the levels of a new state",
+      "refused": "the same state: a value area that still counts the volume from before the reset",
+      "tests": ["taf08_r16_every_way_gives_the_same_bits"]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF08-F1",
+      "file": "../../src/indicators/bars_since.rs",
+      "find": "            None => None,",
+      "replace": "            None => Some(0),",
+      "noticed_by": ["TAF08-R8"]
+    },
+    {
+      "id": "TAF08-F2",
+      "file": "../../src/indicators/session_volume_levels.rs",
+      "find": "            profile: Profile::Price(PriceBins::new(bin_size)?),",
+      "replace": "            profile: PriceBins::new(bin_size).map(|_| Profile::Range(RangeBins::new(24)))?,",
+      "noticed_by": ["TAF08-R9"]
+    },
+    {
+      "id": "TAF08-F3",
+      "file": "../../src/indicators/session_volume_levels.rs",
+      "find": "(booked == most && place < self.fullest)",
+      "replace": "(booked == most && place > self.fullest)",
+      "noticed_by": ["TAF08-R9"]
+    },
+    {
+      "id": "TAF08-F4",
+      "file": "../../src/indicators/session_volume_levels.rs",
+      "find": "<= 2.0 * f64::EPSILON * place.abs()",
+      "replace": "<= 0.0",
+      "noticed_by": ["TAF08-R9"]
+    },
+    {
+      "id": "TAF08-F5",
+      "file": "../../src/indicators/active_zone_list.rs",
+      "find": "            !expired && zone.flags & 1 == 0\n        });\n        mitigated\n",
+      "replace": "            !expired && zone.flags & 1 == 0\n        });\n        mitigated.truncate(self.zones.len());\n        mitigated\n",
+      "noticed_by": ["TAF08-R10"]
+    },
+    {
+      "id": "TAF08-F6",
+      "file": "../../src/indicators/active_zone_list.rs",
+      "find": "if !expired && price >= zone.bottom",
+      "replace": "if price >= zone.bottom",
+      "noticed_by": ["TAF08-R10"]
+    },
+    {
+      "id": "TAF08-F7",
+      "file": "../../src/indicators/rolling_recovery_factor.rs",
+      "find": "(last - first) / first / drawdown",
+      "replace": "(last - first) / drawdown",
+      "noticed_by": ["TAF08-R11"]
+    },
+    {
+      "id": "TAF08-F8",
+      "file": "../../src/indicators/rolling_calmar.rs",
+      "find": "Some(sum / (window.len() - 1) as f64 / drawdown)",
+      "replace": "Some((sum + window[0]) / (window.len() - 1) as f64 / drawdown)",
+      "noticed_by": ["TAF08-R11"]
+    },
+    {
+      "id": "TAF08-F9",
+      "file": "../../src/stream/session_flags.rs",
+      "find": "*flag = pair[1] != pair[0];",
+      "replace": "*flag = pair[1] != session_id[0];",
+      "noticed_by": ["TAF08-R12"]
+    },
+    {
+      "id": "TAF08-F10",
+      "file": "../../src/indicators/fair_value_gap.rs",
+      "find": "is_some_and(|most| self.zones.len() > most)",
+      "replace": "is_some_and(|_| false)",
+      "noticed_by": ["TAF08-R13"]
+    },
+    {
+      "id": "TAF08-F11",
+      "file": "../../src/indicators/fair_value_gap.rs",
+      "find": "self.zones.remove(0);",
+      "replace": "self.zones.pop();",
+      "noticed_by": ["TAF08-R13"]
+    },
+    {
+      "id": "TAF08-F12",
+      "file": "../../src/indicators/break_of_structure_change_of_character.rs",
+      "find": "point.filter(|swing| every_bar || !swing.signal.is_nan())",
+      "replace": "point.filter(|_| every_bar || !every_bar)",
+      "noticed_by": ["TAF08-R14"]
+    },
+    {
+      "id": "TAF08-F13",
+      "file": "../../src/indicators/rolling_variance_ratio.rs",
+      "find": "if self.ratio_of == VarianceRatioOf::Horizons {",
+      "replace": "if self.q == 0 {",
+      "noticed_by": ["TAF08-R15"]
+    },
+    {
+      "id": "TAF08-F14",
+      "file": "../../src/indicators/rolling_variance_ratio.rs",
+      "find": "if short.sqrt() <= rounding {",
+      "replace": "if short.sqrt() <= 0.0 * rounding {",
+      "noticed_by": ["TAF08-R15"]
+    },
+    {
+      "id": "TAF08-F15",
+      "file": "../../src/indicators/session_volume_levels.rs",
+      "find": "        self.occupied.clear();\n        self.fullest = 0;\n        self.total = 0.0;\n",
+      "replace": "        self.occupied.clear();\n        self.fullest = 0;\n",
+      "noticed_by": ["TAF08-R16"]
+    },
+    {
+      "id": "TAF08-F16",
+      "file": "../../src/indicators/break_of_structure_change_of_character.rs",
+      "find": "        self.trend = None;\n        self.value = None;\n",
+      "replace": "        self.value = None;\n",
+      "noticed_by": ["TAF08-R16"]
+    }
+  ]
+}
