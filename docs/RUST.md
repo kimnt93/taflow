@@ -19,7 +19,9 @@ taflow-metrics = { git = "https://github.com/kimnt93/taflow" }
 # taflow-metrics = { path = "crates/taflow-metrics" }
 ```
 
-Constructors validate configuration and return `TaResult<Self>` or
+The crates need Rust 1.87 or newer.
+
+Constructors with parameters validate them and return `TaResult<Self>` or
 `MetricResult<Self>`.
 
 ## Reference map
@@ -79,8 +81,8 @@ Rust API documentation for exact trait bounds and default implementation.
 
 ## Why Rust has no indicator `compute()`
 
-Core indicator states retain bounded recurrence state rather than an unbounded
-output history. Bulk methods write aligned results into vectors owned by the
+Core indicator states retain what the next value needs, not the outputs so far. Three
+of them keep zones without a limit: see [zone lists](STREAMING.md#zone-lists). Bulk methods write aligned results into vectors owned by the
 caller, and `value` exposes the latest result. The Python binding owns its
 output cache so Python can offer `compute()` without making every Rust state
 retain all prior output.
@@ -162,6 +164,9 @@ fn bands(close: &[f64]) -> taflow::TaResult<()> {
 
 - `append` and `value` return `None` while a scalar state is warming up.
 - Bulk vectors contain `f64::NAN` at aligned warm-up positions.
+- A NaN in the window of an extremum gives `Some` with NaN, not `None`. The fields of
+  `RollingMinMaxIndexValue` are of type `usize` and hold `usize::MAX` there.
+  [NaN in the input](STREAMING.md#nan-in-the-input) names the classes.
 - Invalid periods and configuration return `TaError`.
 - Slices of different length return `TaError::LengthMismatch` before anything
   changes: the state, its value and the output vectors stay as they were.
@@ -215,7 +220,7 @@ accepted, and every output is NaN.
 
 ### Methods and constructors that refuse
 
-Five states had a bulk method that cut its slices to the shortest one, and three
+Five states had a bulk method that cut its slices to the shortest one, and four
 states had a constructor that took everything. They keep these, marked
 `#[deprecated]` since 0.2.0, with the same results. Use the new ones:
 
@@ -223,10 +228,7 @@ states had a constructor that took everything. They keep these, marked
 |---|---|---|
 | `AverageDirectionalIndex`, `AverageDirectionalIndexRating`, `PlusDirectionalIndicator` | `extend_slices_into` | `try_extend_slices_into` |
 | `ParabolicSar`, `ParabolicSarExtended` | `extend_slice_into` | `try_extend_slice_into` |
-| `ParabolicSar`, `ParabolicSarExtended`, `OpeningRange` | `new` | `try_new` |
-
-`SignedPower` has `try_new` too. Its `new` is not deprecated, and lets a NaN
-exponent through.
+| `ParabolicSar`, `ParabolicSarExtended`, `OpeningRange`, `SignedPower` | `new` | `try_new` |
 
 ```rust
 use taflow::indicators::{AverageDirectionalIndex, ParabolicSar};
@@ -246,6 +248,52 @@ fn refused(high: &[f64], low: &[f64], close: &[f64]) -> taflow::TaResult<()> {
 
     assert!(ParabolicSar::try_new(f64::NAN, 0.2).is_err());
     assert!(AverageDirectionalIndex::new(16_777_217).is_err());
+    Ok(())
+}
+```
+
+These items are deprecated since 0.2.0 too. No indicator uses them:
+
+| Item | Use |
+|---|---|
+| `traits::ParamDefault`, `traits::ParamDef`, `traits::IndicatorFlags`, `traits::IndicatorInfo` | nothing replaces them |
+| `common::OhlcvInputs` with `close_only`, `hlc` and `full` | a slice for each input |
+| `common::fill_nan_prefix` | `slice::fill` on the first elements |
+| `common::validate_length` | `len > lookback` |
+
+### Choosing a definition
+
+Some classes have a corrected definition beside the one of 0.1.2. The constructor
+`new` gives that of 0.1.2, without a warning. These methods choose:
+
+| State | Method | Corrected |
+|---|---|---|
+| `BarsSince` | `with_before_first` | `BeforeFirst::Nan` |
+| `SessionVolumeLevels` | `with_bin_size(bin_size, value_area)`, a constructor | bins of a fixed width |
+| `RollingCalmar`, `RollingRecoveryFactor` | `with_basis` | `EquityBasis::Fraction` |
+| `BreakOfStructureChangeOfCharacter` | `with_structure_from` | `StructureFrom::Swings` |
+| `RollingVarianceRatio` | `with_ratio_of` | `VarianceRatioOf::Horizons` |
+| `AverageDrawdown`, `ConditionalDrawdownAtRisk` of `taflow-metrics` | `with_peak_tolerance` | `primitives::PeakTolerance::Rounding` |
+| `ActiveZoneList` | `advance_flags` in place of `advance` | a flag for each zone that was active before the bar |
+
+`FairValueGap::with_max_zones(50)` is a constructor that keeps at most 50 open gaps.
+`stream::session_changes` compares identifiers of any type as they are, and
+`stream::session_flags` takes `f64`. The [Python
+guide](PYTHON.md#definitions-that-change-in-10) says what each definition gives.
+
+```rust
+use taflow::indicators::{BarsSince, BeforeFirst, EquityBasis, FairValueGap, RollingCalmar};
+use taflow::stream::session_changes;
+
+fn choices() -> taflow::TaResult<()> {
+    let mut bars = BarsSince::new().with_before_first(BeforeFirst::Nan);
+    assert_eq!(bars.append(false), None);
+    assert_eq!(bars.append(true), Some(0.0));
+
+    let _calmar = RollingCalmar::new(14)?.with_basis(EquityBasis::Fraction);
+    let _gaps = FairValueGap::with_max_zones(50)?;
+
+    assert_eq!(session_changes(&[7_i64, 7, 8]), [true, false, true]);
     Ok(())
 }
 ```
@@ -361,6 +409,12 @@ fn metric_report(
         .collect())
 }
 ```
+
+A metric takes an input whole or not at all. So does the pipeline: when a metric of
+this crate refuses an input, no metric has changed. A `PipelineMetric` that you wrote
+cannot be asked first. The pipeline feeds yours before those of the crate, once none
+of these refuses. When yours fails, the ones of yours that were added before it have
+taken the input, and no metric of the crate has.
 
 See the [`MetricPipeline` guide](METRIC_PIPELINE.md) for input-domain rules,
 supported metric classes, continuation, and reset behavior.
