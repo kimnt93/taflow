@@ -11,6 +11,7 @@ how many; a failure names the seed of its graph.
 """
 
 import contextlib
+import copy
 import inspect
 import os
 import pathlib
@@ -661,8 +662,9 @@ def test_taf10_r1_a_refused_bar_leaves_no_trace(rng):
             assert error.value.args[0] in missing
         else:
             got = graph.pipe.append(kept)
-            reads = {field for field in FIELDS if kept.reads[field]}
-            assert reads == plain.fields and max(kept.reads[f] for f in FIELDS) < 2
+            if not plain.reads_own:  # The function of a user reads for itself.
+                reads = {field: count for field, count in kept.reads.items() if count}
+                assert reads == dict.fromkeys(plain.fields, 1)
             for other in (twin.pipe, plain):
                 expected = other.append(row)
                 assert {name: bits(got[name]) for name in got} == {
@@ -918,11 +920,22 @@ def test_a_shared_expression_is_walked_once():
 def test_a_long_chain_does_not_meet_the_recursion_limit():
     pipe = TAPipeline()
     node = pipe.source("x")
-    for _ in range(850):
+    for _ in range(5000):
         node = node + 1
         node.name = "x"
     pipe.output("sum", node)
-    assert pipe.append({"x": 1.0}) == {"sum": 851.0}
+    assert pipe.append({"x": 1.0}) == {"sum": 5001.0}
+
+
+def test_a_deep_copy_goes_on_alone():
+    pipe, node = one_node(Last(), "x")
+    pipe.output("node", node)
+    pipe.append({"x": 1.0})
+    twin = copy.deepcopy(pipe)
+    twin.append({"x": 2.0})
+    # The original state is still on its first bar: its fourth gives None.
+    values = [pipe.append({"x": 3.0})["node"] for _ in range(3)]
+    np.testing.assert_array_equal(values, [3.0, 3.0, NAN])
 
 
 def test_a_function_of_a_user_gets_the_row_itself():
@@ -932,6 +945,46 @@ def test_a_function_of_a_user_gets_the_row_itself():
     row = {"x": 1.0, "only the function knows": 2.0}
     pipe.append(row)
     assert seen[0] is row
+
+
+def test_the_operands_run_from_left_to_right():
+    ran = []
+
+    def user(name):
+        return TAExpr(lambda row: ran.append(name) or 1.0)
+
+    pipe = TAPipeline()
+    pipe.output("sum", (user("a") + user("b")) * user("c") + pipe.source("d"))
+    pipe.output("late", pipe.source("e"))
+    with pytest.raises(KeyError, match="d"):
+        pipe.append({})
+    pipe.append({"d": 1.0, "e": 1.0})
+    assert ran == ["a", "b", "c"]
+
+
+def test_an_output_that_is_no_expr_still_works():
+    class Double:
+        deps = ()
+
+        def eval(self, row):
+            return row["x"] * 2
+
+    pipe = TAPipeline()
+    pipe.output("double", Double())
+    np.testing.assert_array_equal(pipe.extend({"x": [1.0, 2.0]})["double"], [2.0, 4.0])
+
+
+@pytest.mark.parametrize("kind", [tuple, list])
+def test_a_function_of_a_user_runs_once_for_all_picks(kind):
+    ran = []
+    pair = TAExpr(lambda row: ran.append(row) or kind((1.0, 2.0)))
+    pipe = TAPipeline()
+    pipe.output("sum", pair[0] + pair[1])
+    assert pipe.append({}) == {"sum": 3.0}
+    assert len(ran) == 1
+    pipe.output("raw", pipe.expression("raw", pair))
+    with pytest.raises(ValueError, match="'raw' gives 2"):
+        pipe.extend({"x": [1.0]})
 
 
 def test_a_field_that_only_a_function_reads_is_seen_late():
@@ -1016,7 +1069,7 @@ def test_no_old_value_comes_back_after_a_skipped_bar():
 def test_an_index_that_is_no_int_is_refused_at_once(index):
     for state in (BollingerBands(), Pairs()):
         _, node = one_node(state)
-        with pytest.raises(TypeError, match="int"):
+        with pytest.raises(TypeError, match=r"node\[i\] needs an int"):
             node[index]
 
 
@@ -1145,3 +1198,79 @@ def test_numpy_numbers_work_on_both_sides_of_a_node():
     pipe.output("element", array[0])
     expected = {"left": 6.0, "right": 6.0, "difference": -1.0, "element": 6.0}
     assert pipe.append({"x": 3.0}) == expected
+
+
+# --- What docs/PIPELINES.md says about the classes -----------------------------
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = (ROOT / "docs" / "PIPELINES.md").read_text(encoding="utf-8")
+# The default window of FracDiff is longer than the series.
+PARAMETERS = {"FracDiff": {"threshold": 0.01}}
+
+
+def nodes_of_taflow():
+    """Return the names and the inputs of the classes that can be a node."""
+    return {
+        name: list(inspect.signature(cls.append).parameters.values())[1:]
+        for name in taflow.indicators.__all__
+        if hasattr(cls := getattr(taflow, name), "append")
+    }
+
+
+def gives_numbers(value):
+    if isinstance(value, (tuple, list)):
+        return all(map(gives_numbers, value))
+    return value is not None and value == value
+
+
+def test_the_page_counts_the_classes():
+    classes = nodes_of_taflow()
+    assert f"all {len(classes)} classes" in PAGE
+    single = sum(len(inputs) == 1 for inputs in classes.values())
+    assert f"Of the {single} indicator classes with one input" in PAGE
+
+
+def test_the_page_names_the_classes_that_never_recover_from_nan():
+    rng = np.random.default_rng(1)
+    close = (100 + np.cumsum(rng.normal(0, 1, 600))).round(2)
+    # Numbers that each class can use: some take only -1 to 1, or growth.
+    ranges = {"MathAcos": 0.01, "MathAsin": 0.01, "MathAtanh": 0.001}
+    ranges["CumulativeProduct"] = 0.01
+    never, others = set(), set()
+    for name, inputs in nodes_of_taflow().items():
+        if len(inputs) != 1:
+            continue
+        found = others
+        for bar, count in ((0, 40), (300, 1)):
+            state = getattr(taflow, name)(**PARAMETERS.get(name, {}))
+            series = np.insert(close * ranges.get(name, 1.0), [bar] * count, NAN)
+            seen = [gives_numbers(state.append(x).value) for x in series]
+            if not any(seen[bar + count :]):
+                found = never
+        found.add(name)
+    listed = PAGE.split("compares this list with the classes. -->")[1]
+    listed, rest = listed.split("The other ")
+    assert set(re.findall(r"`(\w+)`", listed)) == never
+    assert f"these {len(never)} never gave a number again" in PAGE
+    assert rest.startswith(f"{len(others)} gave numbers again")
+
+
+def test_the_page_says_what_an_indicator_refuses():
+    numbers = (NAN, float("inf"), -float("inf"), -1.0, 2.0**63)
+    for name, inputs in nodes_of_taflow().items():
+        for place, field in enumerate(inputs):
+            for value in (*numbers, None, "text"):
+                state = getattr(taflow, name)(**PARAMETERS.get(name, {}))
+                values = [1.0] * len(inputs)
+                values[place] = value
+                expected = value not in numbers
+                if field.annotation is bool:
+                    expected = False
+                elif field.name == "timestamp":
+                    expected = value != -1.0
+                try:
+                    state.append(*values)
+                except (TypeError, ValueError, OverflowError):
+                    assert expected, f"{name} refused {field.name}={value}"
+                else:
+                    assert not expected, f"{name} took {field.name}={value}"

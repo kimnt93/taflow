@@ -2,13 +2,15 @@
 
 The graph executes each input row once.  Indicator nodes own persistent
 state, while expression nodes read already-computed values from the current
-row.  Nodes are memoized by identity, so a shared sub-expression is evaluated
-once even when several outputs depend on it.
+row.  A node has one place in the order of a bar, so a shared sub-expression is
+evaluated once even when several outputs depend on it.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
+from operator import index as as_int
 from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
@@ -28,6 +30,13 @@ class Expr:
     name : str, optional
         Human-readable expression name used in graph diagnostics.
     """
+
+    # The length of the tuple that the node gives, 0 for one number, None when
+    # only a bar can tell.
+    _width: int | None = None
+
+    # Without this, `__getitem__` would make a node an endless iterator.
+    __iter__ = None
 
     def __init__(
         self,
@@ -95,8 +104,8 @@ class Expr:
             (self, rhs),
             f"({self.name}{symbol}{rhs.name})",
         )
-        # Keep the operation explicit so the evaluator can use its identity
-        # cache instead of recursively stepping stateful dependencies twice.
+        # Keep the operation explicit: a bar runs it on the values of its
+        # operands instead of asking them again through the closure.
         result._operation = (op, self, rhs)
         return result
 
@@ -232,10 +241,68 @@ class Expr:
         result._operation = (lambda value: -value, self)
         return result
 
+    def __getitem__(self, index: int) -> Expr:
+        """Pick one output of a node that gives a tuple, such as Bollinger Bands.
+
+        Parameters
+        ----------
+        index : int
+            Place of the output in the tuple; a negative one counts from the end.
+
+        Returns
+        -------
+        Expr
+            Node of that output, NaN while the tuple node has no result. The
+            tuple node steps once for each bar, whatever number of picks it has.
+
+        Raises
+        ------
+        TypeError
+            ``index`` is no int, or the node gives one number.
+        IndexError
+            The tuple has no such output. For an indicator of TAFlow both are
+            known here; for any other node the first tuple of a bar tells.
+        """
+        try:
+            index = as_int(index)
+        except TypeError:
+            kind = type(index).__name__
+            raise TypeError(f"node[i] needs an int, not {kind}") from None
+        name, width = self.name, self._width
+
+        def pick(value: object) -> object:
+            if isinstance(value, (tuple, list)):
+                if not -len(value) <= index < len(value):
+                    raise IndexError(
+                        f"node {name!r} has {len(value)} outputs, none is [{index}]"
+                    )
+                return np.nan if value[index] is None else value[index]
+            if _is_nan(value):
+                return np.nan
+            kind = type(value).__name__
+            raise TypeError(f"node[i] needs a tuple, node {name!r} gave {kind}")
+
+        if width == 0:
+            raise TypeError(f"node {name!r} gives one number, use it without [{index}]")
+        if width:
+            pick((None,) * width)  # Refuses an index that no bar can have.
+        result = Expr(lambda row: pick(self.eval(row)), (self,), f"{name}[{index}]")
+        result._operation = (pick, self)
+        return result
+
+
+def _is_nan(value: object) -> bool:
+    """Tell whether a value of any type is NaN, the one value unequal to itself."""
+    try:
+        return bool(value != value)
+    except Exception:  # An array of several numbers, pandas.NA: no NaN.
+        return False
+
 
 @dataclass(frozen=True)
 class _Source(Expr):
     field: str = ""
+    _width = 0
 
     def __init__(self, field: str) -> None:
         """Initialize this adapter and process the supplied input series.
@@ -257,7 +324,9 @@ class _Source(Expr):
 
 
 class _Indicator(Expr):
-    def __init__(self, name: str, state: Any, inputs: Sequence[Expr]) -> None:
+    def __init__(
+        self, name: str, state: Any, inputs: Sequence[Expr], skip_nan: bool = False
+    ) -> None:
         """Initialize this adapter and process the supplied input series.
 
         Parameters
@@ -268,6 +337,8 @@ class _Indicator(Expr):
             Input parameter or configuration value for this operation.
         inputs : object
             Input parameter or configuration value for this operation.
+        skip_nan : bool
+            Whether a bar with a NaN input leaves the state alone.
 
         Returns
         -------
@@ -275,33 +346,48 @@ class _Indicator(Expr):
             The constructor initializes the adapter and returns no value.
         """
         self.state, self.inputs = state, tuple(inputs)
+        self.skip_nan = skip_nan
         super().__init__(lambda row: self._value, self.inputs, name)
         self._value = np.nan
 
-    def step(self, row: object, cache: object) -> object:
-        """Execute the step operation through the native Rust implementation.
+    @cached_property
+    def _width(self) -> int | None:
+        """Ask a state of TAFlow for its outputs; one of a user may not know."""
+        if not type(self.state).__module__.startswith("taflow.indicators."):
+            return None
+        # Also without a bar the history has an array, or a column, per output.
+        history = self.state.compute()
+        if isinstance(history, tuple):
+            return len(history)
+        return history.shape[1] if history.ndim > 1 else 0
+
+    def step(self, *values: object) -> object:
+        """Feed one bar to the state and return its result.
 
         Parameters
         ----------
-        row : object
-            Input parameter or configuration value for this operation.
-        cache : object
-            Input parameter or configuration value for this operation.
+        *values : object
+            The values of the inputs on this bar, in their order.
 
         Returns
         -------
         object
-            The updated adapter, native value, aligned output array, or execution node.
+            The number or the tuple of the state; NaN without a result, and for
+            a bar that ``skip_nan`` keeps away from the state.
         """
-        args = [_evaluate(dep, row, cache) for dep in self.inputs]
-        value = self.state.append(*args)
+        if self.skip_nan and any(map(_is_nan, values)):
+            self._value = np.nan
+            return np.nan
+        value = self.state.append(*values)
         # Canonical Python adapters use fluent ``append`` and expose the
         # latest scalar through ``value``; native states may return it
         # directly. Normalize both forms for graph execution.
         if value is self.state:
             value = getattr(self.state, "value", None)
-        self._value = np.nan if value is None else value
-        return self._value
+        if value is None:
+            value = np.nan
+        self._value = value
+        return value
 
     def reset(self) -> object:
         """Execute the reset operation through the native Rust implementation.
@@ -331,68 +417,73 @@ class _Expression(Expr):
             The constructor initializes the adapter and returns no value.
         """
         self.expression = expression
+        self._width = expression._width
         super().__init__(expression._fn, expression.deps, expression.name)
 
-    def step(self, row: object, cache: object) -> object:
-        """Execute the step operation through the native Rust implementation.
 
-        Parameters
-        ----------
-        row : object
-            Input parameter or configuration value for this operation.
-        cache : object
-            Input parameter or configuration value for this operation.
+def _plan(outputs: Mapping[str, Expr]) -> tuple:
+    """Put the nodes below the outputs in the order in which a bar runs them.
 
-        Returns
-        -------
-        object
-            The updated adapter, native value, aligned output array, or execution node.
-        """
-        return _evaluate(self.expression, row, cache)
-
-
-def _evaluate(expr: Expr, row: object, cache: object) -> object:
-    """Evaluate this execution expression for one input row.
+    A bar is a list of values: one for each field, then one for each step. A
+    step is a function and the places of its operands, or None for a function
+    of a user, which takes the row. A node has one step, however many nodes use
+    it. The walk does not recurse: a chain may be longer than that allows.
 
     Parameters
     ----------
-    expr : object
-        Input parameter or configuration value for this operation.
-    row : object
-        Input parameter or configuration value for this operation.
-    cache : object
-        Input parameter or configuration value for this operation.
+    outputs : mapping[str, Expr]
+        The node of each output name.
 
     Returns
     -------
-    object
-        The updated adapter, native value, aligned output array, or execution node.
+    tuple
+        The outputs, the fields that they need, the steps, and the place of
+        the value of each output.
     """
-    key = id(expr)
-    if key in cache:
-        return cache[key]
-    if isinstance(expr, _Source):
-        value = expr.eval(row)
-    elif isinstance(expr, _Indicator):
-        value = expr.step(row, cache)
-    elif isinstance(expr, _Expression):
-        value = expr.step(row, cache)
-    elif hasattr(expr, "_operation"):
-        operation = expr._operation
-        if len(operation) == 3:
-            op, lhs, rhs = operation
-            value = op(_evaluate(lhs, row, cache), _evaluate(rhs, row, cache))
+    order, seen = [], set()
+    waiting = [(node, False) for node in reversed(outputs.values())]
+    while waiting:
+        node, has_operands = waiting.pop()
+        if has_operands:
+            order.append(node)
+        elif id(node) not in seen:
+            seen.add(id(node))
+            waiting.append((node, True))
+            waiting.extend((below, False) for below in reversed(_operands(node)))
+
+    fields, places, steps = {}, {}, []
+    for node in order:
+        if isinstance(node, _Source):
+            fields.setdefault(node.field, len(fields))
+    for node in order:
+        if isinstance(node, _Source):
+            places[id(node)] = fields[node.field]
+        elif isinstance(node, _Expression):
+            places[id(node)] = places[id(node.expression)]
         else:
-            op, operand = operation
-            value = op(_evaluate(operand, row, cache))
-    else:
-        # Binary Expr closures call their operands directly; evaluating their
-        # dependency graph here ensures shared indicator nodes are cached.
-        for dep in expr.deps:
-            _evaluate(dep, row, cache)
-        value = expr.eval(row)
-    cache[key] = value
-    return value
+            places[id(node)] = len(fields) + len(steps)
+            operands = tuple(places[id(below)] for below in _operands(node))
+            if isinstance(node, _Indicator):
+                steps.append((node.step, operands))
+            elif hasattr(node, "_operation"):
+                steps.append((node._operation[0], operands))
+            else:
+                steps.append((node.eval, None))
+    ends = {name: places[id(node)] for name, node in outputs.items()}
+    return outputs, tuple(fields), tuple(steps), ends
+
+
+def _operands(node: Expr) -> tuple[Expr, ...]:
+    """Return the nodes whose values a node needs."""
+    return (node.expression,) if isinstance(node, _Expression) else node.deps
+
+
+def _raw_tuple(name: str, width: int) -> ValueError:
+    """Return the error for an output that does not fit in one column."""
+    return ValueError(
+        f"output {name!r} gives {width} numbers for each bar, extend needs one: "
+        "pick it with node[i], such as node[0]"
+    )
 
 
 class Pipeline:
@@ -413,6 +504,7 @@ class Pipeline:
         self._sources: dict[str, _Source] = {}
         self._nodes: list[Expr] = []
         self._outputs: dict[str, Expr] = {}
+        self._plan = _plan(self._outputs)
 
     def source(self, field: str) -> Expr:
         """Return the memoized source node for an input field.
@@ -431,7 +523,9 @@ class Pipeline:
             self._sources[field] = _Source(field)
         return self._sources[field]
 
-    def indicator(self, name: str, state: Any, *inputs: Expr) -> Expr:
+    def indicator(
+        self, name: str, state: Any, *inputs: Expr, skip_nan: bool = False
+    ) -> Expr:
         """Add a stateful indicator node to the graph.
 
         Parameters
@@ -442,13 +536,17 @@ class Pipeline:
             Object exposing ``append(*values)`` and optionally ``reset()``.
         *inputs : Expr
             Source or derived expressions consumed by the state object.
+        skip_nan : bool, default False
+            When true, a bar on which any input is NaN does not step the state,
+            and the node gives NaN for it. The default feeds NaN to the state
+            like any other value.
 
         Returns
         -------
         Expr
             The newly created indicator expression.
         """
-        node = _Indicator(name, state, inputs)
+        node = _Indicator(name, state, inputs, skip_nan)
         self._nodes.append(node)
         return node
 
@@ -486,7 +584,8 @@ class Pipeline:
         Expr
             The same node for fluent graph construction.
         """
-        self._outputs[name] = node
+        # A new mapping: `append` sees by it that its plan is of other outputs.
+        self._outputs = {**self._outputs, name: node}
         return node
 
     @property
@@ -516,23 +615,38 @@ class Pipeline:
     def append(self, row: Mapping[str, float]) -> dict[str, float]:
         """Dispatch one aligned bar through the graph exactly once.
 
+        Every field is read before the first state steps, so a bar with a
+        missing field leaves the pipeline as it was.
+
         Parameters
         ----------
         row : mapping[str, float]
-            Current values for every source field in the graph.
+            Current values for every source field that an output needs.
 
         Returns
         -------
         dict[str, float]
-            Current values for all named pipeline outputs.
+            Current values for all named pipeline outputs; a tuple for an output
+            that is a tuple node.
+
+        Raises
+        ------
+        KeyError
+            A field that an output needs is missing.
         """
-        cache: dict[int, float] = {}
-        return {
-            name: _evaluate(node, row, cache) for name, node in self._outputs.items()
-        }
+        if self._plan[0] is not self._outputs:
+            self._plan = _plan(self._outputs)
+        _, fields, steps, ends = self._plan
+        values = [row[field] for field in fields]
+        for run, operands in steps:
+            if operands is None:
+                values.append(run(row))
+            else:
+                values.append(run(*[values[place] for place in operands]))
+        return {name: values[place] for name, place in ends.items()}
 
     def extend(self, rows: Mapping[str, Sequence[float]]) -> dict[str, np.ndarray]:
-        """Run aligned columns and return same-length output arrays.
+        """Run aligned columns, bar by bar, and return same-length arrays.
 
         Parameters
         ----------
@@ -543,6 +657,15 @@ class Pipeline:
         -------
         dict[str, numpy.ndarray]
             Same-length output columns with causal warm-up values preserved.
+
+        Raises
+        ------
+        KeyError
+            A column that an output needs is missing; no state has stepped.
+        ValueError
+            The columns differ in length, one is not numeric, or an output is a
+            tuple node. The last is known before the first step for an indicator
+            of TAFlow, and with the first tuple for any other node.
         """
         columns = {name: as_float64_series(values) for name, values in rows.items()}
         if not columns:
@@ -550,12 +673,22 @@ class Pipeline:
         length = len(next(iter(columns.values())))
         if any(len(values) != length for values in columns.values()):
             raise ValueError("all pipeline inputs must have the same length")
+        if length:
+            for name, node in self._outputs.items():
+                # An output needs `deps` and `eval`, it may be no Expr.
+                if width := getattr(node, "_width", None):
+                    raise _raw_tuple(name, width)
         result = {name: np.empty(length, dtype=np.float64) for name in self._outputs}
         for i in range(length):
             row = {name: values[i] for name, values in columns.items()}
             values = self.append(row)
             for name, value in values.items():
-                result[name][i] = value
+                try:
+                    result[name][i] = value
+                except ValueError:
+                    if isinstance(value, (tuple, list)):
+                        raise _raw_tuple(name, len(value)) from None
+                    raise
         return result
 
 
