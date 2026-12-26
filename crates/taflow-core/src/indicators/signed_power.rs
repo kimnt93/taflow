@@ -21,6 +21,7 @@ impl SignedPower {
     ///
     /// Prefer [`Self::try_new`]: this lets a NaN exponent through, and every
     /// output is then NaN.
+    #[deprecated(since = "0.2.0", note = "use `try_new`, which refuses NaN")]
     pub fn new(exponent: f64) -> Self {
         Self::with_parameters(exponent)
     }
