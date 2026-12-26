@@ -90,11 +90,11 @@ the un-prefixed name does NOT exist (it would shadow Python builtins).
 
 | taflow (canonical) | TA function |
 |---|---|
-| `RollingMin` | `MIN` |
-| `RollingMax` | `MAX` |
+| `RollingMinimum` | `MIN` |
+| `RollingMaximum` | `MAX` |
 | `RollingSum` | `SUM` |
-| `RollingArgmin` | `MININDEX` |
-| `RollingArgmax` | `MAXINDEX` |
+| `RollingMinimumIndex` | `MININDEX` |
+| `RollingMaximumIndex` | `MAXINDEX` |
 | `RollingMinMax` | `MINMAX` |
 | `RollingMinMaxIndex` | `MINMAXINDEX` |
 | `RollingMidpoint` | `MIDPOINT` |
