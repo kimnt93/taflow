@@ -296,8 +296,8 @@ def _value_doubled(cls: type) -> dict[str, Any]:
 
 # The faults for the lines of one check, and the series that they need.
 PLANTED = (
-    ("talib", "candles", _turned, suite.talib_outcomes),
-    ("talib", "candles", _one_signal_lost, suite.talib_outcomes),
+    ("talib", "random", _turned, suite.talib_outcomes),
+    ("talib", "random", _one_signal_lost, suite.talib_outcomes),
     ("empty", suite.EVERY, _history_lost, suite.indicator_outcomes),
     ("value", "random", _value_doubled, suite.indicator_outcomes),
 )
