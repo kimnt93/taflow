@@ -73,16 +73,20 @@ NEWLY_REFUSED_INFINITIES = [
 CLASSES = [getattr(taflow.indicators, name) for name in taflow.indicators.__all__]
 # These numbers choose something, and size nothing.
 NOT_A_SIZE = ("average_type", "matype", "utc_offset_minutes")
+# The kind of a parameter whose default is no number.
+KINDS = {"bin_size": float, "max_zones": int}
 
 
 def parameters(cls: type, kind: type) -> list[str]:
     """Return the names of the parameters of a kind, by their default."""
     found = inspect.signature(cls).parameters.values()
     # The default `None` of one parameter stands for a number.
-    names = [p.name for p in found if type(p.default) is kind]
-    if kind is float:
-        names += [p.name for p in found if p.default is None]
-    return names
+    usual = {type(None): float}
+    kinds = {
+        p.name: KINDS.get(p.name, usual.get(type(p.default), type(p.default)))
+        for p in found
+    }
+    return [name for name, its_kind in kinds.items() if its_kind is kind]
 
 
 SIZES = [
@@ -219,7 +223,11 @@ def test_a_process_goes_on_after_every_refusal():
     sizes = [(cls.__name__, name) for cls, name in SIZES]
     script = SIZES_IN_A_PROCESS.format(sizes=sizes, limit=LARGEST)
     done = subprocess.run(
-        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
+        # A definition that changes in 1.0 writes a warning, which is no refusal.
+        [sys.executable, "-W", "ignore::FutureWarning", "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     assert (done.returncode, done.stderr) == (0, "")
     assert done.stdout == f"refused {5 * len(sizes)}\n"
