@@ -44,6 +44,8 @@ impl AverageDrawdown {
         Ok(self.value())
     }
 
+    // The compiler would call it at each bar of `extend`, 5 to 20% slower.
+    #[inline(always)]
     fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
         self.drawdown.append(simple_return)?;
         let current_drawdown = self.peak_return.drawdown(simple_return, &self.drawdown);
