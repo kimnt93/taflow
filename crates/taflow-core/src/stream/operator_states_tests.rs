@@ -203,7 +203,7 @@ mod tests {
         let mut decay_state = DecayLinear::new(3).unwrap();
         let decay = close.iter().map(|&value| decay_state.append(value).unwrap_or(f64::NAN)).collect::<Vec<_>>();
         assert!(decay[2].is_finite());
-        let mut signed_state = SignedPower::new(2.0);
+        let mut signed_state = SignedPower::try_new(2.0).unwrap();
         assert_eq!([2.0, -3.0, 0.5].into_iter().map(|value| signed_state.append(value)).collect::<Vec<_>>(), vec![4.0, -9.0, 0.25]);
 
         let mut adv_state = AverageDailyDollarValue::new(3).unwrap();
