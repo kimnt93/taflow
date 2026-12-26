@@ -1,5 +1,8 @@
 /// Fills the first `lookback` output elements with NaN, matching TA-Lib.
-#[deprecated(since = "0.2.0", note = "use `slice::fill` on the first elements")]
+#[deprecated(
+    since = "0.2.0",
+    note = "use `slice::fill` on the first `lookback.min(output.len())` elements"
+)]
 #[inline]
 pub fn fill_nan_prefix(output: &mut [f64], lookback: usize) {
     for v in output.iter_mut().take(lookback) {
