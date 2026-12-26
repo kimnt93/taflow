@@ -32,6 +32,16 @@ impl ActiveZoneListOperator {
         PyArray1::from_vec(py, self.inner.advance(price, max_age))
     }
 
+    #[pyo3(signature = (price, max_age=None))]
+    fn advance_flags<'py>(
+        &mut self,
+        py: Python<'py>,
+        price: f64,
+        max_age: Option<usize>,
+    ) -> Bound<'py, PyArray1<bool>> {
+        PyArray1::from_vec(py, self.inner.advance_flags(price, max_age))
+    }
+
     #[getter]
     fn size(&self) -> usize {
         self.inner.zone_count()
