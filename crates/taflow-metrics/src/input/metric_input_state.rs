@@ -77,10 +77,14 @@ pub struct MetricInputState {
     pnl_moved: bool,
     /// A P&L had digits below the last place of the running capital.
     pnl_is_finer: bool,
+    /// The smallest and the largest return of a level or a P&L.
+    returns: [f64; 2],
     len: usize,
     position: usize,
 }
 
+/// The range before the first return.
+const NO_RETURNS: [f64; 2] = [f64::INFINITY, f64::NEG_INFINITY];
 /// Levels from `1 / SAFE_LEVEL` to `SAFE_LEVEL` have a finite ratio.
 const SAFE_LEVEL: f64 = 1.0e150;
 /// Every log return up to this one has a finite simple return.
@@ -160,6 +164,7 @@ impl MetricInputState {
             pnl_equity_sum: current_pnl_equity.unwrap_or(0.0),
             pnl_moved: false,
             pnl_is_finer: false,
+            returns: NO_RETURNS,
             len: 0,
             position: 0,
         })
@@ -177,6 +182,7 @@ impl MetricInputState {
             pnl_equity_sum: 0.0,
             pnl_moved: false,
             pnl_is_finer: false,
+            returns: NO_RETURNS,
             len: 0,
             position: 0,
         }
@@ -320,9 +326,8 @@ impl MetricInputState {
     }
 
     fn next_equity_return(&mut self, level: f64) -> Option<f64> {
-        self.previous_equity
-            .replace(level)
-            .map(|previous| level / previous - 1.0)
+        let previous = self.previous_equity.replace(level)?;
+        Some(self.widen_the_range(level / previous - 1.0))
     }
 
     fn next_pnl_return(&mut self, pnl: f64) -> Option<f64> {
@@ -334,7 +339,18 @@ impl MetricInputState {
         self.pnl_equity_sum += next_equity;
         self.pnl_moved |= pnl != 0.0;
         self.pnl_is_finer |= next_equity - equity != pnl;
-        Some(pnl / equity)
+        Some(self.widen_the_range(pnl / equity))
+    }
+
+    fn widen_the_range(&mut self, simple_return: f64) -> f64 {
+        let [least, most] = &mut self.returns;
+        if simple_return < *least {
+            *least = simple_return;
+        }
+        if simple_return > *most {
+            *most = simple_return;
+        }
+        simple_return
     }
 
     /// Convert a chronological slice and invoke `consume` for every usable
@@ -468,12 +484,18 @@ impl MetricInputState {
 
     /// Whether a variance of simple returns, each less `subtracted`, is only
     /// what the conversion to returns has rounded. `mean` is their mean.
+    ///
+    /// Every return of a constant growth lies within the rounding of the growth,
+    /// so the smallest and the largest are at most two of them apart. The
+    /// variance alone does not tell: a real move on one of `n` still bars has a
+    /// deviation of only the move divided by the root of `n`.
     pub(crate) fn is_rounding(&self, variance: f64, mean: f64, subtracted: f64) -> bool {
         let simple_return = mean + subtracted;
         let conversion = self.rounding(1.0 + simple_return, simple_return.abs());
         // The subtraction rounds once more.
         let rounding = conversion + f64::EPSILON * subtracted.abs();
-        conversion > 0.0 && variance < rounding * rounding
+        let [least, most] = self.returns;
+        conversion > 0.0 && variance < rounding * rounding && most - least <= 2.0 * conversion
     }
 
     /// The largest error of a simple return of this size (`growth` is one more
@@ -523,6 +545,7 @@ impl MetricInputState {
         self.pnl_equity_sum = self.current_pnl_equity.unwrap_or(0.0);
         self.pnl_moved = false;
         self.pnl_is_finer = false;
+        self.returns = NO_RETURNS;
         self.len = 0;
         self.position = 0;
     }

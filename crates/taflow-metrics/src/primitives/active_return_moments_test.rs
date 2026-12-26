@@ -48,3 +48,55 @@ fn only_a_real_excess_has_a_deviation() {
         .unwrap();
     assert!(moments.standard_deviation(&input).unwrap() > 0.0);
 }
+
+#[test]
+fn one_bar_of_a_still_excess_that_moves_is_real() {
+    // Both stand still, and the primary side makes one move of 45 epsilon.
+    let bars = 3_000;
+    let mut input = PairedMetricInputState::new(
+        MetricInputKind::Equity,
+        MetricInputKind::Equity,
+        NanPolicy::Omit,
+    )
+    .unwrap();
+    let mut moments = ActiveReturnMoments::default();
+    let mut primary = vec![1.0e12; bars + 1];
+    primary[bars / 2..].fill(1.0e12 + 0.01);
+    input
+        .extend_slices(&primary, &vec![7.0; bars + 1], |primary, benchmark| {
+            moments.append(primary, benchmark);
+        })
+        .unwrap();
+    let wanted = 1.0e-14 / (bars as f64).sqrt();
+    let found = moments.standard_deviation(&input).unwrap();
+    assert!((found / wanted - 1.0).abs() < 0.02, "{found} {wanted}");
+}
+
+/// The rounding of a bar that grows a lot is larger than that of the others.
+#[test]
+fn a_still_excess_over_one_large_move_has_no_deviation() {
+    for (large, place) in [(40.0, 3), (2.7, 250), (900.0, 499)] {
+        let mut steps: Vec<f64> = (0..500).map(|bar| f64::from(bar % 7) / 128.0).collect();
+        steps[place] = large;
+        let still = vec![1.0 / 64.0; steps.len()];
+        let found = deviation(MetricInputKind::Equity, &steps, &still);
+        assert_eq!(found, Some(0.0), "{large}");
+    }
+}
+
+#[test]
+fn a_variance_that_overflows_is_not_zero() {
+    let kinds = [MetricInputKind::Returns, MetricInputKind::LogReturns];
+    let of = |input: &PairedMetricInputState, pairs: [(f64, f64); 2]| {
+        let mut moments = ActiveReturnMoments::default();
+        for (primary, benchmark) in pairs {
+            moments.append(primary, benchmark);
+        }
+        moments.standard_deviation(input).unwrap()
+    };
+    let pairs = [(1.7e308, 0.1), (0.0, 1.7e308)];
+    for kind in kinds.into_iter().chain([MetricInputKind::Equity]) {
+        let input = PairedMetricInputState::new(kind, kind, NanPolicy::Omit).unwrap();
+        assert!(of(&input, pairs).is_nan(), "{kind:?}");
+    }
+}
