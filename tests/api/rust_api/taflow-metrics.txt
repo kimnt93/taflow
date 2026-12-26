@@ -231,6 +231,7 @@ pub fn taflow_metrics::metrics::AverageDrawdown::len(&self) -> usize
 pub fn taflow_metrics::metrics::AverageDrawdown::new(nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
 pub fn taflow_metrics::metrics::AverageDrawdown::reset(&mut self)
 pub fn taflow_metrics::metrics::AverageDrawdown::value(&self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::AverageDrawdown::with_peak_tolerance(self, tolerance: taflow_metrics::primitives::PeakTolerance) -> Self
 pub fn taflow_metrics::metrics::AverageDrawdown::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
 pub fn taflow_metrics::metrics::AverageDrawdown::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
 pub fn taflow_metrics::metrics::AverageDrawdown::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
@@ -473,6 +474,7 @@ pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::len(&self) -> usize
 pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::new(confidence: f64, nan_policy: taflow_metrics::NanPolicy) -> taflow_metrics::error::MetricResult<Self>
 pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::reset(&mut self)
 pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::value(&mut self) -> core::option::Option<f64>
+pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::with_peak_tolerance(self, tolerance: taflow_metrics::primitives::PeakTolerance) -> Self
 pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_equity(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
 pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_log_returns(&mut self, values: &[f64]) -> taflow_metrics::error::MetricResult<&mut Self>
 pub fn taflow_metrics::metrics::ConditionalDrawdownAtRisk::from_pnl(&mut self, values: &[f64], initial_capital: f64) -> taflow_metrics::error::MetricResult<&mut Self>
@@ -1666,6 +1668,25 @@ impl core::marker::Unpin for taflow_metrics::metrics::WinRate
 impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::metrics::WinRate
 impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::metrics::WinRate
 pub mod taflow_metrics::primitives
+pub enum taflow_metrics::primitives::PeakTolerance
+pub taflow_metrics::primitives::PeakTolerance::Rounding
+pub taflow_metrics::primitives::PeakTolerance::Zero
+impl core::clone::Clone for taflow_metrics::primitives::PeakTolerance
+pub fn taflow_metrics::primitives::PeakTolerance::clone(&self) -> Self
+impl core::cmp::Eq for taflow_metrics::primitives::PeakTolerance
+impl core::cmp::PartialEq for taflow_metrics::primitives::PeakTolerance
+pub fn taflow_metrics::primitives::PeakTolerance::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow_metrics::primitives::PeakTolerance
+pub fn taflow_metrics::primitives::PeakTolerance::default() -> Self
+impl core::fmt::Debug for taflow_metrics::primitives::PeakTolerance
+pub fn taflow_metrics::primitives::PeakTolerance::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow_metrics::primitives::PeakTolerance
+impl core::marker::StructuralPartialEq for taflow_metrics::primitives::PeakTolerance
+impl core::marker::Send for taflow_metrics::primitives::PeakTolerance
+impl core::marker::Sync for taflow_metrics::primitives::PeakTolerance
+impl core::marker::Unpin for taflow_metrics::primitives::PeakTolerance
+impl core::panic::unwind_safe::RefUnwindSafe for taflow_metrics::primitives::PeakTolerance
+impl core::panic::unwind_safe::UnwindSafe for taflow_metrics::primitives::PeakTolerance
 pub struct taflow_metrics::primitives::CompoundedGrowth
 impl taflow_metrics::primitives::CompoundedGrowth
 pub fn taflow_metrics::primitives::CompoundedGrowth::append(&mut self, simple_return: f64) -> taflow_metrics::error::MetricResult<()>

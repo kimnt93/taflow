@@ -67,6 +67,7 @@
     "__len__": {"kind": "method", "parameters": []},
     "add": {"kind": "method", "parameters": [{"name": "top", "kind": "positional or keyword"}, {"name": "bottom", "kind": "positional or keyword"}, {"name": "flags", "kind": "positional or keyword", "default": "0"}]},
     "advance": {"kind": "method", "parameters": [{"name": "price", "kind": "positional or keyword"}, {"name": "max_age", "kind": "positional or keyword", "default": "None"}]},
+    "advance_flags": {"kind": "method", "parameters": [{"name": "price", "kind": "positional or keyword"}, {"name": "max_age", "kind": "positional or keyword", "default": "None"}]},
     "reset": {"kind": "method", "parameters": []},
     "size": {"kind": "property"}
    }
@@ -277,7 +278,7 @@
   },
   "BarsSince": {
    "kind": "class",
-   "parameters": [],
+   "parameters": [{"name": "before_first", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "condition", "kind": "positional or keyword"}]},
@@ -337,7 +338,7 @@
   },
   "BreakOfStructureChangeOfCharacter": {
    "kind": "class",
-   "parameters": [{"name": "swing_length", "kind": "positional or keyword", "default": "5"}],
+   "parameters": [{"name": "swing_length", "kind": "positional or keyword", "default": "5"}, {"name": "structure_from", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "high", "kind": "positional or keyword"}, {"name": "low", "kind": "positional or keyword"}, {"name": "close", "kind": "positional or keyword"}]},
@@ -1610,7 +1611,7 @@
   },
   "FairValueGap": {
    "kind": "class",
-   "parameters": [],
+   "parameters": [{"name": "max_zones", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "_open", "kind": "positional or keyword"}, {"name": "high", "kind": "positional or keyword"}, {"name": "low", "kind": "positional or keyword"}, {"name": "close", "kind": "positional or keyword"}]},
@@ -3366,7 +3367,7 @@
   },
   "RollingCalmar": {
    "kind": "class",
-   "parameters": [{"name": "timeperiod", "kind": "positional or keyword", "default": "14"}],
+   "parameters": [{"name": "timeperiod", "kind": "positional or keyword", "default": "14"}, {"name": "basis", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "_input", "kind": "positional or keyword"}]},
@@ -3835,7 +3836,7 @@
   },
   "RollingRecoveryFactor": {
    "kind": "class",
-   "parameters": [{"name": "timeperiod", "kind": "positional or keyword", "default": "14"}],
+   "parameters": [{"name": "timeperiod", "kind": "positional or keyword", "default": "14"}, {"name": "basis", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "value", "kind": "positional or keyword"}]},
@@ -3979,7 +3980,7 @@
   },
   "RollingVarianceRatio": {
    "kind": "class",
-   "parameters": [{"name": "period", "kind": "positional or keyword", "default": "60"}, {"name": "q", "kind": "positional or keyword", "default": "2"}],
+   "parameters": [{"name": "period", "kind": "positional or keyword", "default": "60"}, {"name": "q", "kind": "positional or keyword", "default": "2"}, {"name": "ratio_of", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "a", "kind": "positional or keyword"}, {"name": "b", "kind": "positional or keyword"}]},
@@ -4075,7 +4076,7 @@
   },
   "SessionVolumeLevels": {
    "kind": "class",
-   "parameters": [{"name": "bins", "kind": "positional or keyword", "default": "24"}, {"name": "value_area", "kind": "positional or keyword", "default": "0.7"}],
+   "parameters": [{"name": "bins", "kind": "positional or keyword", "default": "24"}, {"name": "value_area", "kind": "positional or keyword", "default": "0.7"}, {"name": "bin_size", "kind": "keyword-only", "default": "<not given>"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "high", "kind": "positional or keyword"}, {"name": "low", "kind": "positional or keyword"}, {"name": "close", "kind": "positional or keyword"}, {"name": "volume", "kind": "positional or keyword"}, {"name": "anchor", "kind": "positional or keyword"}]},
@@ -5179,7 +5180,7 @@
   },
   "AverageDrawdown": {
    "kind": "class",
-   "parameters": [{"name": "nan_policy", "kind": "positional or keyword", "default": "'omit'"}],
+   "parameters": [{"name": "nan_policy", "kind": "positional or keyword", "default": "'omit'"}, {"name": "peak_tolerance", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "value", "kind": "positional or keyword"}]},
@@ -5331,7 +5332,7 @@
   },
   "ConditionalDrawdownAtRisk": {
    "kind": "class",
-   "parameters": [{"name": "confidence", "kind": "positional or keyword", "default": "0.95"}, {"name": "nan_policy", "kind": "positional or keyword", "default": "'omit'"}],
+   "parameters": [{"name": "confidence", "kind": "positional or keyword", "default": "0.95"}, {"name": "nan_policy", "kind": "positional or keyword", "default": "'omit'"}, {"name": "peak_tolerance", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "value", "kind": "positional or keyword"}]},
