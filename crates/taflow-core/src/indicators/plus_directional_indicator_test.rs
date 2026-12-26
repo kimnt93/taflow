@@ -41,7 +41,9 @@ fn a_period_of_one_gives_the_ratio_of_talib() {
         let mut history = Vec::new();
         for part in [0..cut, cut..5] {
             let (high, low, close) = (&high[part.clone()], &low[part.clone()], &close[part]);
-            state.extend_slices_into(high, low, close, &mut history);
+            state
+                .try_extend_slices_into(high, low, close, &mut history)
+                .unwrap();
         }
         assert!(history[0].is_nan());
         assert_eq!(history[1..], wanted);
@@ -65,7 +67,9 @@ fn on_every_way(bars: &[[f64; 3]], period: usize) -> Vec<f64> {
         let mut history = Vec::new();
         for part in [0..cut, cut..bars.len()] {
             let (high, low, close) = (&high[part.clone()], &low[part.clone()], &close[part]);
-            state.extend_slices_into(high, low, close, &mut history);
+            state
+                .try_extend_slices_into(high, low, close, &mut history)
+                .unwrap();
         }
         let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
         assert_eq!(bits(&history), bits(&ticked), "a cut at {cut}");
