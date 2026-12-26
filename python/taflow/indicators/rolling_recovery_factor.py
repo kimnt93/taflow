@@ -24,9 +24,9 @@ class RollingRecoveryFactor:
         ``"fraction"``: the return over the window, ``last / first - 1``, over the
         largest drawdown, so that the scale of the equity does not matter.
         ``"absolute"``: the change ``last - first`` over that drawdown, so that
-        twice the equity gives twice the ratio. Without it the class uses
-        ``"absolute"`` and gives a ``FutureWarning``: ``"fraction"`` is the default
-        from taflow 1.0.
+        twice the equity gives twice the ratio. Without it, or with ``None``, the
+        class uses ``"absolute"`` and gives a ``FutureWarning``: ``"fraction"`` is the
+        default from taflow 1.0.
 
     Notes
     -----

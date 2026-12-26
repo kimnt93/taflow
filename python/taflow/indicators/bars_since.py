@@ -23,7 +23,7 @@ class BarsSince:
     before_first : {"nan", "zero"}, optional
         What the bars before the first true condition give. ``"nan"``: no value,
         which is ``NaN`` in the history and ``None`` as ``value``. ``"zero"``: a
-        count from 0, as if the bar before the first one were true. Without it
+        count from 0, as if the first bar were true. Without it, or with ``None``,
         the class counts from 0 and gives a ``FutureWarning``: ``"nan"`` is the
         default from taflow 1.0.
 

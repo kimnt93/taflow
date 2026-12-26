@@ -10,8 +10,9 @@ pub enum VarianceRatioOf {
     #[default]
     Series,
     /// That of the changes of the spread `a - b` over `q` bars, and `q` times that
-    /// of its changes over one bar: 1 for a random walk, below 1 for a spread that
-    /// returns to its mean, above 1 for one that trends.
+    /// of its changes over one bar. In a long window it is near 1 for a random walk,
+    /// below 1 for a spread that returns to its mean, above 1 for one that trends. For
+    /// a random walk its mean is about `(period - 1 - q) / (period - 2)`.
     Horizons,
 }
 
@@ -60,9 +61,10 @@ impl RollingVarianceRatio {
         Ok(self)
     }
 
-    /// The variance ratio of Lo and MacKinlay with overlapping changes and without
-    /// a correction for the size of the sample, 1 for a spread whose changes are
-    /// all equal. `None` when a value of the window is not finite.
+    /// The variance ratio of Lo and MacKinlay with overlapping changes. Each variance
+    /// is a mean over the number of its changes, without their correction for the mean
+    /// that is taken from the same window. 1 for a spread whose changes are all equal.
+    /// `None` when a value of the window is not finite.
     ///
     /// Changes that differ by no more than their rounding are equal. A pair is
     /// right to half an epsilon of `|a| + |b|`, its spread to one, a change to

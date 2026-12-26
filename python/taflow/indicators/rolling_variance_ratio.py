@@ -18,15 +18,19 @@ class RollingVarianceRatio:
         Bars of the longer horizon.
     ratio_of : {"horizons", "series"}, optional
         ``"horizons"``: the variance of the changes of the spread ``a - b`` over
-        ``q`` bars, over ``q`` times that of its changes over one bar. It is 1 for a
-        random walk, below 1 for a spread that returns to its mean, above 1 for one
-        that trends, and equals Wickra ``VarianceRatio`` 0.9.9. ``"series"``: the
-        variance of ``a`` over that of ``b``; ``q`` has no effect. Without it the
-        class uses ``"series"`` and gives a ``FutureWarning``: ``"horizons"`` is the
-        default from taflow 1.0.
+        ``q`` bars, over ``q`` times that of its changes over one bar. In a long
+        window it is near 1 for a random walk, below 1 for a spread that returns to
+        its mean and above 1 for one that trends. It equals Wickra ``VarianceRatio``
+        0.9.9. ``"series"``: the variance of ``a`` over that of ``b``; ``q`` has no
+        effect. Without it, or with ``None``, the class uses ``"series"`` and gives a
+        ``FutureWarning``: ``"horizons"`` is the default from taflow 1.0.
 
     Notes
     -----
+    The ratio is not corrected for the length of the window: for a random walk its
+    mean is about ``(period - 1 - q) / (period - 2)``. That is 0.98 for 60 and 2, but
+    0.5 for 60 and 30, so take a ``period`` much longer than ``q``.
+
     With ``"horizons"`` ``q`` must be at least 2 and ``period`` at least ``q + 2``. A
     spread whose changes are all equal gives 1, and a window with a value that is not
     finite has no result.

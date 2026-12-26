@@ -17,8 +17,10 @@ class RollingCalmar:
     fresh stream. Rust owns the window, the largest drawdown as a fraction of its
     peak, NaN warm-up, and zero-denominator handling. ``compute``
     returns one aligned float array, ``value`` is the latest scalar or ``None``
-    when there is no result, and lifecycle mutators return ``self``. The oracle
-    is the direct calculation on each window that the verifier has.
+    when there is no result, and lifecycle mutators return ``self``. With
+    ``basis="fraction"`` it equals Wickra ``CalmarRatio`` 0.9.9 with a period of
+    ``timeperiod - 1`` on the simple returns of the equity. The verifier checks the
+    other basis by a direct calculation.
 
     Parameters
     ----------
@@ -28,9 +30,9 @@ class RollingCalmar:
         ``"fraction"``: the mean simple return of a bar in the window over the
         largest drawdown, so that the scale of the equity does not matter.
         ``"absolute"``: the mean equity of the window over that drawdown, so that
-        twice the equity gives twice the ratio. Without it the class uses
-        ``"absolute"`` and gives a ``FutureWarning``: ``"fraction"`` is the default
-        from taflow 1.0.
+        twice the equity gives twice the ratio. Without it, or with ``None``, the
+        class uses ``"absolute"`` and gives a ``FutureWarning``: ``"fraction"`` is the
+        default from taflow 1.0.
 
     Notes
     -----
