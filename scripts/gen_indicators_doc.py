@@ -70,6 +70,21 @@ def snake_case(name):
     return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", first).lower()
 
 
+def impl_bodies(source, class_name):
+    """Return the bodies of the `impl` blocks of one class, its inherent ones first.
+
+    A file can hold private helpers with methods of the same names. rustfmt puts the
+    closing brace of a block at the start of a line.
+    """
+
+    inherent, traits = [], []
+    header = rf"^impl(?:<[^{{]*>)?\s+([^{{;]*\bfor\s+)?{class_name}(?:<[^{{]*>)?\s*\{{"
+    for match in re.finditer(header, source, re.M):
+        body = source[match.end() : source.index("\n}", match.end())]
+        (traits if match.group(1) else inherent).append(body)
+    return inherent + traits
+
+
 def rust_method_signature(class_name, method_name):
     """Read one exact method parameter list from a canonical Rust class."""
 
@@ -83,14 +98,17 @@ def rust_method_signature(class_name, method_name):
     )
     if not path.exists():
         return "—"
-    source = path.read_text()
-    visibility = r"pub\s+" if method_name == "new" else r"(?:pub\s+)?"
-    match = re.search(
-        rf"{visibility}fn\s+{re.escape(method_name)}\s*\(", source
-    )
-    if match is None:
+    method = rf"\bfn\s+{re.escape(method_name)}\s*\("
+    for source in impl_bodies(path.read_text(), class_name):
+        match = re.search(method, source)
+        if match is not None:
+            break
+    else:
         return "—"
-    start = source.index("(", match.start())
+    attributes = source[: match.start()].rpartition("\n\n")[2]
+    if method_name == "new" and "#[deprecated" in attributes:
+        return rust_method_signature(class_name, "try_new")
+    start = match.end() - 1
     depth = 0
     end = None
     for index in range(start, len(source)):
@@ -164,7 +182,9 @@ ind.reset()                                      # clear state and history in pl
 
 Outputs are `float64` arrays the same length as the input, `NaN` through
 warm-up. Multi-output indicators return a tuple. Candle patterns return
-`int32` scores (`0`, `±100`).
+`int32` scores: `0`, `100` or `-100`. `CandleEngulfing`, `CandleHarami` and
+`CandleHaramiCross` also return `±80`, `CandleHikkake` and `CandleHikkakeModified`
+also `±200`.
 """,
         "## Rust usage\n",
         """```rust
