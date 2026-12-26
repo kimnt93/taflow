@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 - `skip_nan=True` on `indicator` of a pipeline keeps NaN away from a state: the node gives NaN for that bar, and numbers once its input and then the state itself have warmed up ([#25](https://github.com/kimnt93/taflow/pull/25)).
 - `node[i]` in a pipeline picks one output of a tuple node, such as `BollingerBands` ([#25](https://github.com/kimnt93/taflow/pull/25)).
