@@ -11,6 +11,7 @@ import compileall
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
@@ -761,3 +762,55 @@ def test_each_call_site_has_its_warning(found: str, tmp_path: Path) -> None:
         f"{script}:4",
         f"{script}:5",
     ]
+
+
+# SessionVolumeLevels in several threads
+
+
+def _volume_bars(bars: int) -> tuple[np.ndarray, ...]:
+    close = 100.0 + np.cumsum(np.random.default_rng(3).normal(0, 0.1, bars))
+    return close, close, close, np.ones(bars), np.arange(bars) == 0
+
+
+def test_other_threads_run_while_volume_is_booked() -> None:
+    bars = _volume_bars(60_000)
+    levels = taflow.SessionVolumeLevels(bin_size=0.05)
+    began = threading.Event()
+
+    def book() -> tuple[float, float]:
+        began.set()
+        start = time.perf_counter()
+        levels.extend(*bars)
+        return start, time.perf_counter()
+
+    beats = []
+    with ThreadPoolExecutor(1) as pool:
+        booked = pool.submit(book)
+        began.wait()
+        while not booked.done():
+            beats.append(time.perf_counter())
+            time.sleep(0.0005)
+    start, end = booked.result()
+    # Were the lock of Python held, this thread would run only before and after.
+    quarter = (end - start) / 4
+    middle = [beat for beat in beats if start + quarter < beat < end - quarter]
+    assert len(middle) >= 3
+
+
+def test_threads_may_share_the_volume_levels() -> None:
+    bars = _volume_bars(5_000)
+    levels = taflow.SessionVolumeLevels(bin_size=0.05)
+
+    def use() -> None:
+        for _ in range(5):
+            levels.extend(*bars)
+            levels.append(100.0, 100.0, 100.0, 1.0, True)
+            assert levels.value is not None
+            assert len(levels) >= 5_001
+            assert len({len(column) for column in levels.compute()}) == 1
+
+    _in_threads(use)
+    assert len(levels) == 4 * 5 * 5_001
+    alone = taflow.SessionVolumeLevels(bin_size=0.05).extend(*bars).compute()
+    for column, expected in zip(levels.reset().extend(*bars).compute(), alone):
+        assert column.tobytes() == expected.tobytes()
