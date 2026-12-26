@@ -8,7 +8,7 @@ pub mod primitives;
 
 pub use error::{MetricError, MetricResult};
 #[doc(hidden)]
-pub use input::InputCheck;
+pub use input::{InputCheck, InputGate};
 pub use input::{MetricInputKind, MetricInputState, NanPolicy, PairedMetricInputState};
 pub use metric_pipeline::{MetricPipeline, MetricPipelineInputKind, PipelineMetric};
 

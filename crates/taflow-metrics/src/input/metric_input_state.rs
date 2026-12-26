@@ -207,13 +207,28 @@ impl MetricInputState {
 
     /// Append one value and return its normalized observation when usable.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<f64>> {
-        self.ensure_bound()?;
-        self.validate_next(value)?;
+        self.check_value(value)?;
         if value.is_nan() {
             self.position += 1;
             return Ok(None);
         }
         Ok(self.append_validated(value))
+    }
+
+    /// Return the error of `append` with this value, without a change.
+    pub(crate) fn check_value(&self, value: f64) -> MetricResult<()> {
+        self.ensure_bound()?;
+        self.validate_next(value)
+    }
+
+    /// Whether both take the same input. Where they are in it and what a P&L
+    /// has added up so far only matter for an error and for a result.
+    pub(crate) fn takes_the_same(&self, other: &Self) -> bool {
+        self.bound == other.bound
+            && self.kind == other.kind
+            && self.nan_policy == other.nan_policy
+            && self.previous_equity == other.previous_equity
+            && self.current_pnl_equity == other.current_pnl_equity
     }
 
     /// Validate the next value without changing converter state.
@@ -350,6 +365,18 @@ impl MetricInputState {
         }
     }
 
+    /// `extend` for the metrics that take an empty slice without a domain too.
+    pub(crate) fn feed(
+        &mut self,
+        values: &[f64],
+        consume: impl FnMut(f64) -> MetricResult<()>,
+    ) -> MetricResult<()> {
+        if values.is_empty() {
+            return Ok(());
+        }
+        self.extend(values, consume)
+    }
+
     /// Convert values that `check` accepted.
     fn convert_all(
         &mut self,
@@ -407,12 +434,16 @@ impl MetricInputState {
             MetricInputKind::PeriodPnl { .. } => return self.surely_accepts_pnl(values),
         };
         let (least, most) = (*accepted.start(), *accepted.end());
-        let omits_nan = self.nan_policy == NanPolicy::Omit;
-        // Without a branch, so that the compiler can test many at a time.
-        self.bound
-            & values.iter().fold(true, |all, value| {
-                all & (((*value >= least) & (*value <= most)) | (value.is_nan() & omits_nan))
-            })
+        // Counting has no branch, so the compiler can test many at a time. A
+        // NaN is neither below nor above.
+        let refused = if self.nan_policy == NanPolicy::Omit {
+            let outside = |value: &&f64| (**value < least) | (**value > most);
+            values.iter().filter(outside).count()
+        } else {
+            let inside = |value: &f64| (*value >= least) & (*value <= most);
+            values.iter().filter(|value| !inside(value)).count()
+        };
+        self.bound && refused == 0
     }
 
     /// The same for period P&L: the running capital stays a safe level.
@@ -457,7 +488,10 @@ impl MetricInputState {
     /// the return. Each addition rounds the capital by an epsilon of what it was
     /// then, and `pnl_equity_sum / capital` adds these up. A P&L that is the
     /// difference of two levels has their error as well. It is told by its
-    /// digits: none is below the last place of the capital.
+    /// digits: none is below the last place of the capital. Any P&L with such
+    /// digits gets this bound, so a constant P&L of 1 on a capital of 1e9 has no
+    /// spread, although its returns do fall by 1e-18 on each bar. The first 11
+    /// P&L of a growth of 1e-9 on that capital are exactly 1 as well.
     ///
     /// Each has two more epsilon of the return, for the last operation on it
     /// and for the mean. Equal log returns have equal simple returns, so their

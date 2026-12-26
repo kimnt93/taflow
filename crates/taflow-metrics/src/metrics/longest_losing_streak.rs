@@ -19,21 +19,28 @@ impl LongestLosingStreak {
     /// Append one observation and return the longest losing run.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<usize>> {
         if let Some(observation) = self.input.append(value)? {
-            if observation < 0.0 {
-                self.current += 1;
-                self.longest = self.longest.max(self.current);
-            } else {
-                self.current = 0;
-            }
+            self.observe(observation);
         }
         Ok(self.value())
     }
+
+    fn observe(&mut self, observation: f64) {
+        if observation < 0.0 {
+            self.current += 1;
+            self.longest = self.longest.max(self.current);
+        } else {
+            self.current = 0;
+        }
+    }
     /// Append observations through the same state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<usize>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.feed(values, |observation| {
+            self.observe(observation);
+            Ok(())
+        })?;
+        self.input = input;
         Ok(self.value())
     }
     /// Return longest losing run; a nonempty no-loss sample returns zero.

@@ -23,23 +23,30 @@ impl StabilityOfTimeSeries {
     /// Append one chronological observation and return current path stability.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<f64>> {
         if let Some(simple_return) = self.input.append(value)? {
-            if simple_return == -1.0 {
-                self.total_loss = true;
-            } else if !self.total_loss {
-                self.cumulative_log_return += simple_return.ln_1p();
-                self.moments
-                    .append((self.input.len() - 1) as f64, self.cumulative_log_return);
-            }
+            self.observe(simple_return);
         }
         Ok(self.value())
     }
 
+    fn observe(&mut self, simple_return: f64) {
+        if simple_return == -1.0 {
+            self.total_loss = true;
+        } else if !self.total_loss {
+            self.cumulative_log_return += simple_return.ln_1p();
+            self.moments
+                .append(self.moments.len() as f64, self.cumulative_log_return);
+        }
+    }
+
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.feed(values, |simple_return| {
+            self.observe(simple_return);
+            Ok(())
+        })?;
+        self.input = input;
         Ok(self.value())
     }
 

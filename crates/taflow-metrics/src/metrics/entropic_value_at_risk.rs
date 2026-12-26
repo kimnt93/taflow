@@ -41,14 +41,10 @@ impl EntropicValueAtRisk {
 
     /// Append a chronological slice through one native loop.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<()> {
-        if values.is_empty() {
-            // Taken without a domain too.
-            return Ok(());
-        }
         let returns = &mut self.returns;
         let before = returns.len();
         returns.reserve(values.len());
-        self.input.extend(values, |simple_return| {
+        self.input.feed(values, |simple_return| {
             returns.push(simple_return);
             Ok(())
         })?;

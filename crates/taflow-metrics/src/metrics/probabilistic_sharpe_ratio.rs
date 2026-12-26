@@ -74,10 +74,14 @@ impl ProbabilisticSharpeRatio {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        let risk_free = self.period_risk_free_rate;
+        input.feed(values, |simple_return| {
+            self.append_excess_return(simple_return - risk_free);
+            Ok(())
+        })?;
+        self.input = input;
         Ok(self.value())
     }
 

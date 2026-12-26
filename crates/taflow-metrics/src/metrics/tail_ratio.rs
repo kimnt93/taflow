@@ -26,12 +26,10 @@ impl TailRatio {
 
     /// Append a chronological slice and refresh exact quantiles only once.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            if let Some(simple_return) = self.input.append(value)? {
-                self.order_statistics.append(simple_return);
-            }
-        }
+        self.input.feed(values, |simple_return| {
+            self.order_statistics.append(simple_return);
+            Ok(())
+        })?;
         Ok(self.value())
     }
 

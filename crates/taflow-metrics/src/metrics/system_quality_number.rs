@@ -23,24 +23,31 @@ impl SystemQualityNumber {
     /// Append one chronological closed-trade P&L and return the current SQN.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<f64>> {
         if let Some(trade_pnl) = self.input.append(value)? {
-            self.moments.append(trade_pnl);
-            let updated_sum = self.trade_sum + trade_pnl;
-            if self.trade_sum.abs() >= trade_pnl.abs() {
-                self.trade_sum_compensation += (self.trade_sum - updated_sum) + trade_pnl;
-            } else {
-                self.trade_sum_compensation += (trade_pnl - updated_sum) + self.trade_sum;
-            }
-            self.trade_sum = updated_sum;
+            self.observe(trade_pnl);
         }
         Ok(self.value())
     }
 
+    fn observe(&mut self, trade_pnl: f64) {
+        self.moments.append(trade_pnl);
+        let updated_sum = self.trade_sum + trade_pnl;
+        if self.trade_sum.abs() >= trade_pnl.abs() {
+            self.trade_sum_compensation += (self.trade_sum - updated_sum) + trade_pnl;
+        } else {
+            self.trade_sum_compensation += (trade_pnl - updated_sum) + self.trade_sum;
+        }
+        self.trade_sum = updated_sum;
+    }
+
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.feed(values, |trade_pnl| {
+            self.observe(trade_pnl);
+            Ok(())
+        })?;
+        self.input = input;
         Ok(self.value())
     }
 

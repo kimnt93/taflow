@@ -1,6 +1,7 @@
 """Named lifecycle pipeline for configured metric instances."""
 from __future__ import annotations
 from collections.abc import Iterator
+from threading import RLock
 from typing import Any, Protocol, runtime_checkable
 from .._native.metrics import append_metric_observation, check_metric_input
 from ._input import as_metric_series
@@ -32,6 +33,25 @@ def _is_own(metric: Any) -> bool:
     kind = type(metric)
     return kind is not MetricPipeline and kind.__module__.rpartition('.')[0] == __package__
 
+class _Turn:
+    """Let one thread at a time append to a pipeline with a user's metric.
+
+    Such a metric runs Python, so another thread can get in between. A copy of a
+    pipeline gets a lock of its own.
+    """
+
+    def __init__(self) -> None:
+        self._lock = RLock()
+
+    def __enter__(self) -> None:
+        self._lock.acquire()
+
+    def __exit__(self, *_: object) -> None:
+        self._lock.release()
+
+    def __reduce__(self) -> tuple[type[_Turn], tuple[()]]:
+        return (_Turn, ())
+
 class MetricPipeline:
     """Update configured metric instances and return results by custom name.
 
@@ -51,6 +71,10 @@ class MetricPipeline:
     When it raises, the metrics added before it have taken the input and those
     after it have not. Add it first, and let it raise before it changes
     anything, and the whole pipeline takes an input or leaves it.
+
+    Several threads may call ``append`` on one pipeline: each call feeds every
+    metric before the next one starts. Do not call ``extend`` or a ``from_*``
+    method while another thread uses the pipeline.
     """
 
     def __init__(self) -> None:
@@ -59,6 +83,8 @@ class MetricPipeline:
         # The native state of each metric, or None for one that is not a class of
         # this package or is a pipeline itself.
         self._states: list[Any] = []
+        self._has_pipeline = False
+        self._turn = _Turn()
         self._input_method: str | None = None
 
     def add(self, name: str, metric: _Metric) -> 'MetricPipeline':
@@ -74,6 +100,7 @@ class MetricPipeline:
             raise TypeError('metric must implement the metric lifecycle')
         self._metrics[key] = metric
         self._states.append(metric._state if _is_own(metric) else None)
+        self._has_pipeline |= type(metric) is MetricPipeline
         return self
 
     @property
@@ -111,6 +138,9 @@ class MetricPipeline:
 
     def _ask(self, method_name: str, values: Any, *capital: float) -> None:
         """Raise the error of the first metric that refuses, and feed none."""
+        if len(self._metrics) == 1:
+            # Alone it takes the input whole or not at all by itself.
+            return
         asked: list[Any] = []
         refusal: Exception | None = None
         try:
@@ -136,6 +166,14 @@ class MetricPipeline:
             elif _is_own(metric):
                 yield metric
 
+    def _all_states(self) -> Iterator[Any]:
+        """Yield the native states, also those of a pipeline inside."""
+        for metric, state in zip(self._metrics.values(), self._states):
+            if type(metric) is MetricPipeline and metric._input_method is not None:
+                yield from metric._all_states()
+            else:
+                yield state
+
     def _require_domain(self, method_name: str) -> None:
         """Raise when this pipeline as a whole does not take such a call."""
         if method_name in ('append', 'extend'):
@@ -152,13 +190,16 @@ class MetricPipeline:
     def append(self, value: float) -> 'MetricPipeline':
         """Append one observation in the selected domain to every metric."""
         self._require_domain('append')
-        if self._metrics:
-            value = float(value)
-            if append_metric_observation(self._states, value):
-                return self
+        if not self._metrics:
+            return self
+        value = float(value)
+        states = list(self._all_states()) if self._has_pipeline else self._states
+        if append_metric_observation(states, value):
+            return self
+        with self._turn:
             self._ask('append', as_metric_series([value]))
-        for metric in self._metrics.values():
-            metric.append(value)
+            for metric in self._metrics.values():
+                metric.append(value)
         return self
 
     def extend(self, values: Any, *, column: str | None=None) -> 'MetricPipeline':

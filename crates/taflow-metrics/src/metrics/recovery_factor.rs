@@ -23,27 +23,32 @@ impl RecoveryFactor {
     /// Append one chronological observation and return the factor to date.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<f64>> {
         if let Some(simple_return) = self.input.append(value)? {
-            self.drawdown.append(simple_return)?;
-
-            // Neumaier summation preserves O(1) state while reducing cancellation
-            // error against the oracle's vectorized arithmetic sum.
-            let updated_sum = self.return_sum + simple_return;
-            if self.return_sum.abs() >= simple_return.abs() {
-                self.return_sum_compensation += (self.return_sum - updated_sum) + simple_return;
-            } else {
-                self.return_sum_compensation += (simple_return - updated_sum) + self.return_sum;
-            }
-            self.return_sum = updated_sum;
+            self.observe(simple_return)?;
         }
         Ok(self.value())
     }
 
+    fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
+        self.drawdown.append(simple_return)?;
+
+        // Neumaier summation preserves O(1) state while reducing cancellation
+        // error against the oracle's vectorized arithmetic sum.
+        let updated_sum = self.return_sum + simple_return;
+        if self.return_sum.abs() >= simple_return.abs() {
+            self.return_sum_compensation += (self.return_sum - updated_sum) + simple_return;
+        } else {
+            self.return_sum_compensation += (simple_return - updated_sum) + self.return_sum;
+        }
+        self.return_sum = updated_sum;
+        Ok(())
+    }
+
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.feed(values, |simple_return| self.observe(simple_return))?;
+        self.input = input;
         Ok(self.value())
     }
 

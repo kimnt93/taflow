@@ -54,10 +54,14 @@ impl UpDownCaptureRatio {
 
     /// Append equal-length aligned slices through the persistent state.
     pub fn extend(&mut self, primary: &[f64], benchmark: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(primary, benchmark)?;
-        for (&primary, &benchmark) in primary.iter().zip(benchmark) {
-            self.append(primary, benchmark)?;
-        }
+        // The converters have a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.extend_slices(primary, benchmark, |primary_return, benchmark_return| {
+            // Input conversion has already validated both normalized returns.
+            self.consume(primary_return, benchmark_return)
+                .expect("validated normalized returns must compound");
+        })?;
+        self.input = input;
         Ok(self.value())
     }
 

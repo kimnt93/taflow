@@ -26,10 +26,10 @@ impl KellyCriterion {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        self.input.feed(values, |observation| {
+            self.observations.append(observation);
+            Ok(())
+        })?;
         Ok(self.value())
     }
 
