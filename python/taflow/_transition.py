@@ -6,7 +6,9 @@ import os
 import sys
 import warnings
 
-_PACKAGE = os.path.dirname(os.path.abspath(__file__)) + os.sep
+# As the frames name it: `__file__` can differ by a `..`, or name another folder when
+# the package has only compiled files.
+_PACKAGE = os.path.dirname(sys._getframe().f_code.co_filename) + os.sep
 
 
 class _NotGiven:
