@@ -11,6 +11,10 @@ class Liquidity:
     """Causal liquidity-pool clustering over required high and low series.
     swing_length confirms swings and range_percent controls price clustering.
     Outputs are liquidity, level, swept with NaN before an event.
+
+    A pool of two or more swings is kept until the price reaches it, and a level with
+    one swing until ``reset``. Their number has no limit, so memory and the time of a
+    bar can grow with the series.
     """
 
     def __init__(

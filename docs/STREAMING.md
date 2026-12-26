@@ -1,11 +1,13 @@
 # Streaming
 
-Streaming is what TAFlow is built around. Every indicator keeps bounded state
-in Rust, so `append(bar)` costs the same on bar 10 and on bar 10,000,000 — no
-window is recomputed, nothing is re-scanned. A batch library has to redo work
-proportional to the window on every tick; TAFlow does not.
+Streaming is what TAFlow is built around. Every indicator keeps its state in
+Rust, so `append(bar)` never reads the whole history again. For all classes but
+three, the time of a bar does not grow with the number of bars before it: the
+three keep [zones without a limit](#zone-lists). For most classes it does not
+grow with the period either. [Cost](#cost) names the others.
 
-All examples on this page are executed as part of the docs check.
+The docs check runs the examples on this page, except those that need a live feed
+or data of several symbols.
 
 ## The lifecycle
 
@@ -17,10 +19,10 @@ from taflow import ExponentialMovingAverage
 ema = ExponentialMovingAverage(timeperiod=20)
 
 ema.extend(history)        # backfill a whole array
-ema.append(next_close)     # O(1) update for one new bar
+ema.append(next_close)     # update for one new bar
 
 ema.value                  # latest value, or None during warm-up
-ema.compute()              # the full aligned series, from cache
+ema.compute()              # a copy of the full aligned series
 len(ema)                   # bars consumed so far
 ema.reset()                # clear state and history, in place
 ```
@@ -56,8 +58,39 @@ np.isnan(out[:29]).all()          # True  — warm-up
 np.isnan(out[29])                 # False — first real value
 ```
 
-Use `value is None` rather than `math.isnan` if you want to branch on warm-up
-in a live loop; it avoids a NaN check per tick.
+Use `value is None` to branch on warm-up in a live loop. After the warm-up,
+`value` can still be NaN: see below.
+
+## NaN in the input
+
+What a NaN does depends on the class:
+
+- **The extrema of a window** give NaN while the window holds a NaN, and numbers
+  again once it has left. These are `RollingMaximum`, `RollingMinimum`,
+  `RollingMinMax`, `RollingMidpoint`, `RollingMidprice`, `RollingMaximumIndex`,
+  `RollingMinimumIndex`, `RollingMinMaxIndex`, `Donchian`, `WilliamsPercentR`,
+  `Aroon` and `AroonOscillator`.
+- **`StochasticOscillator` and `FastStochasticOscillator`** do the same for a NaN
+  in `high` or `low`, and then their averages warm up again. A NaN in `close`
+  alone silences the averages until `reset()`.
+- **Many running sums and averages** stay NaN until `reset()`, such as
+  `SimpleMovingAverage` and `ExponentialMovingAverage`. The
+  [pipeline guide](PIPELINES.md#chaining-indicators) lists all of them that have
+  one input, and shows how `skip_nan=True` keeps NaN away.
+
+```python
+from taflow import RollingMaximum
+
+highest = RollingMaximum(timeperiod=3).extend([1.0, np.nan, 5.0, 2.0, 3.0, 4.0])
+np.testing.assert_array_equal(
+    highest.compute(), [np.nan, np.nan, np.nan, np.nan, 5.0, 4.0]
+)
+```
+
+After the warm-up, `value` is NaN for a window with a NaN, not `None`. Six ratios
+give `None` for a bar whose observation is not finite, and NaN in `compute()`:
+`RollingConditionalValueAtRisk`, `RollingKellyCriterion`, `RollingOmegaRatio`,
+`RollingProfitFactor`, `RollingTreynorRatio` and `RollingValueAtRisk`.
 
 ## Backfill, then go live
 
@@ -88,14 +121,15 @@ for start in range(0, len(close), 37):
 ```
 
 The verification harness asserts this for all 393 indicators at chunk sizes 1,
-10, and 1000 on every run, alongside a 9,000-bar backfill followed by 1,000
-live `append` calls compared against the reference implementation.
+10, and 1000 on every run. It also compares a 9,000-bar backfill followed by 1,000
+live `append` calls with the reference: another library for 316 classes, a
+function of NumPy for 12, and a formula of this repository for 65.
 
 ## Reading history
 
-`compute()` returns the whole aligned series from a Rust-side cache. It never
-recomputes, so calling it in a loop is cheap — it is a single memcpy
-(~1 ms per million bars):
+`compute()` returns the whole aligned series from a Rust-side cache. It does not
+calculate again, but each call copies every bar so far. In a live loop that copy
+grows with the history: for a million bars it took 0.4 to 3.5 ms on one computer.
 
 ```python
 ema.append(float(close[-1]))
@@ -105,8 +139,9 @@ series = ema.compute()            # every value so far, including this bar
 The returned array is a snapshot; mutating it does not affect the indicator.
 If you only need the latest number, `value` avoids the copy entirely.
 
-`reset()` clears state and cached history in place, without reallocating, so
-you can reuse one object across symbols or sessions:
+`reset()` clears state and cached history in place, so you can reuse one object
+across symbols or sessions. The history keeps its memory for the next series:
+delete the object to give it back.
 
 ```python
 for symbol, bars in feeds.items():
@@ -117,20 +152,95 @@ for symbol, bars in feeds.items():
 
 ## Cost
 
-Per-bar update is **O(1)** and allocation-free — no indicator allocates in
-`append`. The measured cost per `append` through the Python boundary is
-roughly 0.15–0.5 µs, and that figure is dominated by the Python call itself,
-not the indicator: the Rust work behind it is single-digit nanoseconds for
-most functions.
+With the default parameters, one `append` from Python took 0.08 to 0.21 µs for
+nine of ten classes, half of them below 0.12 µs. The slowest was
+`RollingGrangerCausality` with 1.2 µs. This was measured on one computer with
+Python 3.14, after 1,000 bars.
 
-Two consequences worth knowing:
+### What grows with the period
 
-- **For a live feed, TAFlow's advantage over a batch library is structural**,
-  not a constant factor. Its cost per tick is flat while a recompute-the-window
-  approach grows with the window, so the gap widens as periods get longer.
-- **For one indicator over one large array**, the difference is much smaller —
-  both are doing a single pass. Use `extend` (one call over the array) rather
-  than a Python loop of `append`, so the per-bar boundary cost is paid once.
+For most classes the time of a bar does not depend on the period: they keep a
+running sum, a recurrence or a queue. `WeightedMovingAverage` took 0.18 µs with
+a period of 50, 500 and 5,000. A few keep more, and grow so slowly that a period
+of 500 costs about what 50 does.
+
+These classes read their whole window again on each bar, so the time grows in
+proportion to the period. `VolumeWeightedMovingAverage` took 0.25 µs with a period
+of 50, 0.75 µs with 500 and 6.5 µs with 5,000.
+
+| Kind | Classes |
+|---|---|
+| Averages and bands | `ArnaudLegouxMovingAverage`, `DoubleBollingerBands`, `HullMovingAverage`, `HurstChannel`, `LinearRegressionChannel`, `MovingAverageEnvelope`, `ProjectionBands`, `RollingVolumeWeightedAveragePrice`, `StandardErrorBands`, `VolumeWeightedMovingAverage` |
+| Oscillators and cycles | `AwesomeOscillator` (`slow`), `CenterOfGravity`, `CommodityChannelIndex`, `EhlersStochastic`, `EmpiricalModeDecomposition`, `FractalDimension`, `Hurst` |
+| Regression | `RollingLinearRegression`, `RollingLinearRegressionAngle`, `RollingLinearRegressionIntercept`, `RollingLinearRegressionSlope`, `RollingTimeSeriesForecast`, `RollingCoefficientOfDetermination` |
+| Statistics | `RollingAutocorr`, `RollingAverageDeviation`, `RollingKendallRankCorrelation`, `RollingRank`, `RollingVarianceRatio`, `RollingZScore`, `TimeSeriesRank` |
+| Pairs and spreads | `HedgeRatio`, `OrnsteinUhlenbeckHalfLife`, `RollingBetaNeutralSpread`, `RollSpread`, `SpreadZScore` |
+| Performance ratios | `RollingAlpha`, `RollingAverageDrawdown`, `RollingCalmar`, `RollingGainLossRatio`, `RollingInformationRatio`, `RollingKellyCriterion`, `RollingOmegaRatio`, `RollingPainIndex`, `RollingProfitFactor`, `RollingRecoveryFactor`, `RollingSharpe`, `RollingSortino` |
+
+These grow faster than the period, or with another parameter:
+
+| Classes | What grows |
+|---|---|
+| `RollingValueAtRisk`, `RollingConditionalValueAtRisk`, `RollingMedianAbsoluteDeviation`, `MedianChannel` | They sort their window on each bar. `RollingValueAtRisk` took 1.3 µs with a period of 50 and 14 µs with 500. |
+| `RollingSpearmanCorrelation` | With the square of the period: 3.4 µs with 50, 234 µs with 500. |
+| `RollingCointegration`, `RollingGrangerCausality` | With the period and the number of lags. |
+| `RollingLeadLagCrossCorrelation` | With the window times the number of lags that it compares. |
+| `VariablePeriodMovingAverage` | With the number of periods from `min_period` to `max_period`: it keeps an average for each. |
+| `FracDiff` | With the number of weights: a smaller `threshold` needs more. |
+| `SessionVolumeLevels` | With `bins`, or with `bin_size` with the number of bins in the value area. |
+| `TimeOfDayReturnProfile`, `VolumeByTimeProfile`, `IntradayVolatilityProfile` | With `buckets`: every bar gives all of them. |
+
+### Zone lists
+
+Three classes keep zones or levels until the price reaches them. Without a limit,
+their memory and the time of a bar can grow with the series.
+
+| Class | Keeps | Limit |
+|---|---|---|
+| `FairValueGap` | each gap until the price comes back to it | `max_zones`, by default none |
+| `OrderBlock` | each block until the price has crossed it | none |
+| `Liquidity` | each pool of two or more swings until the price reaches it, and each level with one swing until `reset()` | none |
+
+On prices that only rise, `append` of `FairValueGap` took 0.9 µs after 1,000 bars
+and 155 µs after 100,000. With `max_zones=50` it took 0.5 µs after both. A new gap
+then takes the place of the oldest, which has no mitigation event:
+
+```python
+from taflow import FairValueGap
+
+gaps = FairValueGap(max_zones=50).extend(o, h, l, c)
+```
+
+`reset()` empties the zones of all three. `ActiveZoneList` always has a limit, its
+`capacity`.
+
+### Memory
+
+A Python indicator keeps all its outputs for `compute()`. Each bar takes 8 bytes for
+each output of numbers with a fraction, and 4 bytes for each output of integers,
+such as the score of a candle:
+
+| Class | Bytes for each bar | A million bars |
+|---|---:|---:|
+| `CandleDoji` | 4 | 4 MB |
+| `SimpleMovingAverage` | 8 | 8 MB |
+| `BollingerBands` | 24 | 24 MB |
+| `VolumeByTimeProfile` with 24 `buckets` | 192 | 192 MB |
+
+The buffer can hold up to twice that while it grows with `append`. To bound the
+memory of a feed that never ends, call `reset()` between sessions, or start a new
+object and `extend` it with the last bars.
+
+The states of the [Rust crate](RUST.md) keep no outputs. In both languages most
+classes take no new memory for their state in `append`; those that sort their
+window, `RollingSpearmanCorrelation`, `RollingGrangerCausality` and the zone lists
+do.
+
+### Bulk or bar by bar
+
+Each call from Python has a cost of its own, which `append` pays for every bar. For
+data that you already have, use `extend`: one call over the array, not a Python loop
+of `append`.
 
 If per-tick latency in Python matters more than anything, batch your ticks:
 `extend` over a small array amortizes the boundary crossing across the bars in
@@ -138,8 +248,9 @@ it.
 
 ## Threading
 
-Bulk work releases the GIL, so independent indicators on separate threads
-compute in parallel:
+`extend` releases the GIL, so independent indicators on separate threads compute in
+parallel. Three classes hold it: `OpeningRange`, `PivotPoints` and
+`TomDeMarkSequential`.
 
 ```python
 from concurrent.futures import ThreadPoolExecutor

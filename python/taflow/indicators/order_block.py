@@ -12,6 +12,9 @@ class OrderBlock:
     swing_length and internal_length confirm structure, atr_period normalizes
     volatility, and threshold excludes volatile bars. Outputs are ob, top,
     bottom, ob_volume, mitigated.
+
+    A block is kept until the price has crossed it. Their number has no limit, so
+    memory and the time of a bar can grow with the series until ``reset``.
     """
 
     def __init__(
