@@ -6,8 +6,9 @@ four, the time of a bar does not grow with the number of bars before it: the
 four keep [zones or bins without a limit](#zone-lists). For most classes it does
 not grow with the period either. [Cost](#cost) names the others.
 
-The docs check runs the examples on this page, except those that need a live feed
-or data of several symbols.
+The docs check runs the examples on this page, except the one of
+`AverageTrueRange`, which only shows the calls, and those that need a live feed or
+data of several symbols.
 
 ## The lifecycle
 
@@ -130,7 +131,8 @@ split = SimpleMovingAverage(timeperiod=14)
 for start in range(0, len(close), 37):
     split.extend(close[start:start + 37])
 
-(whole.compute() == split.compute()).all()     # True, bitwise
+# The first 13 bars are NaN, and NaN is not equal to NaN without equal_nan.
+assert np.array_equal(whole.compute(), split.compute(), equal_nan=True)
 ```
 
 The verification harness asserts this for all 393 indicators at chunk sizes 1,
