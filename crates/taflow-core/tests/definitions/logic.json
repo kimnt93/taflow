@@ -74,11 +74,11 @@
     },
     {
       "id": "TAF08-R14",
-      "rule": "With `structure_from=\"swings\"` a structure is made of the last four swings, whatever bars lie between them.",
+      "rule": "With `structure_from=\"swings\"` a structure is made of the last four swings that alternate, whatever bars lie between them: the strongest swing of a run of one kind is the point. A structure has one event, and its level breaks once.",
       "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
       "allowed": "length 2, lows of 8 and 9 and highs of 12 and 14 with bars between them: a break of structure at 12",
       "refused": "the same bars: no event, because each bar was taken for a swing",
-      "tests": ["taf08_r14_a_structure_is_made_of_swings"]
+      "tests": ["taf08_r14_a_structure_is_made_of_swings", "taf08_r14_a_run_of_swings_is_one_point"]
     },
     {
       "id": "TAF08-R15",
@@ -178,8 +178,22 @@
     {
       "id": "TAF08-F12",
       "file": "../../src/indicators/break_of_structure_change_of_character.rs",
-      "find": "point.filter(|swing| every_bar || !swing.signal.is_nan())",
-      "replace": "point.filter(|_| every_bar || !every_bar)",
+      "find": "            if signal.is_nan() {\n                return false;\n            }\n",
+      "replace": "",
+      "noticed_by": ["TAF08-R14"]
+    },
+    {
+      "id": "TAF08-F22",
+      "file": "../../src/indicators/break_of_structure_change_of_character.rs",
+      "find": "                if is_stronger {\n                    last.1 = level;\n                }\n",
+      "replace": "                last.1 = level;\n",
+      "noticed_by": ["TAF08-R14"]
+    },
+    {
+      "id": "TAF08-F23",
+      "file": "../../src/indicators/break_of_structure_change_of_character.rs",
+      "find": "return is_stronger && !self.is_reported;",
+      "replace": "return is_stronger;",
       "noticed_by": ["TAF08-R14"]
     },
     {

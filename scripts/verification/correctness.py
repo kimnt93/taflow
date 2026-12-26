@@ -24,6 +24,7 @@ import argparse
 import dataclasses
 import datetime as _dt
 import inspect
+import itertools
 import json
 import importlib.metadata
 import platform
@@ -1567,7 +1568,7 @@ def wickra_variance_ratio(a, b, ratio_of: str, period: int = 60, q: int = 2):
 
 
 def structures_of_swings(high, low, close, structure_from: str, swing_length: int = 5):
-    """Name every structure of four swings, then look for its first break."""
+    """Name every structure of four runs of swings, then look for its first break."""
     width = 2 * swing_length + 1
     swings = []
     for bar, window in _windows(np.column_stack([high, low]), width):
@@ -1576,13 +1577,15 @@ def structures_of_swings(high, low, close, structure_from: str, swing_length: in
         if is_high != is_low:
             swings.append((bar, 1.0 if is_high else -1.0, top if is_high else bottom))
     bos, choch, level, broken = np.full((4, len(close)), np.nan)
+    runs = [list(run) for _, run in itertools.groupby(swings, lambda swing: swing[1])]
     found = {}
-    for four in zip(swings, swings[1:], swings[2:], swings[3:]):
-        bars, signs, levels = zip(*four)
-        sign = signs[3]
-        grows = np.subtract(levels[2:], levels[:2]) * sign > 0.0
-        if signs == (-sign, sign, -sign, sign) and grows.all():
-            found[bars[3]] = sign, levels[1]
+    for four in zip(runs, runs[1:], runs[2:], runs[3:]):
+        sign = four[3][0][1]
+        # The strongest swing of each run: the highest high, the lowest low.
+        a, b, c = (max(run, key=lambda swing: swing[1] * swing[2])[2] for run in four[:3])
+        beyond = [bar for bar, _, price in four[3] if (price - b) * sign > 0.0]
+        if beyond and (c - a) * sign > 0.0:
+            found[beyond[0]] = sign, b
     waiting = trend = None
     for bar in range(len(close)):
         if waiting and (close[bar] - waiting[1]) * waiting[0] > 0.0:
