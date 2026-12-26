@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::AnnualizedVolatility as State, NanPolicy};
 /// Native state backing `taflow.metrics.AnnualizedVolatility`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct AnnualizedVolatility {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::PainIndex as State, NanPolicy};
 /// Native state backing `taflow.metrics.PainIndex`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct PainIndex {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::DownsideDeviation as State, NanPolicy};
 /// Native state backing `taflow.metrics.DownsideDeviation`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct DownsideDeviation {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

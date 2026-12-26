@@ -9,7 +9,7 @@ fn value_error(error: impl ToString) -> PyErr {
 /// Native state backing `taflow.metrics.KellyCriterion`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct KellyCriterion {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

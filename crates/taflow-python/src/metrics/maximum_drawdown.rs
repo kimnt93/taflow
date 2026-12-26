@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::MaximumDrawdown as State, NanPolicy};
 /// Native state backing `taflow.metrics.MaximumDrawdown`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct MaximumDrawdown {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

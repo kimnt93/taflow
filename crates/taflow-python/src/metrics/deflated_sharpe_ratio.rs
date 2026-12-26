@@ -9,7 +9,7 @@ fn value_error(error: impl ToString) -> PyErr {
 /// Native state backing `taflow.metrics.DeflatedSharpeRatio`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct DeflatedSharpeRatio {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

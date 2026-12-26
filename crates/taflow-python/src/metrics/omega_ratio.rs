@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::OmegaRatio as State, NanPolicy};
 /// Native state backing `taflow.metrics.OmegaRatio`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct OmegaRatio {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

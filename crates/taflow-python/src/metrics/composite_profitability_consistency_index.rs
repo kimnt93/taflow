@@ -8,7 +8,7 @@ fn err(e: impl ToString) -> PyErr {
 /// Native state backing `taflow.metrics.CompositeProfitabilityConsistencyIndex`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct CompositeProfitabilityConsistencyIndex {
-    inner: State,
+    pub(super) inner: State,
 }
 #[pymethods]
 impl CompositeProfitabilityConsistencyIndex {

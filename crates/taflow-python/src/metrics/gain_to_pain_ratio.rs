@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::GainToPainRatio as State, NanPolicy};
 /// Native state backing `taflow.metrics.GainToPainRatio`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct GainToPainRatio {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

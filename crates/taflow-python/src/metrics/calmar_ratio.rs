@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::CalmarRatio as State, NanPolicy};
 /// Native state backing `taflow.metrics.CalmarRatio`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct CalmarRatio {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

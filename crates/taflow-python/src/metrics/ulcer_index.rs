@@ -6,7 +6,7 @@ use taflow_metrics::{metrics::UlcerIndex as State, NanPolicy};
 /// Native state backing `taflow.metrics.UlcerIndex`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct UlcerIndex {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]

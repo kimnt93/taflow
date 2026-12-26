@@ -29,6 +29,7 @@ mod gross_profit;
 mod historical_expected_shortfall;
 mod historical_value_at_risk;
 mod information_ratio;
+mod input_check;
 mod kelly_criterion;
 mod longest_losing_streak;
 mod longest_winning_streak;
@@ -121,5 +122,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<up_market_capture_ratio::UpMarketCaptureRatio>()?;
     module.add_class::<up_down_capture_ratio::UpDownCaptureRatio>()?;
     module.add_class::<win_rate::WinRate>()?;
+    module.add_function(wrap_pyfunction!(input_check::check_metric_input, module)?)?;
+    module.add_function(wrap_pyfunction!(
+        input_check::append_metric_observation,
+        module
+    )?)?;
     Ok(())
 }

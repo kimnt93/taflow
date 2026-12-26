@@ -9,7 +9,7 @@ fn value_error(error: impl ToString) -> PyErr {
 /// Native state backing `taflow.metrics.HistoricalValueAtRisk`.
 #[pyclass(module = "taflow._native.metrics")]
 pub(crate) struct HistoricalValueAtRisk {
-    inner: State,
+    pub(super) inner: State,
 }
 
 #[pymethods]
