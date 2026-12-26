@@ -2,9 +2,9 @@
 
 Streaming is what TAFlow is built around. Every indicator keeps its state in
 Rust, so `append(bar)` never reads the whole history again. For all classes but
-three, the time of a bar does not grow with the number of bars before it: the
-three keep [zones without a limit](#zone-lists). For most classes it does not
-grow with the period either. [Cost](#cost) names the others.
+four, the time of a bar does not grow with the number of bars before it: the
+four keep [zones or bins without a limit](#zone-lists). For most classes it does
+not grow with the period either. [Cost](#cost) names the others.
 
 The docs check runs the examples on this page, except those that need a live feed
 or data of several symbols.
@@ -192,14 +192,15 @@ These grow faster than the period, or with another parameter:
 
 ### Zone lists
 
-Three classes keep zones or levels until the price reaches them. Without a limit,
-their memory and the time of a bar can grow with the series.
+Four classes keep zones, levels or bins without a limit by default. Their memory and
+the time of a bar can grow with the series.
 
 | Class | Keeps | Limit |
 |---|---|---|
 | `FairValueGap` | each gap until the price comes back to it | `max_zones`, by default none |
 | `OrderBlock` | each block until the price has crossed it | none |
 | `Liquidity` | each pool of two or more swings until the price reaches it, and each level with one swing until `reset()` | none |
+| `SessionVolumeLevels` with `bin_size` | each bin that holds volume, until the next `anchor` | none: a wider `bin_size` gives fewer bins |
 
 On prices that only rise, `append` of `FairValueGap` took 0.9 µs after 1,000 bars
 and 155 µs after 100,000. With `max_zones=50` it took 0.5 µs after both. A new gap
@@ -211,8 +212,11 @@ from taflow import FairValueGap
 gaps = FairValueGap(max_zones=50).extend(o, h, l, c)
 ```
 
-`reset()` empties the zones of all three. `ActiveZoneList` always has a limit, its
-`capacity`.
+In one session with prices that rose by 0.01 on each bar, `append` of
+`SessionVolumeLevels(bin_size=0.01)` took 1 µs after 1,000 bars and 74 µs after
+100,000. With `bins` in place of `bin_size` it keeps no more than that number of bins.
+
+`reset()` empties all four. `ActiveZoneList` always has a limit, its `capacity`.
 
 ### Memory
 

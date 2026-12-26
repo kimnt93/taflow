@@ -81,8 +81,10 @@ Rust API documentation for exact trait bounds and default implementation.
 
 ## Why Rust has no indicator `compute()`
 
-Core indicator states retain what the next value needs, not the outputs so far. Three
-of them keep zones without a limit: see [zone lists](STREAMING.md#zone-lists). Bulk methods write aligned results into vectors owned by the
+Core indicator states retain what the next value needs, not the outputs so far. Four
+of them can keep zones or bins without a limit: see [zone
+lists](STREAMING.md#zone-lists). Three keep the working arrays of a bulk call: see
+[memory](STREAMING.md#memory). Bulk methods write aligned results into vectors owned by the
 caller, and `value` exposes the latest result. The Python binding owns its
 output cache so Python can offer `compute()` without making every Rust state
 retain all prior output.

@@ -92,7 +92,7 @@ one is the default. Pass the keyword to choose now, without a warning:
 | Class | Corrected | As in 0.1.2 | What the corrected one gives |
 |---|---|---|---|
 | `BarsSince` | `before_first="nan"` | `"zero"` | NaN before the first true condition, not a count from 0 |
-| `SessionVolumeLevels` | `bin_size=1.0`, a width in units of the price | `None` | bins that stay in place, not a division of the range of the first bar |
+| `SessionVolumeLevels` | `bin_size=1.0`, a width in units of the price | `None` | bins that stay in place, not a division of the range of the first bar; their number [has no limit](STREAMING.md#zone-lists) |
 | `RollingCalmar` | `basis="fraction"` | `"absolute"` | the mean return of a bar over the drawdown, not the mean equity |
 | `RollingRecoveryFactor` | `basis="fraction"` | `"absolute"` | the return over the drawdown, not the change of the equity |
 | `BreakOfStructureChangeOfCharacter` | `structure_from="swings"` | `"bars"` | a structure of swings; with `"bars"` there is no event when `swing_length` is above 1 |
