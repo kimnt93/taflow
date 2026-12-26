@@ -1,0 +1,250 @@
+//! Drawdown episodes that end where the equity is back at its peak, against
+//! equities in whole ticks.
+//!
+//! `logic.json` holds the rules. A failure starts with the ID of its rule.
+
+#[path = "../../../taflow-core/tests/definitions/cases.rs"]
+mod cases;
+#[path = "../../../taflow-core/tests/input_contract/draw.rs"]
+mod draw;
+
+use cases::{differs, near, shorter, walk};
+use draw::{rule, Draw};
+use taflow_metrics::metrics::{AverageDrawdown, ConditionalDrawdownAtRisk};
+use taflow_metrics::primitives::PeakTolerance;
+use taflow_metrics::{MetricResult, NanPolicy};
+
+#[derive(Debug, Clone, Copy)]
+enum Input {
+    Equity,
+    Returns,
+    LogReturns,
+    Pnl,
+}
+
+#[derive(Debug, Clone)]
+struct Case {
+    input: Input,
+    /// Ticks in a price of 1.
+    ticks: i64,
+    confidence: f64,
+    /// In whole ticks, each above 0.
+    equity: Vec<i64>,
+}
+
+impl Case {
+    fn draw(draw: &mut Draw, lowest: i64) -> Self {
+        let most = if draw.one_in(50) { 1_000 } else { 40 };
+        let (count, step) = (draw.within(0, most), draw.of(&[1, 5, 20]));
+        let equity = walk(draw, count, step);
+        let least = equity.iter().copied().min().unwrap_or(0);
+        Self {
+            input: draw.of(&[Input::Equity, Input::Returns, Input::LogReturns, Input::Pnl]),
+            ticks: draw.of(&[1, 10, 100, 1_000]),
+            confidence: draw.of(&[0.95, 0.8, 0.5, 0.3]),
+            equity: equity.iter().map(|place| place - least + lowest).collect(),
+        }
+    }
+
+    fn smaller(&self) -> Vec<Self> {
+        let with = |equity| Self {
+            equity,
+            ..self.clone()
+        };
+        shorter(&self.equity).into_iter().map(with).collect()
+    }
+
+    fn levels(&self) -> Vec<f64> {
+        let ticks = self.ticks as f64;
+        self.equity
+            .iter()
+            .map(|&place| place as f64 / ticks)
+            .collect()
+    }
+
+    /// What the metric is given: one number less than the equity, except for an
+    /// equity itself.
+    fn numbers(&self) -> Vec<f64> {
+        let levels = self.levels();
+        let changes = |change: fn(f64, f64) -> f64| {
+            levels
+                .windows(2)
+                .map(|pair| change(pair[0], pair[1]))
+                .collect()
+        };
+        match self.input {
+            Input::Equity => levels,
+            Input::Returns => changes(|from, to| to / from - 1.0),
+            Input::LogReturns => changes(|from, to| (to / from).ln()),
+            Input::Pnl => changes(|from, to| to - from),
+        }
+    }
+
+    /// The fall of each bar after the first below the highest equity so far.
+    fn falls(&self) -> Vec<f64> {
+        let fall = |bar: usize| {
+            let highest = *self.equity[..=bar].iter().max().unwrap();
+            (highest - self.equity[bar]) as f64 / highest as f64
+        };
+        (1..self.equity.len()).map(fall).collect()
+    }
+
+    /// The largest fall of each run of bars below the peak, or at it.
+    fn runs(&self) -> Vec<f64> {
+        let falls = self.falls();
+        falls
+            .chunk_by(|one, next| (*one == 0.0) == (*next == 0.0))
+            .map(|run| run.iter().copied().fold(0.0, f64::max))
+            .collect()
+    }
+}
+
+/// The state after the first numbers, which bind it to their kind.
+macro_rules! start {
+    ($state:expr, $case:expr, $numbers:expr) => {{
+        let (mut state, numbers) = ($state, $numbers);
+        let capital = $case.levels().first().copied().unwrap_or(1.0);
+        match $case.input {
+            Input::Equity => state.from_equity(numbers),
+            Input::Returns => state.from_returns(numbers),
+            Input::LogReturns => state.from_log_returns(numbers),
+            Input::Pnl => state.from_pnl(numbers, capital),
+        }
+        .unwrap();
+        state
+    }};
+}
+
+fn average_drawdown() -> AverageDrawdown {
+    AverageDrawdown::new(NanPolicy::Omit)
+        .unwrap()
+        .with_peak_tolerance(PeakTolerance::Rounding)
+}
+
+fn drawdown_at_risk(case: &Case) -> ConditionalDrawdownAtRisk {
+    ConditionalDrawdownAtRisk::new(case.confidence, NanPolicy::Omit)
+        .unwrap()
+        .with_peak_tolerance(PeakTolerance::Rounding)
+}
+
+/// The mean of the falls that reach the quantile, with `slack` below it.
+fn at_risk(case: &Case, slack: f64) -> Option<f64> {
+    let mut falls = case.runs();
+    falls.sort_by(|one, other| other.total_cmp(one));
+    let place = (falls.len().checked_sub(1)? as f64) * (1.0 - case.confidence);
+    let (lower, upper) = (falls[place.floor() as usize], falls[place.ceil() as usize]);
+    let quantile = lower + (upper - lower) * place.fract();
+    let tail: Vec<f64> = falls
+        .into_iter()
+        .filter(|&fall| fall >= quantile - slack)
+        .collect();
+    Some(tail.iter().sum::<f64>() / tail.len() as f64)
+}
+
+fn counts_each_episode(case: &Case) -> Result<(), String> {
+    let numbers = case.numbers();
+    let got = start!(average_drawdown(), case, &numbers).value();
+    let deep: Vec<f64> = case.runs().into_iter().filter(|&fall| fall > 0.0).collect();
+    let mean = deep.iter().sum::<f64>() / deep.len().max(1) as f64;
+    let wanted = (case.equity.len() > 1).then_some(mean);
+    if !near(got, wanted, 1e-10) {
+        return Err(format!("average: expected {wanted:?}, got {got:?}"));
+    }
+
+    // Two equal falls differ by rounding, so either is in the tail or not.
+    let got = start!(drawdown_at_risk(case), case, &numbers).value();
+    let (most, least) = (at_risk(case, -1e-10), at_risk(case, 1e-10));
+    let is_between = match (got, least) {
+        (Some(got), Some(least)) => {
+            let most = most.filter(|most| !most.is_nan()).unwrap_or(f64::MAX);
+            (least - 1e-10..=most + 1e-10).contains(&got)
+        }
+        (got, least) => got == least,
+    };
+    if !is_between {
+        return Err(format!("at risk: expected {least:?}, got {got:?}"));
+    }
+    Ok(())
+}
+
+#[test]
+fn taf08_r17_an_episode_ends_at_the_peak() {
+    // Three falls of 10%; the third return ends back at the peak of 110.
+    let equity = [100.0, 110.0, 99.0, 110.0, 99.0, 110.0, 99.0];
+    let mut state = average_drawdown();
+    let average = state.from_equity(&equity).unwrap().value();
+    assert!(near(average, Some(0.1), 1e-15), "TAF08-R17: {average:?}");
+    rule(
+        "TAF08-R17",
+        |draw, _| {
+            let lowest = draw.of(&[1, 30, 700]);
+            Case::draw(draw, lowest)
+        },
+        Case::smaller,
+        counts_each_episode,
+    );
+}
+
+fn keeps_a_fall_of_one_tick(case: &Case) -> Result<(), String> {
+    let got = start!(average_drawdown(), case, &case.numbers()).value();
+    let deep: Vec<f64> = case.runs().into_iter().filter(|&fall| fall > 0.0).collect();
+    let wanted = deep.iter().sum::<f64>() / deep.len().max(1) as f64;
+    let got = got.unwrap_or(0.0);
+    if (got - wanted).abs() > wanted / 100.0 {
+        return Err(differs(case.equity.len(), wanted, got));
+    }
+    Ok(())
+}
+
+#[test]
+fn taf08_r18_a_fall_of_one_tick_is_a_drawdown() {
+    rule(
+        "TAF08-R18",
+        |draw, _| Case::draw(draw, 1_000_000_000),
+        Case::smaller,
+        keeps_a_fall_of_one_tick,
+    );
+}
+
+fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
+    let numbers = case.numbers();
+    let bits = |value: Option<f64>| value.map(f64::to_bits);
+    macro_rules! check {
+        ($new:expr) => {{
+            let wanted = bits(start!($new, case, &numbers).value());
+            let mut state = start!($new, case, &[]);
+            for round in ["new", "reset"] {
+                let ticked: MetricResult<Vec<_>> =
+                    numbers.iter().map(|&number| state.append(number)).collect();
+                let last = ticked.unwrap().last().copied().flatten();
+                if bits(last) != wanted || bits(state.value()) != wanted {
+                    return Err(format!("{round}, bar by bar: {last:?}"));
+                }
+                state.reset();
+                state = start!(state, case, &[]);
+                for part in numbers.chunks(7) {
+                    state.extend(part).unwrap();
+                    state.extend(&[]).unwrap();
+                }
+                if bits(state.value()) != wanted {
+                    return Err(format!("{round}, in chunks: {:?}", state.value()));
+                }
+                state.reset();
+                state = start!(state, case, &[]);
+            }
+        }};
+    }
+    check!(average_drawdown());
+    check!(drawdown_at_risk(case));
+    Ok(())
+}
+
+#[test]
+fn taf08_r19_every_way_gives_the_same_bits() {
+    rule(
+        "TAF08-R19",
+        |draw, _| Case::draw(draw, 30),
+        Case::smaller,
+        is_the_same_on_every_way,
+    );
+}

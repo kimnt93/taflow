@@ -167,6 +167,7 @@ pub fn constructors() -> Vec<Constructor> {
         ExponentiallyWeightedStandardDeviation::new(timeperiod: size = 14);
         ExponentiallyWeightedSum::new(timeperiod: size = 14);
         ExponentiallyWeightedVariance::new(timeperiod: size = 14);
+        FairValueGap::with_max_zones(max_zones: size = 8);
         Falling::new(timeperiod: size = 1);
         FastStochasticOscillator::new(fast_k_period: size = 5, fast_d_period: size = 3, fast_d_average_type: average = 0);
         FibonacciRetracement::new(window: size = 120);
@@ -300,6 +301,7 @@ pub fn constructors() -> Vec<Constructor> {
         SchaffTrendCycle::new(tclength: size = 10, fast: size = 12, slow: size = 26, factor: float = 0.5);
         SessionRange::new(utc_offset_minutes: minutes = 0);
         SessionVolumeLevels::new(bins: size = 24, value_area: float = 0.7);
+        SessionVolumeLevels::with_bin_size(bin_size: float = 1.0, value_area: float = 0.7);
         SessionVolumeWeightedAveragePrice::new(utc_offset_minutes: minutes = 0);
         SignalDelay::new(timeperiod: size = 1);
         SignedPower::try_new(exponent: float_or_infinities = 2.0);
