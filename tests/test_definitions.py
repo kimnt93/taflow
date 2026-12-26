@@ -7,9 +7,14 @@ sees, other libraries, and what only Python has: keywords, warnings and types.
 
 from __future__ import annotations
 
+import compileall
+import shutil
+import subprocess
+import sys
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 import numpy as np
@@ -713,3 +718,46 @@ def test_refused_sessions_say_why(ids: Any, error: type, text: str) -> None:
     with pytest.raises(error) as refused:
         SessionFlags(ids)
     assert text in str(refused.value)
+
+
+# The line that a warning names, however Python found the package
+
+
+@pytest.mark.parametrize("found", ["dots", "relative", "compiled"])
+def test_each_call_site_has_its_warning(found: str, tmp_path: Path) -> None:
+    package = Path(taflow.__file__).parent
+    ignored = shutil.ignore_patterns("__pycache__")
+    shutil.copytree(package, tmp_path / "site" / "taflow", ignore=ignored)
+    if found == "compiled":
+        # As a build elsewhere leaves it: only `.pyc` files, with the names from there.
+        site = tmp_path / "site"
+        compileall.compile_dir(site, quiet=1, legacy=True, ddir="/built/elsewhere")
+        for source in site.rglob("*.py"):
+            source.unlink()
+    entry = {
+        "dots": f"{tmp_path}/site/../site",
+        "relative": f"../{tmp_path.name}/site",
+        "compiled": f"{tmp_path}/site",
+    }
+    script = tmp_path / "script.py"
+    script.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {entry[found]!r})\n"
+        "import taflow\n"
+        "taflow.BarsSince()\n"
+        "taflow.BarsSince()\n"
+        "print(taflow.__file__)\n"
+    )
+    run = subprocess.run(
+        [sys.executable, "-W", "default", str(script)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert Path(tmp_path, run.stdout.strip()).resolve().is_relative_to(tmp_path)
+    warned = [line for line in run.stderr.splitlines() if "FutureWarning" in line]
+    assert [line.split(": FutureWarning")[0] for line in warned] == [
+        f"{script}:4",
+        f"{script}:5",
+    ]
