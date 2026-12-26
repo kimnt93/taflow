@@ -30,6 +30,21 @@ OTHER_ARCHITECTURE = (1e-8, 1e-10)
 # differs between glibc 2.39 and 2.43. They are not in the TA-Lib set.
 LAST_BIT = (2 * np.finfo(np.float64).eps, 0.0)
 LIBRARY_ROUNDING = {"MathAcosh": LAST_BIT, "MathAsinh": LAST_BIT}
+# Windows, macOS and musl have a C library of their own. Its sin, log10, exp
+# and their like round the last digits of these classes in another way: by
+# 1.2e-12 at most. The last four differ on Windows only.
+OTHER_C_LIBRARY = (1e-11, 1e-11)
+C_LIBRARY_CLASSES = frozenset(
+    """
+    HilbertDominantCycle HilbertTransformDominantCyclePeriod
+    HilbertTransformDominantCyclePhase HilbertTransformPhasor
+    HilbertTransformSineWave InverseFisherTransform MathAcos MathAsin MathAtan
+    MathAtanh MathCbrt MathCos MathCosh MathCot MathExp MathLog10 MathLog1p
+    MathSin MathSinh MathTan MathTanh MesaAdaptiveMovingAverage
+    RollingLinearRegressionAngle
+    GarmanKlass GarmanKlassYangZhang LogReturn YangZhang
+    """.split()
+)
 
 
 def same_architecture() -> bool:
@@ -37,10 +52,17 @@ def same_architecture() -> bool:
     return platform.machine().lower() in {"x86_64", "amd64"}
 
 
+def same_c_library() -> bool:
+    """Tell whether this system has the C library of the baseline."""
+    return platform.libc_ver()[0] == "glibc"
+
+
 def tolerance_of(name: str) -> Tolerance:
-    if same_architecture():
-        return LIBRARY_ROUNDING.get(name)
-    return OTHER_ARCHITECTURE
+    if not same_architecture():
+        return OTHER_ARCHITECTURE
+    if name in C_LIBRARY_CLASSES and not same_c_library():
+        return OTHER_C_LIBRARY
+    return LIBRARY_ROUNDING.get(name)
 
 
 def load_archive(path: Path = ARCHIVE) -> tuple[dict, dict[str, np.ndarray]]:
