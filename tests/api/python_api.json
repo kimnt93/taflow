@@ -6133,6 +6133,7 @@
    "parameters": [{"name": "fn", "kind": "positional or keyword"}, {"name": "deps", "kind": "positional or keyword", "default": "()"}, {"name": "name", "kind": "positional or keyword", "default": "'expr'"}],
    "members": {
     "__add__": {"kind": "method", "parameters": [{"name": "other", "kind": "positional or keyword"}]},
+    "__getitem__": {"kind": "method", "parameters": [{"name": "index", "kind": "positional or keyword"}]},
     "__mul__": {"kind": "method", "parameters": [{"name": "other", "kind": "positional or keyword"}]},
     "__neg__": {"kind": "method", "parameters": []},
     "__radd__": {"kind": "method", "parameters": [{"name": "other", "kind": "positional or keyword"}]},
@@ -6159,7 +6160,7 @@
     "append": {"kind": "method", "parameters": [{"name": "row", "kind": "positional or keyword"}]},
     "expression": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "expression", "kind": "positional or keyword"}]},
     "extend": {"kind": "method", "parameters": [{"name": "rows", "kind": "positional or keyword"}]},
-    "indicator": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "state", "kind": "positional or keyword"}, {"name": "inputs", "kind": "variadic positional"}]},
+    "indicator": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "state", "kind": "positional or keyword"}, {"name": "inputs", "kind": "variadic positional"}, {"name": "skip_nan", "kind": "keyword-only", "default": "False"}]},
     "output": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "node", "kind": "positional or keyword"}]},
     "outputs": {"kind": "property"},
     "reset": {"kind": "method", "parameters": []},
@@ -6173,7 +6174,7 @@
     "append": {"kind": "method", "parameters": [{"name": "row", "kind": "positional or keyword"}]},
     "expression": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "expression", "kind": "positional or keyword"}]},
     "extend": {"kind": "method", "parameters": [{"name": "rows", "kind": "positional or keyword"}]},
-    "indicator": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "state", "kind": "positional or keyword"}, {"name": "inputs", "kind": "variadic positional"}]},
+    "indicator": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "state", "kind": "positional or keyword"}, {"name": "inputs", "kind": "variadic positional"}, {"name": "skip_nan", "kind": "keyword-only", "default": "False"}]},
     "output": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "node", "kind": "positional or keyword"}]},
     "outputs": {"kind": "property"},
     "reset": {"kind": "method", "parameters": []},
@@ -6667,7 +6668,8 @@
       "__rmul__": {"kind": "method", "parameters": [{"name": "other", "kind": "positional or keyword"}]},
       "__truediv__": {"kind": "method", "parameters": [{"name": "other", "kind": "positional or keyword"}]},
       "__rtruediv__": {"kind": "method", "parameters": [{"name": "other", "kind": "positional or keyword"}]},
-      "__neg__": {"kind": "method", "parameters": []}
+      "__neg__": {"kind": "method", "parameters": []},
+      "__getitem__": {"kind": "method", "parameters": [{"name": "index", "kind": "positional or keyword"}]}
      }
     },
     "NumpyAdapter": {
@@ -6683,7 +6685,7 @@
      "parameters": [],
      "members": {
       "source": {"kind": "method", "parameters": [{"name": "field", "kind": "positional or keyword"}]},
-      "indicator": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "state", "kind": "positional or keyword"}, {"name": "inputs", "kind": "variadic positional"}]},
+      "indicator": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "state", "kind": "positional or keyword"}, {"name": "inputs", "kind": "variadic positional"}, {"name": "skip_nan", "kind": "keyword-only", "default": "False"}]},
       "expression": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "expression", "kind": "positional or keyword"}]},
       "output": {"kind": "method", "parameters": [{"name": "name", "kind": "positional or keyword"}, {"name": "node", "kind": "positional or keyword"}]},
       "outputs": {"kind": "property"},
