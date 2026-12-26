@@ -12,6 +12,10 @@ class MaximumDrawdownDuration:
     geometric wealth: only negative-drawdown episodes qualify, and length
     includes the peak/recovery boundary, so one underwater observation has
     length two. An unrecovered current episode uses the same convention.
+    An episode ends where the equity is back at its peak, also when the rounding
+    of the returns keeps it a last digit below. So a loss counts only above
+    about 7e-16 of the equity for each return since the peak that is not 0, and
+    above more after a fall of nearly everything.
     Warm-up ends at the first negative drawdown; a path that never falls below
     its running peak returns ``None``. NaNs are omitted by default. Rust owns
     the O(1) state and converts returns, log returns, equity, or period P&L.
