@@ -22,11 +22,22 @@ len(ind)                                         # bars consumed
 ind.reset()                                      # clear state and history in place
 ```
 
-Outputs are `float64` arrays the same length as the input, `NaN` through
-warm-up. Multi-output indicators return a tuple. Candle patterns return
-`int32` scores: `0`, `100` or `-100`. `CandleEngulfing`, `CandleHarami` and
-`CandleHaramiCross` also return `±80`, `CandleHikkake` and `CandleHikkakeModified`
-also `±200`.
+An output is an array with one number for each bar. Multi-output indicators return a
+tuple. `DayOfWeekReturnProfile`, `IntradayVolatilityProfile`,
+`TimeOfDayReturnProfile` and `VolumeByTimeProfile` give a row of numbers for each
+bar. The arrays are `float64`, with `NaN` through warm-up, except these, which are
+`int32`, with 0 through warm-up:
+
+| Class | `int32` output | Values |
+|---|---|---|
+| every `Candle...` class but the next two rows | the only one | `0`, `100`, `-100`, or a part of these |
+| `CandleEngulfing`, `CandleHarami`, `CandleHaramiCross` | the only one | `0`, `80`, `-80`, `100`, `-100` |
+| `CandleHikkake`, `CandleHikkakeModified` | the only one | `0`, `100`, `-100`, `200`, `-200` |
+| `HilbertTransformTrendMode` | the only one | `0`, `1` |
+| `OpeningRange` | the third, the direction | `0`, `1`, `-1` |
+| `ParabolicMovingAverageStop` | the second, the trend | `0`, `1`, `-1` |
+| `PremiumDiscount` | the first, the zone | `0`, `1`, `-1` |
+| `TomDeMarkSequential` | both, the counts | `0` to `9` |
 
 ## Rust usage
 
