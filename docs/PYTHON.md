@@ -6,8 +6,8 @@ state, arithmetic, output history, and scalar continuation.
 
 ## Install
 
-Python 3.9 or newer and a Rust toolchain are required while prebuilt wheels are
-not yet published:
+Python 3.10 or newer and a Rust toolchain, 1.87 or newer, are required while
+prebuilt wheels are not yet published:
 
 ```bash
 pip install "git+https://github.com/kimnt93/taflow"
@@ -56,6 +56,69 @@ Historical input is deliberately invalid in a constructor. Use
 `ExponentialMovingAverage(timeperiod=20)`, not
 `ExponentialMovingAverage(close, timeperiod=20)`.
 
+## Refused configuration
+
+A constructor raises `ValueError` for a parameter that no result can come from. The
+text names the parameter, its value and the reason:
+
+```python
+import math
+from taflow import BollingerBands, SimpleMovingAverage
+
+for make in (
+    lambda: SimpleMovingAverage(2**24 + 1),
+    lambda: BollingerBands(5, deviations_up=math.nan),
+):
+    try:
+        make()
+    except ValueError as error:
+        print(error)
+# invalid parameter: timeperiod = 16777217 (must be <= 16777216)
+# invalid parameter: deviations_up = NaN (must not be NaN)
+```
+
+- A period or any other size is at most 16,777,216 (2^24).
+- NaN is refused in every parameter.
+- An infinity is refused in most. [Limits of the
+  configuration](RUST.md#limits-of-the-configuration) lists the parameters that take
+  one, and the limits of sizes that are made of several windows.
+
+## Definitions that change in 1.0
+
+Eight classes have a keyword that chooses between two definitions. Without it you get
+the one of 0.1.2 and a `FutureWarning` that names both values. From 1.0 the corrected
+one is the default. Pass the keyword to choose now, without a warning:
+
+| Class | Corrected | As in 0.1.2 | What the corrected one gives |
+|---|---|---|---|
+| `BarsSince` | `before_first="nan"` | `"zero"` | NaN before the first true condition, not a count from 0 |
+| `SessionVolumeLevels` | `bin_size=1.0`, a width in units of the price | `None` | bins that stay in place, not a division of the range of the first bar |
+| `RollingCalmar` | `basis="fraction"` | `"absolute"` | the mean return of a bar over the drawdown, not the mean equity |
+| `RollingRecoveryFactor` | `basis="fraction"` | `"absolute"` | the return over the drawdown, not the change of the equity |
+| `BreakOfStructureChangeOfCharacter` | `structure_from="swings"` | `"bars"` | a structure of swings; with `"bars"` there is no event when `swing_length` is above 1 |
+| `RollingVarianceRatio` | `ratio_of="horizons"` | `"series"` | the changes of `a - b` over `q` bars against those over one, not the variance of `a` over that of `b` |
+| `metrics.AverageDrawdown` | `peak_tolerance="rounding"` | `"zero"` | a drawdown ends also when rounding keeps the equity a last digit below its peak |
+| `metrics.ConditionalDrawdownAtRisk` | `peak_tolerance="rounding"` | `"zero"` | the same |
+
+```python
+import warnings
+from taflow import BarsSince
+
+condition = [False, False, True, False]
+bars = BarsSince(before_first="nan").extend(condition).compute()
+np.testing.assert_array_equal(bars, [np.nan, np.nan, 0.0, 1.0])
+
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    before = BarsSince().extend(condition).compute()
+assert before.tolist() == [0.0, 1.0, 0.0, 1.0]
+assert caught[0].category is FutureWarning
+```
+
+`ActiveZoneList.advance` changes in 1.0 too, and warns on every use.
+`advance_flags` gives the new result: one flag for each zone that was active before
+the bar.
+
 ## Multiple inputs and outputs
 
 `extend` accepts series in the same order that `append` accepts scalar values.
@@ -72,14 +135,17 @@ down, up = Aroon(timeperiod=14).extend(high, low).compute()
 
 Single-output `compute` returns a NumPy array. Multi-output indicators return a
 documented tuple of arrays. `value` returns the matching scalar or tuple and is
-`None` during warm-up.
+`None` during warm-up. When one output warms up before another, it is a tuple with
+NaN in it: `KlingerVolumeOscillator` gives `(oscillator, nan)` until its signal line
+starts.
 
 ## Warm-up and history
 
 Histories stay aligned with input bars. Undefined warm-up positions are
 `numpy.nan`; the scalar `value` property is `None` until the state is warm.
 `append` remains fluent and returns the adapter. `compute` reads the native
-output cache and does not replay earlier bars.
+output cache and does not replay earlier bars. That cache keeps every output until
+`reset`: see [memory](STREAMING.md#memory).
 
 Bulk ingestion, repeated chunks, and scalar replay produce bitwise-identical
 histories and leave identical continuation state. After `reset`, replaying the
@@ -108,8 +174,9 @@ Arrow, and custom adapters.
 ## Indicator pipeline
 
 `TAPipeline` builds a causal graph from source columns, configured indicators,
-expressions, and named outputs. Indicator instances passed into the graph must
-be fresh configured states:
+expressions, and named outputs. The graph feeds the instance that you pass in, so
+give each node an instance of its own, and a fresh one when the graph is to start at
+the first bar:
 
 ```python
 from taflow import AverageTrueRange, ExponentialMovingAverage
@@ -136,8 +203,28 @@ pipe.output("atr", atr)
 result = pipe.extend({"high": high, "low": low, "close": close})
 ```
 
-See [Pipelines](PIPELINES.md) for evaluation rules, live `append`, reset, and
-the current constraints around chained warm-up and multi-output nodes.
+`node[i]` picks one output of a node that gives a tuple. `skip_nan=True` keeps the
+NaN of a warm-up away from the next indicator:
+
+```python
+from taflow import BollingerBands, SimpleMovingAverage
+
+chain = TAPipeline()
+price = chain.source("close")
+bands = chain.indicator("bands", BollingerBands(period=20), price)
+smoothed = chain.indicator(
+    "smoothed", SimpleMovingAverage(timeperiod=5), bands[0], skip_nan=True
+)
+chain.output("upper", bands[0])
+chain.output("smoothed_upper", smoothed)
+result = chain.extend({"close": close})
+assert np.isnan(result["smoothed_upper"][:23]).all()
+assert np.isfinite(result["smoothed_upper"][23:]).all()
+```
+
+Without `skip_nan=True`, `smoothed_upper` is NaN on every bar. See
+[Pipelines](PIPELINES.md) for evaluation rules, live `append`, reset, and what a
+refused bar leaves behind.
 
 The generated [indicator class reference](INDICATORS.md) lists every full
 class name with its complete constructor defaults, ordered `extend` inputs,
@@ -161,6 +248,9 @@ sharpe = SharpeRatio(
 sharpe.append(0.003)
 value = sharpe.compute()
 ```
+
+A metric takes an input whole or not at all: when `append`, `extend` or a `from_*`
+method raises, the metric is as it was before the call.
 
 `MetricPipeline` fans one normalized input stream into several configured
 metrics. See [Metric pipeline](METRIC_PIPELINE.md) for supported domains and
