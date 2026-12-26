@@ -97,7 +97,7 @@ atr_history = atr.compute()
 ```
 
 Rust follows the same lifecycle. Core Rust writes aligned history into
-caller-owned vectors and retains only the state needed for continuation:
+caller-owned vectors and keeps no output history:
 
 ```rust
 use taflow::indicators::{AverageTrueRange, ExponentialMovingAverage};

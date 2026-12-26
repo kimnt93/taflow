@@ -231,14 +231,25 @@ such as the score of a candle:
 | `BollingerBands` | 24 | 24 MB |
 | `VolumeByTimeProfile` with 24 `buckets` | 192 | 192 MB |
 
-The buffer can hold up to twice that while it grows with `append`. To bound the
-memory of a feed that never ends, call `reset()` between sessions, or start a new
-object and `extend` it with the last bars.
+The buffer of an output grows by doubling, so it can have room for up to twice that.
+To bound the memory of a feed that never ends, call `reset()` between sessions, or
+start a new object and `extend` it with the last bars.
 
-The states of the [Rust crate](RUST.md) keep no outputs. In both languages most
-classes take no new memory for their state in `append`; those that sort their
-window, `RollingSpearmanCorrelation`, `RollingGrangerCausality` and the zone lists
-do.
+Three classes also keep working arrays, as long as the longest series that one
+`extend` was given: `StochasticRelativeStrengthIndex` one, `MoneyFlowIndex` and
+`VariablePeriodMovingAverage` two. Each takes 8 bytes for each bar, and can have room
+for up to twice that. `reset()` keeps them too.
+
+The states of the [Rust crate](RUST.md) keep no outputs, but those three keep their
+working arrays there too. In both languages most classes take no new memory for
+their state in `append`. These do:
+
+- `RollingSpearmanCorrelation`, `RollingGrangerCausality` and the four classes of the
+  zone lists;
+- the four that [sort their window](#what-grows-with-the-period), with a period of more
+  than about 500;
+- from Python also `DayOfWeekReturnProfile`, `TimeOfDayReturnProfile`,
+  `VolumeByTimeProfile` and `IntradayVolatilityProfile`, on each bar.
 
 ### Bulk or bar by bar
 

@@ -47,11 +47,12 @@ is touched inside the loop) and writes `NaN` in place for warm-up.
 building a temporary vector and copying it in — three passes over the data
 became one.
 
-**Cache-tiled scratch.** Bulk kernels that need scratch space process the input
-in L2-resident tiles and reuse one allocation across tiles. Before this, the
-sliding-extrema kernels allocated 8–32 MB of scratch on a million-bar array and
-throughput collapsed; scratch is now a constant ~131 KB regardless of input
-length.
+**Cache-tiled scratch.** The sliding-extrema kernels process the input in
+L2-resident tiles and reuse one allocation across tiles. Before this, they
+allocated 8–32 MB of scratch on a million-bar array and throughput collapsed; their
+scratch no longer depends on the length of the input. It is at most 128 KB, and more
+only with a period in the thousands. Three other classes keep [working
+arrays](STREAMING.md#memory) as long as the input.
 
 **The GIL is released** around the bulk kernels, so independent indicators on
 separate threads compute in parallel. `OpeningRange`, `PivotPoints` and
@@ -96,7 +97,7 @@ identity rather than an approximation.
 **Preallocated per-period MAVP states** advance causally from their TA-Lib
 alignment offsets. This replaces lazy catch-up history, which could still grow
 without bound when a permitted period was never selected. The stricter state
-uses bounded memory and performs no allocation in `append`; its 1M-vector rate
+uses bounded memory in `append` and allocates nothing there; its 1M-vector rate
 is 8.85M bars/s (0.79× TA-Lib), while warmed one-bar continuation remains over
 21,000× faster than recomputing the full oracle history.
 
