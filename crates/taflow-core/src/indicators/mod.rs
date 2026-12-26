@@ -1369,7 +1369,7 @@ pub use rolling_pain_index::RollingPainIndex;
 pub use rolling_pairwise_beta::RollingPairwiseBeta;
 pub use rolling_spearman_correlation::RollingSpearmanCorrelation;
 pub use rolling_standard_error::RollingStandardError;
-pub use rolling_variance_ratio::RollingVarianceRatio;
+pub use rolling_variance_ratio::{RollingVarianceRatio, VarianceRatioOf};
 pub use trade_volume_index::TradeVolumeIndex;
 mod average_true_range_bands;
 #[cfg(test)]

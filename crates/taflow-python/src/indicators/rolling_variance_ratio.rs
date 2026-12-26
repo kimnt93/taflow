@@ -2,7 +2,7 @@ use crate::conversion::AlignedArray1;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::indicators::RollingVarianceRatio as State;
+use taflow::indicators::{RollingVarianceRatio as State, VarianceRatioOf};
 #[pyclass]
 pub struct RollingVarianceRatio {
     inner: State,
@@ -11,9 +11,17 @@ pub struct RollingVarianceRatio {
 #[pymethods]
 impl RollingVarianceRatio {
     #[new]
-    fn new(period: usize, q: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period, q, horizons=false))]
+    fn new(period: usize, q: usize, horizons: bool) -> PyResult<Self> {
+        let ratio_of = if horizons {
+            VarianceRatioOf::Horizons
+        } else {
+            VarianceRatioOf::Series
+        };
         Ok(Self {
-            inner: State::new(period, q).map_err(|e| PyValueError::new_err(e.to_string()))?,
+            inner: State::new(period, q)
+                .and_then(|state| state.with_ratio_of(ratio_of))
+                .map_err(|e| PyValueError::new_err(e.to_string()))?,
             output: Vec::new(),
         })
     }
