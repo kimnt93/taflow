@@ -17,14 +17,19 @@ pub struct FairValueGapOperator {
 #[pymethods]
 impl FairValueGapOperator {
     #[new]
-    fn new() -> Self {
-        Self {
-            inner: FairValueGap::new(),
+    #[pyo3(signature = (max_zones=None))]
+    fn new(max_zones: Option<usize>) -> PyResult<Self> {
+        let state = match max_zones {
+            Some(max_zones) => FairValueGap::with_max_zones(max_zones),
+            None => Ok(FairValueGap::new()),
+        };
+        Ok(Self {
+            inner: state.map_err(|error| PyValueError::new_err(error.to_string()))?,
             signal: Vec::new(),
             top: Vec::new(),
             bottom: Vec::new(),
             mitigated: Vec::new(),
-        }
+        })
     }
 
     fn append(&mut self, open: f64, high: f64, low: f64, close: f64) -> (f64, f64, f64, f64) {

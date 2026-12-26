@@ -1,3 +1,5 @@
+use super::input_contract::check_size;
+use crate::error::TaResult;
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy)]
@@ -20,12 +22,29 @@ pub struct FairValueGapValue {
 pub struct FairValueGap {
     bars: VecDeque<(f64, f64, f64, f64)>,
     zones: Vec<FvgZone>,
+    max_zones: Option<usize>,
     value: Option<FairValueGapValue>,
 }
 
 impl FairValueGap {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Keeps at most `max_zones` open gaps: a new one takes the place of the
+    /// oldest, which then has no mitigation event.
+    ///
+    /// Without a limit a gap that is never filled stays for good, and each bar
+    /// looks at all of them.
+    pub fn with_max_zones(max_zones: usize) -> TaResult<Self> {
+        if max_zones == 0 {
+            return Err(crate::indicators::invalid_period("max_zones", max_zones, 1));
+        }
+        check_size("max_zones", max_zones)?;
+        Ok(Self {
+            max_zones: Some(max_zones),
+            ..Self::default()
+        })
     }
 
     pub fn append(
@@ -71,6 +90,9 @@ impl FairValueGap {
                     bottom,
                 });
             }
+        }
+        if self.max_zones.is_some_and(|most| self.zones.len() > most) {
+            self.zones.remove(0);
         }
         if self.bars.len() == 2 {
             self.bars.pop_front();

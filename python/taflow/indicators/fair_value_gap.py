@@ -9,10 +9,20 @@ from .._series import as_float64_series
 
 
 class FairValueGap:
-    """Detect causal fair-value gaps and subsequent mitigation events."""
+    """Detect causal fair-value gaps and subsequent mitigation events.
 
-    def __init__(self) -> None:
-        self._state = _Native()
+    Parameters
+    ----------
+    max_zones : int, optional
+        Most open gaps to keep, at least 1: a new gap takes the place of the oldest,
+        which then has no mitigation event. ``None``, the default, keeps every gap
+        until the price fills it, so memory and the time of a bar can grow with the
+        series.
+    """
+
+    def __init__(self, *, max_zones: int | None = None) -> None:
+        """Initialize an empty detector; see the class for ``max_zones``."""
+        self._state = _Native(max_zones)
 
     def append(self, _open: float, high: float, low: float, close: float) -> "FairValueGap":
         self._state.append(float(_open), float(high), float(low), float(close))
