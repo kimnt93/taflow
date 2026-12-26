@@ -1,4 +1,5 @@
-use crate::{primitives::DrawdownState, MetricInputState, MetricResult, NanPolicy};
+use crate::primitives::{DrawdownState, PeakReturn, PeakTolerance};
+use crate::{MetricInputState, MetricResult, NanPolicy};
 
 /// Mean trough magnitude across distinct drawdown episodes.
 #[derive(Debug, Clone)]
@@ -8,6 +9,7 @@ pub struct AverageDrawdown {
     completed_depth_sum: f64,
     completed_episode_count: usize,
     current_episode_depth: Option<f64>,
+    peak_return: PeakReturn,
 }
 
 impl AverageDrawdown {
@@ -19,7 +21,19 @@ impl AverageDrawdown {
             completed_depth_sum: 0.0,
             completed_episode_count: 0,
             current_episode_depth: None,
+            peak_return: PeakReturn::new(PeakTolerance::default()),
         })
+    }
+
+    /// Selects when an equity counts as back at its peak, and starts anew.
+    ///
+    /// With [`PeakTolerance::Zero`] an equity that returns to its peak can stay
+    /// below it by the rounding of its returns, and two episodes become one.
+    #[must_use]
+    pub fn with_peak_tolerance(mut self, tolerance: PeakTolerance) -> Self {
+        self.peak_return = PeakReturn::new(tolerance);
+        self.reset();
+        self
     }
 
     /// Append one chronological observation and return the current average.
@@ -32,10 +46,7 @@ impl AverageDrawdown {
 
     fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
         self.drawdown.append(simple_return)?;
-        let current_drawdown = self
-            .drawdown
-            .current_drawdown()
-            .expect("an appended return always produces a drawdown");
+        let current_drawdown = self.peak_return.drawdown(simple_return, &self.drawdown);
         if current_drawdown < 0.0 {
             self.current_episode_depth = Some(
                 self.current_episode_depth
@@ -91,6 +102,7 @@ impl AverageDrawdown {
         self.completed_depth_sum = 0.0;
         self.completed_episode_count = 0;
         self.current_episode_depth = None;
+        self.peak_return.reset();
     }
 
     /// Return the number of usable normalized returns processed.

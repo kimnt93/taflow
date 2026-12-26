@@ -1,7 +1,7 @@
 use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow_metrics::{metrics::AverageDrawdown as State, NanPolicy};
+use taflow_metrics::{metrics::AverageDrawdown as State, primitives::PeakTolerance, NanPolicy};
 
 fn value_error(error: impl ToString) -> PyErr {
     PyValueError::new_err(error.to_string())
@@ -15,11 +15,17 @@ pub(crate) struct AverageDrawdown {
 #[pymethods]
 impl AverageDrawdown {
     #[new]
-    #[pyo3(signature = (nan_policy="omit"))]
-    fn new(nan_policy: &str) -> PyResult<Self> {
+    #[pyo3(signature = (nan_policy="omit", rounding_tolerance=false))]
+    fn new(nan_policy: &str, rounding_tolerance: bool) -> PyResult<Self> {
+        let tolerance = if rounding_tolerance {
+            PeakTolerance::Rounding
+        } else {
+            PeakTolerance::Zero
+        };
         Ok(Self {
             inner: State::new(NanPolicy::try_from(nan_policy).map_err(value_error)?)
-                .map_err(value_error)?,
+                .map_err(value_error)?
+                .with_peak_tolerance(tolerance),
         })
     }
 

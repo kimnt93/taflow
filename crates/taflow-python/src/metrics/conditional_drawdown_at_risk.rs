@@ -1,7 +1,9 @@
 use crate::conversion::AlignedArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow_metrics::{metrics::ConditionalDrawdownAtRisk as State, NanPolicy};
+use taflow_metrics::{
+    metrics::ConditionalDrawdownAtRisk as State, primitives::PeakTolerance, NanPolicy,
+};
 
 fn value_error(error: impl ToString) -> PyErr {
     PyValueError::new_err(error.to_string())
@@ -15,14 +17,20 @@ pub(crate) struct ConditionalDrawdownAtRisk {
 #[pymethods]
 impl ConditionalDrawdownAtRisk {
     #[new]
-    #[pyo3(signature = (confidence=0.95, nan_policy="omit"))]
-    fn new(confidence: f64, nan_policy: &str) -> PyResult<Self> {
+    #[pyo3(signature = (confidence=0.95, nan_policy="omit", rounding_tolerance=false))]
+    fn new(confidence: f64, nan_policy: &str, rounding_tolerance: bool) -> PyResult<Self> {
+        let tolerance = if rounding_tolerance {
+            PeakTolerance::Rounding
+        } else {
+            PeakTolerance::Zero
+        };
         Ok(Self {
             inner: State::new(
                 confidence,
                 NanPolicy::try_from(nan_policy).map_err(value_error)?,
             )
-            .map_err(value_error)?,
+            .map_err(value_error)?
+            .with_peak_tolerance(tolerance),
         })
     }
 

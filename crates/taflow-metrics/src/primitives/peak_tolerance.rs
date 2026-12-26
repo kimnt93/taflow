@@ -1,0 +1,68 @@
+use super::DrawdownState;
+
+/// How far below its peak an equity counts as back at the peak.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PeakTolerance {
+    /// Not at all: one unit in the last place below the peak is a drawdown.
+    #[default]
+    Zero,
+    /// As far as rounding alone can take it since the peak.
+    Rounding,
+}
+
+/// Tells an equity that is back at its peak from one in a drawdown.
+#[derive(Debug, Clone)]
+pub(crate) struct PeakReturn {
+    tolerance: PeakTolerance,
+    peak: f64,
+    rounding: f64,
+}
+
+impl PeakReturn {
+    pub(crate) fn new(tolerance: PeakTolerance) -> Self {
+        Self {
+            tolerance,
+            peak: 1.0,
+            rounding: f64::EPSILON,
+        }
+    }
+
+    /// The drawdown after a return that `state` has taken, 0 when rounding alone
+    /// can be what separates the wealth from its peak.
+    ///
+    /// The bound is relative to the wealth. It starts with one epsilon: two levels
+    /// that are each right to half of their last place. A return and the growth
+    /// `1 + return` add their rounding with each bar:
+    ///
+    /// - the quotient of two levels, the sum and the product: half an epsilon each;
+    /// - with log returns, in place of the quotient, the last place of the
+    ///   logarithm: at most two epsilon while a bar grows less than 7 times;
+    /// - the last place of the return itself, at most one epsilon of it, which is
+    ///   much of the growth when nearly all is lost.
+    #[inline]
+    pub(crate) fn drawdown(&mut self, simple_return: f64, state: &DrawdownState) -> f64 {
+        let drawdown = state
+            .current_drawdown()
+            .expect("an appended return always produces a drawdown");
+        if self.tolerance == PeakTolerance::Zero {
+            return drawdown;
+        }
+        if state.peak() != self.peak {
+            self.peak = state.peak();
+            self.rounding = f64::EPSILON;
+            return drawdown;
+        }
+        let lost = simple_return.abs() / (1.0 + simple_return);
+        self.rounding += f64::EPSILON * (3.0 + lost);
+        // After a total loss this is NaN, which is not a return to the peak.
+        if state.peak() - state.wealth() <= self.rounding * state.wealth() {
+            0.0
+        } else {
+            drawdown
+        }
+    }
+
+    pub(crate) fn reset(&mut self) {
+        *self = Self::new(self.tolerance);
+    }
+}
