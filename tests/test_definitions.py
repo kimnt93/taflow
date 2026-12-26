@@ -56,8 +56,9 @@ def _events(rows: dict[int, tuple[float, ...]]) -> tuple[list[float], ...]:
     return tuple(map(list, zip(*table)))
 
 
-# A return over three bars ends at the peak of 1.15, less its last digit.
-REGAINED = 100.0 * np.cumprod([1.0, 1.15, 0.8, 1.25, 0.95, 1.25])
+# Two drawdowns, of 5% and of 10%. The product of the two returns between them is
+# less than 1 by its last digit.
+REGAINED = [100.0, 95.0, 100.0, 90.0, 105.0]
 CHOICES = [
     Choice(
         taflow.BarsSince,
@@ -136,8 +137,8 @@ CHOICES = [
         "rounding",
         "zero",
         (REGAINED,),
-        (0.2 + 0.05) / 2,
-        0.2,
+        (0.05 + 0.1) / 2,
+        0.1,
     ),
     Choice(
         taflow.metrics.ConditionalDrawdownAtRisk,
@@ -146,9 +147,8 @@ CHOICES = [
         "rounding",
         "zero",
         (REGAINED,),
-        # The troughs of all runs, those at the peak included.
-        (0.2 + 0.05) / 5,
-        0.2 / 3,
+        (0.05 + 0.1) / 2,
+        0.1,
     ),
 ]
 each_choice = pytest.mark.parametrize(
