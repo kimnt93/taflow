@@ -144,7 +144,9 @@ function of NumPy for 12, and a formula of this repository for 65.
 
 `compute()` returns the whole aligned series from a Rust-side cache. It does not
 calculate again, but each call copies every bar so far. In a live loop that copy
-grows with the history: for a million bars it took 0.4 to 3.5 ms on one computer.
+grows with the history and with the number of outputs. For a million bars on one
+computer, it took about 1 ms for `SimpleMovingAverage`, 7 ms for `BollingerBands` and
+70 ms for `VolumeByTimeProfile` with 24 `buckets`.
 
 ```python
 ema.append(float(close[-1]))
@@ -202,7 +204,7 @@ These grow faster than the period, or with another parameter:
 | `RollingLeadLagCrossCorrelation` | With the window times the number of lags that it compares. |
 | `VariablePeriodMovingAverage` | With the number of periods from `min_period` to `max_period`: it keeps an average for each. |
 | `FracDiff` | With the number of weights: a smaller `threshold` needs more. |
-| `SessionVolumeLevels` | With `bins`, or with `bin_size` with the number of bins in the value area. |
+| `SessionVolumeLevels` | With up to the square of `bins`: with an `anchor` every 64 bars, 5 µs with 500 and about 600 µs with 5,000. With `bin_size`, with the number of bins in the value area. |
 | `TimeOfDayReturnProfile`, `VolumeByTimeProfile`, `IntradayVolatilityProfile` | With `buckets`: every bar gives all of them. |
 
 ### Zone lists
