@@ -15,7 +15,7 @@ import re
 import numpy as np
 import pytest
 
-from scripts.verification.registry import ReferenceKind, build_registry
+from scripts.verification.registry import NUMPY_BINDINGS, ReferenceKind
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = [ROOT / "README.md"] + sorted((ROOT / "docs").glob("*.md"))
@@ -120,24 +120,32 @@ def test_doc_examples_run(path):
     assert executed, f"{path.name}: every python snippet was skipped"
 
 
-def test_the_readme_counts_the_references_as_the_registry_does():
-    """The badge and the features name how many classes match what."""
-    specs = build_registry().values()
-    formulas = sum(s.oracle_kind is ReferenceKind.REPOSITORY_FORMULA for s in specs)
-    libraries = sum(s.oracle_kind is ReferenceKind.EXTERNAL_LIBRARY for s in specs)
-    numpy = sum(s.oracle_source == "NumPy" for s in specs) - formulas
-    readme = " ".join((ROOT / "README.md").read_text().split())
+def test_the_readme_counts_the_references_as_the_report_does():
+    """The badge and the features name how many classes match what.
 
+    The report names the reference of each class, and the table of the registry says
+    which of those of NumPy are formulas. Neither needs TA-Lib, which has no wheel for
+    Python 3.15.
+    """
+    report = (ROOT / "verify" / "CORRECTNESS.md").read_text()
+    targets = dict(re.findall(r"^\| (\w+) \| ([^|]+) \| MATCH \|", report, re.M))
+    of_numpy = [name for name, target in targets.items() if target == "NumPy"]
+    formulas = sum(
+        NUMPY_BINDINGS[name].kind is ReferenceKind.REPOSITORY_FORMULA
+        for name in of_numpy
+    )
+    libraries = len(targets) - formulas
+    numpy = len(of_numpy) - formulas
+    assert f"MATCH: {len(targets)}\n" in report
+
+    readme = " ".join((ROOT / "README.md").read_text().split())
     assert f"correctness-{libraries}_library_%2B_{formulas}_formula-" in readme
     assert (
         f'alt="{libraries} classes match a function of a library, '
         f'{formulas} a formula of this repository"'
     ) in readme
     assert (
-        f"All {len(specs)} classes match their reference: {libraries - numpy} match "
+        f"All {len(targets)} classes match their reference: {libraries - numpy} match "
         "TA-Lib, Wickra, pandas-ta-classic, or Smart Money Concepts, "
         f"{numpy} match a function of NumPy, and {formulas} match a formula"
     ) in readme
-
-    report = (ROOT / "verify" / "CORRECTNESS.md").read_text()
-    assert f"MATCH: {len(specs)}\n" in report
