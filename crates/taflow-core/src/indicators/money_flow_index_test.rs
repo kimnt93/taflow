@@ -55,3 +55,51 @@ fn the_index_is_zero_below_a_flow_of_one() {
         assert_eq!(got, wanted, "a flow of {flow}");
     }
 }
+
+/// A flow at a price below zero is below zero too, and stays on the side of its move.
+/// The numbers are those of TA-Lib 0.7.1.
+#[test]
+fn a_negative_price_keeps_the_side_of_its_flow() {
+    let falls = [-1.0, -2.0, -3.0];
+    assert_eq!(on_every_way(&falls, &[10.0; 3], 2)[2], 0.0);
+    let price = [1.0, -2.0, 3.0, -1.0, -3.0, 2.0, -1.5, -2.5, 4.0, 5.0];
+    let volume = [10.0, 8.0, 4.0, 6.0, 2.0, 16.0, 8.0, 4.0, 2.0, 2.0];
+    let wanted = [
+        (
+            2,
+            vec![0.0, 200.0, 0.0, 1600.0 / 13.0, 160.0, 0.0, 0.0, 100.0],
+        ),
+        (3, vec![0.0, 0.0, 160.0, 1600.0 / 7.0, 320.0, 0.0, 225.0]),
+    ];
+    for (period, wanted) in wanted {
+        let history = on_every_way(&price, &volume, period);
+        assert!(history[..period].iter().all(|value| value.is_nan()));
+        for (got, wanted) in history[period..].iter().zip(&wanted) {
+            assert!((got - wanted).abs() < 1e-10, "period {period}: {history:?}");
+        }
+    }
+}
+
+/// The history on every split into two chunks and bar by bar, which must agree.
+fn on_every_way(price: &[f64], volume: &[f64], period: usize) -> Vec<f64> {
+    let mut state = MoneyFlowIndex::new(period).unwrap();
+    let bits = |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    let ticked: Vec<f64> = price
+        .iter()
+        .zip(volume)
+        .map(|(&price, &volume)| state.append(price, price, price, volume))
+        .map(|value| value.unwrap_or(f64::NAN))
+        .collect();
+    for cut in 0..=price.len() {
+        state.reset();
+        let mut history = Vec::new();
+        for part in [0..cut, cut..price.len()] {
+            let (price, volume) = (&price[part.clone()], &volume[part]);
+            state
+                .extend_slices_into(price, price, price, volume, &mut history)
+                .unwrap();
+        }
+        assert_eq!(bits(&history), bits(&ticked), "a cut at {cut}");
+    }
+    ticked
+}
