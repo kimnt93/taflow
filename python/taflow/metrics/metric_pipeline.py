@@ -62,10 +62,10 @@ class MetricPipeline:
     def __init__(self) -> None:
         """Create an empty metric pipeline."""
         self._metrics: dict[str, _Metric] = {}
-        # The native state of each metric, or None for one that is not a class of
-        # this package or is a pipeline itself.
-        self._states: list[Any] = []
+        # The metrics again, as `append` goes through a list faster.
+        self._in_order: list[Any] = []
         self._has_pipeline = False
+        self._has_written = False
         self._input_method: str | None = None
 
     def add(self, name: str, metric: _Metric) -> 'MetricPipeline':
@@ -80,8 +80,11 @@ class MetricPipeline:
         if not isinstance(metric, _Metric):
             raise TypeError('metric must implement the metric lifecycle')
         self._metrics[key] = metric
-        self._states.append(metric._state if _is_own(metric) else None)
-        self._has_pipeline |= type(metric) is MetricPipeline
+        self._in_order.append(metric)
+        if type(metric) is MetricPipeline:
+            self._has_pipeline = True
+        elif not _is_own(metric):
+            self._has_written = True
         return self
 
     @property
@@ -148,12 +151,15 @@ class MetricPipeline:
                 yield metric
 
     def _all_states(self) -> Iterator[Any]:
-        """Yield the native states, also those of a pipeline inside."""
-        for metric, state in zip(self._metrics.values(), self._states):
+        """Yield the native states, also those of a pipeline inside.
+
+        None stands for a metric that is not a class of this package.
+        """
+        for metric in self._metrics.values():
             if type(metric) is MetricPipeline and metric._input_method is not None:
                 yield from metric._all_states()
             else:
-                yield state
+                yield metric._state if _is_own(metric) else None
 
     def _require_domain(self, method_name: str) -> None:
         """Raise when this pipeline as a whole does not take such a call."""
@@ -174,9 +180,14 @@ class MetricPipeline:
         if not self._metrics:
             return self
         value = float(value)
-        states = list(self._all_states()) if self._has_pipeline else self._states
-        if append_metric_observation(states, value):
-            return self
+        if not self._has_written:
+            # Read at each call: a metric that is configured again has a new state.
+            if self._has_pipeline:
+                states = list(self._all_states())
+            else:
+                states = [metric._state for metric in self._in_order]
+            if append_metric_observation(states, value):
+                return self
         self._ask('append', as_metric_series([value]))
         for metric in self._metrics.values():
             metric.append(value)
