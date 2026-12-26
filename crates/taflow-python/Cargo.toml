@@ -6,6 +6,8 @@ rust-version.workspace = true
 license.workspace = true
 description = "Python bindings for TAFlow"
 publish = false
+# The source package holds no tests.
+exclude = ["/tests"]
 
 [lib]
 name = "_native"
