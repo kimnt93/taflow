@@ -65,3 +65,24 @@ fn a_lower_low_of_the_second_candle_gives_nothing() {
     let signal = values_on_every_way(&bars)[bars.len() - 1];
     assert_eq!(signal, Some(0));
 }
+
+/// The signal when the second candle is `second`; the other bars stay.
+fn signal_with(second: Cents) -> Option<i32> {
+    let mut bars = vec![[1000, 1010, 990, 1005]; 10];
+    bars.extend([[1100, 1105, 1010, 1060], second, [1070, 1070, 1069, 1069]]);
+    values_on_every_way(&bars)[bars.len() - 1]
+}
+
+/// TA-Lib 0.7.1 wants more than a very short lower shadow of the second candle.
+#[test]
+fn the_second_candle_needs_a_lower_shadow() {
+    assert_eq!(signal_with([1090, 1090, 1040, 1058]), Some(100));
+    assert_eq!(signal_with([1090, 1090, 1057, 1058]), Some(0));
+}
+
+/// The body of the first candle is 40 long, and TA-Lib 0.7.1 wants a shorter second.
+#[test]
+fn the_second_body_is_shorter_than_the_first() {
+    assert_eq!(signal_with([1104, 1104, 1040, 1065]), Some(100));
+    assert_eq!(signal_with([1105, 1105, 1040, 1065]), Some(0));
+}

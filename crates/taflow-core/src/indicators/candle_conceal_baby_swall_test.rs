@@ -72,3 +72,33 @@ fn the_third_candle_needs_an_upper_shadow() {
     let signal = values_on_every_way(&bars)[bars.len() - 1];
     assert_eq!(signal, Some(0));
 }
+
+/// The last candle must pass the high and the low of the one before: a touch gives
+/// nothing in TA-Lib 0.7.1.
+#[test]
+fn a_last_candle_that_touches_the_one_before_gives_nothing() {
+    let before = [
+        [11598, 11598, 10948, 11298],
+        [11498, 11508, 10898, 11348],
+        [11348, 11348, 11318, 11318],
+        [11348, 11349, 11293, 11318],
+        [11293, 11293, 11293, 11293],
+        [11292, 11293, 11212, 11292],
+        [11292, 11317, 11289, 11292],
+        [11293, 11384, 11290, 11384],
+        [11324, 11404, 11322, 11323],
+        [11263, 11266, 11237, 11262],
+        [11202, 11202, 11197, 11200],
+        [11201, 11202, 11198, 11199],
+        [11195, 11220, 11192, 11193],
+    ];
+    for (last, wanted) in [
+        ([11225, 11279, 11105, 11108], 100),
+        ([11220, 11220, 11105, 11108], 0),
+        ([11225, 11279, 11192, 11192], 0),
+    ] {
+        let bars = [before.as_slice(), &[last]].concat();
+        let signal = values_on_every_way(&bars)[before.len()];
+        assert_eq!(signal, Some(wanted), "{last:?}");
+    }
+}
