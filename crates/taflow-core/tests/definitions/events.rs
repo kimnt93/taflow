@@ -1,10 +1,11 @@
-//! R10: a flag for each zone. R13: a limit on open gaps. R14: a structure from
-//! swings.
+//! R10: a flag for each zone. R13: a limit on open gaps, and TAF15-R1: a gap needs
+//! three bars. R14: a structure from swings.
 
 use super::cases::{differs, shorter, walk};
-use super::draw::rule;
+use super::draw::{rule, Draw};
 use taflow::indicators::{
-    ActiveZoneList, BreakOfStructureChangeOfCharacter, FairValueGap, StructureFrom,
+    ActiveZoneList, BreakOfStructureChangeOfCharacter, FairValueGap, FairValueGapValue,
+    StructureFrom,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -90,6 +91,34 @@ struct Gaps {
     candles: Vec<Candle>,
 }
 
+impl Gaps {
+    /// A walk with a trend, so that gaps stay open.
+    fn draw(draw: &mut Draw) -> Self {
+        let trend = draw.within(0, 6) as i64 - 3;
+        let count = draw.within(0, 40);
+        let places = walk(draw, count, 4);
+        let candles = places.into_iter().enumerate().map(|(bar, place)| {
+            let start = place + trend * bar as i64;
+            let end = start + 2 * trend + draw.within(0, 6) as i64 - 3;
+            let (above, below) = (draw.within(0, 2) as i64, draw.within(0, 2) as i64);
+            [start, start.max(end) + above, start.min(end) - below, end]
+        });
+        let candles = candles.collect();
+        Self {
+            most: draw.within(1, 4),
+            candles,
+        }
+    }
+
+    fn smaller(&self) -> Vec<Self> {
+        let with = |candles| Self {
+            candles,
+            ..self.clone()
+        };
+        shorter(&self.candles).into_iter().map(with).collect()
+    }
+}
+
 /// The gap that a bar completes: its direction, bottom and top.
 fn gap(candles: &[Candle], bar: usize) -> Option<(i64, i64, i64)> {
     let [first, middle, last] = candles.get(bar.checked_sub(2)?..=bar)? else {
@@ -104,59 +133,66 @@ fn gap(candles: &[Candle], bar: usize) -> Option<(i64, i64, i64)> {
     }
 }
 
-/// R13: a gap is open until a later bar reaches it, or until `most` newer ones
-/// were open beside it.
-fn keeps_the_newest_gaps(case: &Gaps) -> Result<(), String> {
-    // The class takes the first bar for two bars, and finds a gap on the second.
-    // A first bar without a body hides that: only the limit is new.
-    let first = case.candles.first().map(|candle| [candle[0]; 4]);
-    let candles: Vec<Candle> = first
-        .into_iter()
-        .chain(case.candles.iter().copied())
-        .collect();
-    let mut limited = FairValueGap::with_max_zones(case.most).unwrap();
-    let mut wide = FairValueGap::with_max_zones(candles.len() + 1).unwrap();
-    let mut free = FairValueGap::new();
+/// The value of each bar and the number of gaps open after it: a gap is open until a
+/// later bar reaches it, or until `most` newer ones were open beside it.
+fn gaps_by_definition(candles: &[Candle], most: usize) -> Vec<(String, usize)> {
     let mut open: Vec<usize> = Vec::new();
-    for (bar, candle) in candles.iter().enumerate() {
-        let [start, high, low, end] = candle.map(|ticks| ticks as f64);
-        let is_reached = |&from: &usize| match gap(&candles, from) {
+    let row = |(bar, candle): (usize, &Candle)| {
+        let is_reached = |&from: &usize| match gap(candles, from) {
             Some((1, _, top)) => candle[2] <= top,
             Some((_, bottom, _)) => candle[1] >= bottom,
             None => false,
         };
         let reached = open.iter().copied().rfind(is_reached);
-        let mitigated = reached.and_then(|from| gap(&candles, from));
+        let mitigated = reached.and_then(|from| gap(candles, from));
         open.retain(|from| !is_reached(from));
-        let new = gap(&candles, bar);
+        let new = gap(candles, bar);
         open.extend(new.map(|_| bar));
-        open.drain(..open.len().saturating_sub(case.most));
+        open.drain(..open.len().saturating_sub(most));
 
         let or_nan = |value: Option<i64>| value.map_or(f64::NAN, |value| value as f64);
-        let wanted = [
-            or_nan(new.map(|gap| gap.0)),
-            or_nan(new.map(|gap| gap.2)),
-            or_nan(new.map(|gap| gap.1)),
-            or_nan(mitigated.map(|gap| gap.0)),
-        ];
-        let texts = [&mut limited, &mut wide, &mut free]
-            .map(|state| format!("{:?}", state.append(start, high, low, end).unwrap()));
-        let text = format!(
-            "FairValueGapValue {{ signal: {:?}, top: {:?}, bottom: {:?}, mitigated: {:?} }}",
-            wanted[0], wanted[1], wanted[2], wanted[3]
-        );
-        if texts[0] != text {
-            return Err(differs(bar, text, texts[0].clone()));
-        }
-        if texts[1] != texts[2] {
-            return Err(format!("bar {bar}: a wide limit gives {}", texts[1]));
-        }
-        let held = format!("{limited:?}").matches("FvgZone {").count();
-        if held != open.len() {
-            return Err(format!("bar {bar}: {held} gaps, expected {}", open.len()));
-        }
+        let value = FairValueGapValue {
+            signal: or_nan(new.map(|gap| gap.0)),
+            top: or_nan(new.map(|gap| gap.2)),
+            bottom: or_nan(new.map(|gap| gap.1)),
+            mitigated: or_nan(mitigated.map(|gap| gap.0)),
+        };
+        (format!("{value:?}"), open.len())
+    };
+    candles.iter().enumerate().map(row).collect()
+}
+
+/// The same from the class, bar by bar.
+fn gaps_of(state: &mut FairValueGap, candles: &[Candle]) -> Vec<(String, usize)> {
+    let row = |candle: &Candle| {
+        let [open, high, low, close] = candle.map(|ticks| ticks as f64);
+        let value = state.append(open, high, low, close).unwrap();
+        let held = format!("{state:?}").matches("FvgZone {").count();
+        (format!("{value:?}"), held)
+    };
+    candles.iter().map(row).collect()
+}
+
+fn first_difference(
+    kind: &str,
+    wanted: &[(String, usize)],
+    got: &[(String, usize)],
+) -> Result<(), String> {
+    match (0..wanted.len()).find(|&bar| wanted[bar] != got[bar]) {
+        Some(bar) => Err(format!("{kind}, {}", differs(bar, &wanted[bar], &got[bar]))),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+/// R13: only the limit takes a gap away before a bar reaches it.
+fn keeps_the_newest_gaps(case: &Gaps) -> Result<(), String> {
+    let wide = case.candles.len() + 1;
+    let new = |most| FairValueGap::with_max_zones(most).unwrap();
+    let limited = gaps_of(&mut new(case.most), &case.candles);
+    let wanted = gaps_by_definition(&case.candles, case.most);
+    first_difference("limited", &wanted, &limited)?;
+    let free = gaps_of(&mut FairValueGap::new(), &case.candles);
+    first_difference("wide", &free, &gaps_of(&mut new(wide), &case.candles))
 }
 
 #[test]
@@ -164,31 +200,52 @@ fn taf08_r13_the_oldest_gap_gives_way() {
     assert!(FairValueGap::with_max_zones(0).is_err(), "TAF08-R13");
     rule(
         "TAF08-R13",
-        |draw, _| {
-            // A walk with a trend, so that gaps stay open.
-            let trend = draw.within(0, 6) as i64 - 3;
-            let count = draw.within(0, 40);
-            let places = walk(draw, count, 4);
-            let candles = places.into_iter().enumerate().map(|(bar, place)| {
-                let start = place + trend * bar as i64;
-                let end = start + 2 * trend + draw.within(0, 6) as i64 - 3;
-                let (above, below) = (draw.within(0, 2) as i64, draw.within(0, 2) as i64);
-                [start, start.max(end) + above, start.min(end) - below, end]
-            });
-            let candles = candles.collect();
-            Gaps {
-                most: draw.within(1, 4),
-                candles,
-            }
-        },
-        |case| {
-            let with = |candles| Gaps {
-                candles,
-                ..case.clone()
-            };
-            shorter(&case.candles).into_iter().map(with).collect()
-        },
+        |draw, _| Gaps::draw(draw),
+        Gaps::smaller,
         keeps_the_newest_gaps,
+    );
+}
+
+/// TAF15-R1: a new state, one after a reset and one after other bars and a reset.
+fn needs_three_bars(case: &Gaps) -> Result<(), String> {
+    let half = &case.candles[case.candles.len() / 2..];
+    for most in [None, Some(case.most)] {
+        let wanted = gaps_by_definition(&case.candles, most.unwrap_or(usize::MAX));
+        let mut state = most.map_or_else(FairValueGap::new, |most| {
+            FairValueGap::with_max_zones(most).unwrap()
+        });
+        for before in [&[], &case.candles[..], half] {
+            gaps_of(&mut state, before);
+            state.reset();
+            if state.value().is_some() {
+                return Err("a value after a reset".into());
+            }
+            let kind = format!("at most {most:?}, after {} bars", before.len());
+            first_difference(&kind, &wanted, &gaps_of(&mut state, &case.candles))?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn taf15_r1_a_gap_needs_three_bars() {
+    // The second bar opens above the high of the first. The third falls below the
+    // place where a gap of these two would be.
+    let candles = [[10, 11, 9, 11], [13, 15, 12, 14], [12, 13, 10, 11]];
+    let mut state = FairValueGap::new();
+    for [open, high, low, close] in candles.map(|candle| candle.map(f64::from)) {
+        let value = state.append(open, high, low, close).unwrap();
+        let numbers = [value.signal, value.top, value.bottom, value.mitigated];
+        assert!(
+            numbers.iter().all(|number| number.is_nan()),
+            "TAF15-R1: {value:?}"
+        );
+    }
+    rule(
+        "TAF15-R1",
+        |draw, _| Gaps::draw(draw),
+        Gaps::smaller,
+        needs_three_bars,
     );
 }
 

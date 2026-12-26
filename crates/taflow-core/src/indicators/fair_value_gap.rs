@@ -1,6 +1,5 @@
 use super::input_contract::check_size;
 use crate::error::TaResult;
-use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy)]
 struct FvgZone {
@@ -19,8 +18,13 @@ pub struct FairValueGapValue {
 
 #[derive(Debug, Clone, Default)]
 /// Causal fair-value-gap detection with directional mitigation events.
+///
+/// A gap lies between the bar two back and the current one, so the first signal
+/// can come on the third bar.
 pub struct FairValueGap {
-    bars: VecDeque<(f64, f64, f64, f64)>,
+    /// Open, high, low and close of the last bar, and of the one before it.
+    last: Option<(f64, f64, f64, f64)>,
+    two_back: Option<(f64, f64, f64, f64)>,
     zones: Vec<FvgZone>,
     max_zones: Option<usize>,
     value: Option<FairValueGapValue>,
@@ -63,13 +67,11 @@ impl FairValueGap {
             }
             !filled
         });
-        let previous = self.bars.back().copied();
-        let two_back = self.bars.front().copied();
         let mut signal = f64::NAN;
         let mut top = f64::NAN;
         let mut bottom = f64::NAN;
-        if let (Some((middle_open, _, _, middle_close)), Some((_, old_high, old_low, _))) =
-            (previous, two_back)
+        if let (Some((_, old_high, old_low, _)), Some((middle_open, _, _, middle_close))) =
+            (self.two_back, self.last)
         {
             if old_high < low && middle_close > middle_open {
                 signal = 1.0;
@@ -94,10 +96,7 @@ impl FairValueGap {
         if self.max_zones.is_some_and(|most| self.zones.len() > most) {
             self.zones.remove(0);
         }
-        if self.bars.len() == 2 {
-            self.bars.pop_front();
-        }
-        self.bars.push_back((open, high, low, close));
+        self.two_back = self.last.replace((open, high, low, close));
         let value = FairValueGapValue {
             signal,
             top,
@@ -113,7 +112,8 @@ impl FairValueGap {
     }
 
     pub fn reset(&mut self) {
-        self.bars.clear();
+        self.last = None;
+        self.two_back = None;
         self.zones.clear();
         self.value = None;
     }
