@@ -261,7 +261,7 @@ These items are deprecated since 0.2.0 too. No indicator uses them:
 |---|---|
 | `traits::ParamDefault`, `traits::ParamDef`, `traits::IndicatorFlags`, `traits::IndicatorInfo` | nothing replaces them |
 | `common::OhlcvInputs` with `close_only`, `hlc` and `full` | a slice for each input |
-| `common::fill_nan_prefix` | `slice::fill` on the first elements |
+| `common::fill_nan_prefix` | `slice::fill` on the first `lookback.min(output.len())` elements |
 | `common::validate_length` | `len > lookback` |
 
 ### Choosing a definition

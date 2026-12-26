@@ -41,7 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 - Parts of the Rust crate `taflow` that no indicator uses. They stay, and the compiler warns ([#29](https://github.com/kimnt93/taflow/pull/29)):
   - `traits::ParamDefault`, `traits::ParamDef`, `traits::IndicatorFlags` and `traits::IndicatorInfo`: nothing replaces them.
   - `common::OhlcvInputs` with `close_only`, `hlc` and `full`: nothing replaces it. The methods of a class take a slice for each input.
-  - `common::fill_nan_prefix`: use `slice::fill` on the first elements. `common::validate_length`: use `len > lookback`.
+  - `common::fill_nan_prefix`: use `slice::fill` on the first `lookback.min(output.len())` elements. `common::validate_length`: use `len > lookback`.
 - `SignedPower::new` of the Rust crate: use `SignedPower::try_new`, which refuses NaN ([#29](https://github.com/kimnt93/taflow/pull/29)).
 
 ### Fixed
