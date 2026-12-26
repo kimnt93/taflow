@@ -41,6 +41,9 @@ WHOLE_ONLY = "from_weights_and_covariance"
 # The third return brings the equity back to its peak. Rounded twice, as from
 # the equity, it stays below by the last bit.
 RECOVERY = (0.15, -0.2, 0.25, -0.05, 0.25, 0.15, -0.15)
+# The same without the last fall. That one lasts to the end of the series, longer
+# than the two falls before it do as one, so a duration did not show the fault.
+REGAINED = RECOVERY[:-1]
 Inputs = tuple[np.ndarray, ...]
 
 
@@ -54,9 +57,12 @@ def make_returns() -> dict[str, np.ndarray]:
     jump[OBSERVATIONS // 3] = 1e6
     recovery = np.zeros(OBSERVATIONS)
     recovery[: len(RECOVERY)] = RECOVERY
+    regained = np.zeros(OBSERVATIONS)
+    regained[: len(REGAINED)] = REGAINED
     return {
         "random": returns,
         "recovery": recovery,
+        "regained": regained,
         "ties": np.round(returns, 2),
         "flat": np.zeros(OBSERVATIONS),
         "gains": np.full(OBSERVATIONS, 0.01),

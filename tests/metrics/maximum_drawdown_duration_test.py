@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from taflow.metrics import MaximumDrawdownDuration
+from taflow.metrics import MaximumDrawdownDuration, MetricPipeline
 
 def performanceanalytics_duration(returns: np.ndarray) -> int | None:
     usable = returns[~np.isnan(returns)]
@@ -38,3 +38,30 @@ def test_validation():
     assert MaximumDrawdownDuration().from_returns([0.1, 0.2]).compute() is None
     with pytest.raises(ValueError):
         MaximumDrawdownDuration().from_returns([np.inf])
+
+def feed_every_way(equity):
+    """Return the duration from each input of one equity, and for each way to feed it."""
+    ratios = equity[1:] / equity[:-1]
+    pipeline = MetricPipeline().add('duration', MaximumDrawdownDuration()).from_equity(equity)
+    ticked = MaximumDrawdownDuration().from_equity(equity[:1])
+    for level in equity[1:]:
+        ticked.append(level)
+    return {
+        'equity': MaximumDrawdownDuration().from_equity(equity).compute(),
+        'returns': MaximumDrawdownDuration().from_returns(ratios - 1.0).compute(),
+        'log returns': MaximumDrawdownDuration().from_log_returns(np.log(ratios)).compute(),
+        'pnl': MaximumDrawdownDuration().from_pnl(np.diff(equity), initial_capital=equity[0]).compute(),
+        'bar by bar': ticked.compute(),
+        'after a reset': ticked.reset().extend(equity).compute(),
+        'pipeline': pipeline.compute()['duration'],
+    }
+
+@pytest.mark.parametrize(('equity', 'duration'), [
+    ([100, 95, 100, 90, 105], 2),
+    ([100, 95, 100, 90, 95, 105], 3),
+    ([100, 95, 99.99, 90, 105], 4),
+    ([100, 101, 102], None),
+], ids=['back at the peak', 'the second is longer', 'a tick below the peak', 'no fall'])
+def test_a_drawdown_ends_where_the_equity_is_back_at_its_peak(equity, duration):
+    results = feed_every_way(np.array(equity, dtype=float))
+    assert results == dict.fromkeys(results, duration)

@@ -73,3 +73,29 @@ fn rejects_non_path_domains() {
         })
         .is_err());
 }
+
+#[test]
+fn an_equity_back_at_its_peak_ends_the_episode() {
+    let duration = |equity: &[f64]| {
+        let mut state = MaximumDrawdownDuration::new(NanPolicy::Omit).unwrap();
+        state.from_equity(equity).unwrap().value()
+    };
+    // The returns of 100, 95, 100 have a product below 1 by its last digit.
+    assert_eq!(duration(&[100.0, 95.0, 100.0, 90.0, 105.0]), Some(2));
+    assert_eq!(duration(&[100.0, 95.0, 99.99, 90.0, 105.0]), Some(4));
+}
+
+#[test]
+fn nothing_ends_the_episode_of_a_total_loss() {
+    let mut state = MaximumDrawdownDuration::new(NanPolicy::Omit).unwrap();
+    state.from_returns(&[0.1, -1.0, 0.5, 0.0]).unwrap();
+    assert_eq!(state.value(), Some(4));
+}
+
+#[test]
+fn nothing_is_below_a_peak_above_the_largest_float() {
+    let mut state = MaximumDrawdownDuration::new(NanPolicy::Omit).unwrap();
+    let returns = [0.1, -0.5, 1e200, 1e200, -0.5, -0.5, -1.0, 0.0];
+    let value = state.from_returns(&returns).unwrap().value();
+    assert_eq!(value, Some(2));
+}
