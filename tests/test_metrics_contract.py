@@ -525,6 +525,9 @@ def test_what_holds_for_a_metric_that_a_user_wrote() -> None:
     assert [len(before), len(written), len(after)] == [2, 0, 0]
     _, text = refusal(lambda: pipeline.from_pnl([1.0], CAPITAL))
     assert text == "pipeline input domain is already selected"
+    # The same call goes on after what was taken.
+    pipeline.from_returns([0.02])
+    assert [len(before), len(written), len(after)] == [3, 1, 1]
     # When it is the first, nothing has changed.
     written, after = Written(), SharpeRatio()
     pipeline = pipeline_of([written, after])
