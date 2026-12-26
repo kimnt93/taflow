@@ -83,8 +83,13 @@ def test_every_intended_change_names_a_class_and_its_issue():
         assert issue.startswith("https://github.com/kimnt93/taflow/issues/")
 
 
-def test_only_another_architecture_gets_a_tolerance(monkeypatch):
-    monkeypatch.setattr("platform.machine", lambda: "x86_64")
+def pretend(monkeypatch, machine, c_library):
+    monkeypatch.setattr("platform.machine", lambda: machine)
+    monkeypatch.setattr("platform.libc_ver", lambda: (c_library, ""))
+
+
+def test_only_another_architecture_gets_a_tolerance_for_all(monkeypatch):
+    pretend(monkeypatch, "x86_64", "glibc")
     tolerated = {
         name
         for name in MANIFEST["classes"]
@@ -92,9 +97,33 @@ def test_only_another_architecture_gets_a_tolerance(monkeypatch):
     }
     assert tolerated == set(golden_outputs.LIBRARY_ROUNDING)
     assert tolerated.isdisjoint(MANIFEST["talib"])
-    monkeypatch.setattr("platform.machine", lambda: "arm64")
+    pretend(monkeypatch, "arm64", "")
     for name in MANIFEST["classes"]:
         assert golden_outputs.tolerance_of(name)
+
+
+@pytest.mark.parametrize("c_library", ["", "musl"])
+def test_another_c_library_forgives_the_named_classes_only(
+    monkeypatch, c_library
+):
+    pretend(monkeypatch, "AMD64", c_library)
+    named = golden_outputs.C_LIBRARY_CLASSES
+    assert named < set(MANIFEST["classes"])
+    for name in MANIFEST["classes"]:
+        wide = golden_outputs.tolerance_of(name) == (1e-11, 1e-11)
+        assert wide == (name in named)
+
+    def with_change(name, factor):
+        key = f"output/{name}/0"
+        changed = ARRAYS | {key: ARRAYS[key] * factor}
+        return judge(name, MANIFEST, changed, INTENDED)
+
+    assert EXAMPLE not in named
+    assert with_change(EXAMPLE, 1.0) is None
+    assert "values differ" in with_change(EXAMPLE, 1 + 1e-14)
+    for name in named:
+        assert with_change(name, 1 + 1e-12) is None
+        assert "values differ" in with_change(name, 1 + 1e-9)
 
 
 def test_the_comparison_on_this_computer_is_stated():
@@ -102,6 +131,13 @@ def test_the_comparison_on_this_computer_is_stated():
         warnings.warn(
             "the outputs of 0.1.2 come from x86-64; this computer compares "
             f"them with a tolerance: {golden_outputs.OTHER_ARCHITECTURE}",
+            stacklevel=1,
+        )
+    elif not golden_outputs.same_c_library():
+        warnings.warn(
+            "the outputs of 0.1.2 come from glibc; this computer compares "
+            f"{len(golden_outputs.C_LIBRARY_CLASSES)} classes with a "
+            f"tolerance: {golden_outputs.OTHER_C_LIBRARY}",
             stacklevel=1,
         )
 

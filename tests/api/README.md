@@ -26,6 +26,10 @@ Every class gives a signal on the series, and a test keeps it so.
   rounds a few functions differently: seven classes on this series, each by less
   than 1e-13 relative. Check whether the same classes differ without your
   change, and let CI decide.
+- **Another system:** Windows, macOS and musl have a C library of their own.
+  On x86-64, `C_LIBRARY_CLASSES` in `golden_outputs.py` names the classes that
+  it changes, and only these get a tolerance of 1e-11. Another architecture
+  compares every class with 1e-8 relative and 1e-10 absolute.
 - **A warning names an addition:** add it to the baselines, with a build of
   your change installed:
 
