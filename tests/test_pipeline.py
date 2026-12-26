@@ -1008,6 +1008,38 @@ def test_a_value_that_a_state_refuses_is_seen_late():
     assert (len(node.state), len(refusing)) == (1, 0)
 
 
+def test_extend_keeps_the_bars_before_a_refused_one():
+    """docs/PIPELINES.md, "What a refused bar leaves behind"."""
+    fields = ("open", "high", "low", "close", "volume", "timestamp")
+    pipe, node = one_node(taflow.AverageDailyRange(), *fields)
+    pipe.output("range", node)
+    with pytest.raises(ValueError, match="NaN"):
+        pipe.extend({name: [1.0, 2.0, NAN, 3.0] for name in fields})
+    assert len(node.state) == 2
+
+
+def test_extend_rounds_an_integer_that_is_no_float64():
+    """docs/PIPELINES.md, "One bar at a time"."""
+    pipe, node = one_node(Last(), "x")
+    pipe.output("node", node)
+    large = 2**53 + 1
+    assert pipe.append({"x": large})["node"] == large
+    assert pipe.extend({"x": [large]})["node"][0] == large - 1
+
+
+def test_reset_resets_the_nodes_of_this_pipeline():
+    """docs/PIPELINES.md, "Inspecting and resetting"."""
+    pipe, used = one_node(Last(), "x")
+    unused = SimpleMovingAverage(timeperiod=2).extend([1.0, 2.0])
+    pipe.indicator("unused", unused, pipe.source("x"))
+    _, foreign = one_node(Last(), "x")
+    pipe.output("used", used)
+    pipe.output("foreign", foreign)
+    pipe.append({"x": 1.0})
+    assert pipe.reset() is pipe
+    assert [len(state) for state in (used.state, unused, foreign.state)] == [0, 0, 1]
+
+
 def test_extend_checks_the_columns_before_the_first_bar():
     pipe, node = one_node(Last(), "x", "y")
     pipe.output("node", node)
