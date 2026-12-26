@@ -6,7 +6,9 @@ pub enum PeakTolerance {
     /// Not at all: one unit in the last place below the peak is a drawdown.
     #[default]
     Zero,
-    /// As far as rounding alone can take it since the peak.
+    /// As far as rounding alone can take it since the peak: about 7e-16 of the equity
+    /// for each return that is not 0, and more after a fall of nearly everything. A
+    /// real loss below that is no drawdown either.
     Rounding,
 }
 
@@ -32,7 +34,8 @@ impl PeakReturn {
     ///
     /// The bound is relative to the wealth. It starts with one epsilon: two levels
     /// that are each right to half of their last place. A return and the growth
-    /// `1 + return` add their rounding with each bar:
+    /// `1 + return` add their rounding with each bar, except a return of 0, which
+    /// leaves the wealth as it is:
     ///
     /// - the quotient of two levels, the sum and the product: half an epsilon each;
     /// - with log returns, in place of the quotient, the last place of the
@@ -52,8 +55,10 @@ impl PeakReturn {
             self.rounding = f64::EPSILON;
             return drawdown;
         }
-        let lost = simple_return.abs() / (1.0 + simple_return);
-        self.rounding += f64::EPSILON * (3.0 + lost);
+        if simple_return != 0.0 {
+            let lost = simple_return.abs() / (1.0 + simple_return);
+            self.rounding += f64::EPSILON * (3.0 + lost);
+        }
         // After a total loss this is NaN, which is not a return to the peak.
         if state.peak() - state.wealth() <= self.rounding * state.wealth() {
             0.0
