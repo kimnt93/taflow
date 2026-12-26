@@ -55,7 +55,21 @@ impl ActiveZoneList {
     }
 
     /// Advance one bar, returning flags for zones mitigated on this bar.
+    ///
+    /// Only as many flags as zones are left, so a flag does not tell its zone:
+    /// [`Self::advance_flags`] does.
     pub fn advance(&mut self, price: f64, max_age: Option<usize>) -> Vec<bool> {
+        let mut mitigated = self.advance_flags(price, max_age);
+        mitigated.truncate(self.zones.len());
+        mitigated
+    }
+
+    /// Advance one bar, returning a flag for each zone that was active before it,
+    /// in that order: true when `price` is in the zone, which then leaves the list.
+    ///
+    /// A zone that leaves because it is older than `max_age` has false: the price
+    /// did not take it. The state after it is the one after [`Self::advance`].
+    pub fn advance_flags(&mut self, price: f64, max_age: Option<usize>) -> Vec<bool> {
         self.index = self.index.saturating_add(1);
         let mut mitigated = vec![false; self.zones.len()];
         for (index, zone) in self.zones.iter_mut().enumerate() {
@@ -69,7 +83,6 @@ impl ActiveZoneList {
             let expired = max_age.is_some_and(|age| self.index.saturating_sub(zone.birth) > age);
             !expired && zone.flags & 1 == 0
         });
-        mitigated.truncate(self.zones.len());
         mitigated
     }
 
