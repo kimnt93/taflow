@@ -2,6 +2,10 @@
 
 use crate::error::{TaError, TaResult};
 
+/// TA-Lib takes a range strictly between minus and plus this as zero, so that the
+/// rounding error of a sum is no range.
+pub(crate) const LEAST_RANGE: f64 = 1e-14;
+
 #[derive(Debug, Clone, Copy)]
 #[allow(dead_code)]
 pub(crate) struct DirectionalValue {
@@ -110,7 +114,7 @@ impl DirectionalMovement {
     /// The indicator of one direction; 0 without any range.
     #[inline(always)]
     pub(crate) fn indicator(scale: f64, movement: f64, true_range: f64) -> f64 {
-        if true_range > 0.0 {
+        if true_range.abs() >= LEAST_RANGE {
             scale * movement / true_range
         } else {
             0.0

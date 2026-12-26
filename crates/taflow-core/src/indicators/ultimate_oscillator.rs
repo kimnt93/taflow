@@ -2,7 +2,7 @@
 
 use super::input_contract::{check_lengths, check_size};
 use crate::error::{TaError, TaResult};
-use crate::stream::Window;
+use crate::stream::{directional::LEAST_RANGE, Window};
 
 /// The element pushed `lag` pushes ago (`1 ..= len`), via contiguous slices.
 #[inline]
@@ -41,7 +41,7 @@ impl FlowSums {
 
     #[inline]
     fn ratio(&self) -> f64 {
-        if self.tr_sum > 0.0 {
+        if self.tr_sum.abs() >= LEAST_RANGE {
             self.bp_sum / self.tr_sum
         } else {
             0.0
