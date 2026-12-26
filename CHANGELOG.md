@@ -9,7 +9,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 - `skip_nan=True` on `indicator` of a pipeline keeps NaN away from a state: the node gives NaN for that bar, and numbers once its input and then the state itself have warmed up ([#25](https://github.com/kimnt93/taflow/pull/25)).
 - `node[i]` in a pipeline picks one output of a tuple node, such as `BollingerBands` ([#25](https://github.com/kimnt93/taflow/pull/25)).
 
+### Changed
+- `MetricPipeline` of the Rust crate `taflow-metrics` feeds a metric of your own before those of the crate, and only when none of these refuses the input. Before, it fed all in the order in which they were added ([#22](https://github.com/kimnt93/taflow/pull/22)).
+
 ### Fixed
+- Metrics of `taflow.metrics` take an input whole or not at all, and the rounding of a constant growth no longer counts as a deviation ([#22](https://github.com/kimnt93/taflow/pull/22)):
+  - A refused `append`, `extend` or `from_*` leaves a metric as it was. Before, it had taken the values in front of the bad one: `TotalReturn` with returns of 0.01 and 0.02 stays at 0.0302 after a refused `extend([0.03, inf])`, before 0.0611.
+  - After a refused first `from_*` you can choose another input. Before, one with a bad value stayed selected.
+  - `MetricPipeline`: when a metric of this package refuses an input, no metric has changed. Before, those in front of it had taken the input. A metric that you wrote, also a subclass, can still refuse after others have taken it: see the documentation of the class.
+  - An equity or P&L that grows at a constant rate gives no value in these classes, as its returns do. Before, the rounding gave a number.
+    - `SharpeRatio`, `DeflatedSharpeRatio` and `ProbabilisticSharpeRatio`: the equity `100 * 1.01 ** np.arange(61)` had a Sharpe ratio of 1.3e15.
+    - `Beta` and `Alpha` when the benchmark grows so, `CoefficientOfDetermination` and `TreynorRatio` when either side does, and `InformationRatio` when both do. `Alpha` gave a number only when the benchmark grew or fell by a very large part on each bar.
+  - `AnnualizedVolatility` of such an equity or P&L is 0, before for example 1.9e-15. So is `TrackingError` when both sides grow so.
+  - The same holds in these ten classes for any deviation that cannot be told from the rounding of the conversion to returns, also when it is real. With a P&L of 1 on a capital of 1e9 for 250 bars, `SharpeRatio` gives no value, before 2.2e8, and `AnnualizedVolatility` 0, before 1.1e-15.
+  - Levels that were rounded, such as to cents, and a P&L that loses nearly the whole capital can still give a number.
 - These classes give the results of TA-Lib 0.7.1 on edge cases ([#20](https://github.com/kimnt93/taflow/pull/20)):
   - `CandleEngulfing`: one equal end gives 80 or -80, before 100 or -100. Both ends equal give 0, before 100 or -100. The first output is on the third bar, before on the second.
   - `CandleHarami` and `CandleHaramiCross`: one or two equal ends give 80 or -80, before 0.
