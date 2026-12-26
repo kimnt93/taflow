@@ -4,13 +4,48 @@ from typing import Any
 import numpy as np
 from .._native import RollingVarianceRatio as _Native
 from .._series import as_float64_series
+from .._transition import choose
 
 
 class RollingVarianceRatio:
-    """Rolling variance ratio for paired series, with period and aggregation ``q``."""
+    """Rolling variance ratio for paired series, with period and aggregation ``q``.
 
-    def __init__(self, period: int = 60, q: int = 2) -> None:
-        self._state = _Native(period, q)
+    Parameters
+    ----------
+    period : int, default 60
+        Number of pairs in the window.
+    q : int, default 2
+        Bars of the longer horizon.
+    ratio_of : {"horizons", "series"}, optional
+        ``"horizons"``: the variance of the changes of the spread ``a - b`` over
+        ``q`` bars, over ``q`` times that of its changes over one bar. It is 1 for a
+        random walk, below 1 for a spread that returns to its mean, above 1 for one
+        that trends, and equals Wickra ``VarianceRatio`` 0.9.9. ``"series"``: the
+        variance of ``a`` over that of ``b``; ``q`` has no effect. Without it the
+        class uses ``"series"`` and gives a ``FutureWarning``: ``"horizons"`` is the
+        default from taflow 1.0.
+
+    Notes
+    -----
+    With ``"horizons"`` ``q`` must be at least 2 and ``period`` at least ``q + 2``. A
+    spread whose changes are all equal gives 1, and a window with a value that is not
+    finite has no result.
+    """
+
+    def __init__(
+        self, period: int = 60, q: int = 2, *, ratio_of: str | None = None
+    ) -> None:
+        """Initialize an empty window; see the class for the parameters."""
+        chosen = choose(
+            "ratio_of",
+            ratio_of,
+            "RollingVarianceRatio gives the variance of a over that of b and ignores "
+            "q; from taflow 1.0 it compares the changes of a - b over q bars with "
+            "those over one bar.",
+            new="horizons",
+            kept="series",
+        )
+        self._state = _Native(period, q, horizons=chosen == "horizons")
 
     def append(self, a: float, b: float) -> "RollingVarianceRatio":
         self._state.append(float(a), float(b))
