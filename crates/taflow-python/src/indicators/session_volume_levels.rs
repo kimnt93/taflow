@@ -15,10 +15,14 @@ pub struct SessionVolumeLevels {
 #[pymethods]
 impl SessionVolumeLevels {
     #[new]
-    #[pyo3(signature = (bins=24, value_area=0.7))]
-    fn new(bins: usize, value_area: f64) -> PyResult<Self> {
+    #[pyo3(signature = (bins=24, value_area=0.7, bin_size=None))]
+    fn new(bins: usize, value_area: f64, bin_size: Option<f64>) -> PyResult<Self> {
+        let state = match bin_size {
+            Some(bin_size) => State::with_bin_size(bin_size, value_area),
+            None => State::new(bins, value_area),
+        };
         Ok(Self {
-            inner: State::new(bins, value_area)
+            inner: state
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
             point_of_control: Vec::new(),
             value_area_high: Vec::new(),
