@@ -20,11 +20,45 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 - `ActiveZoneList.advance_flags()` returns a flag for each zone that was active before the bar ([#26](https://github.com/kimnt93/taflow/pull/26)). Zones 10 to 11 and 20 to 21 with price 20.5 give False, True, and `advance()` gives False. `advance()` changes to this result in 1.0 and until then always gives a `FutureWarning`: `advance_flags(...)[:len(zones)]` is its result of today, without a warning.
 - `FairValueGap(max_zones=50)` keeps at most 50 open gaps: a new one takes the place of the oldest, which then has no mitigation event. The default stays: no limit ([#26](https://github.com/kimnt93/taflow/pull/26)).
 - The same choices in Rust, without a warning ([#26](https://github.com/kimnt93/taflow/pull/26)): `BarsSince::with_before_first`, `SessionVolumeLevels::with_bin_size`, `RollingCalmar::with_basis`, `RollingRecoveryFactor::with_basis`, `BreakOfStructureChangeOfCharacter::with_structure_from`, `RollingVarianceRatio::with_ratio_of`, `AverageDrawdown::with_peak_tolerance`, `ConditionalDrawdownAtRisk::with_peak_tolerance`, `ActiveZoneList::advance_flags`, `FairValueGap::with_max_zones` and `stream::session_changes`.
+- Methods and constructors of the Rust crate `taflow` that refuse bad input ([#18](https://github.com/kimnt93/taflow/pull/18)). The old ones stay, are marked `#[deprecated]` and give the same results.
+  - `try_extend_slices_into` of `AverageDirectionalIndex`, `AverageDirectionalIndexRating` and `PlusDirectionalIndicator`, and `try_extend_slice_into` of `ParabolicSar` and `ParabolicSarExtended`: slices of different length give `TaError::LengthMismatch`, and nothing has changed. The old methods cut to the shortest slice.
+  - `try_new` of `ParabolicSar`, `ParabolicSarExtended`, `OpeningRange` and `SignedPower`: NaN gives `TaError::InvalidParameter`. The old `new` takes it.
+- One wheel serves Python 3.10 and every later version. It is tested on 3.10, 3.13, 3.14 and 3.15 ([#14](https://github.com/kimnt93/taflow/pull/14)).
 
 ### Changed
+- **Breaking:** Python 3.10 is the lowest version, before 3.9. NumPy 1.21.2 is the lowest, before 1.20. A build from source needs Rust 1.87, and the crates now say so ([#14](https://github.com/kimnt93/taflow/pull/14)).
+- **Breaking:** a constructor refuses a size above 16,777,216 (2^24) ([#18](https://github.com/kimnt93/taflow/pull/18)). `SimpleMovingAverage(2**24 + 1)` raises `ValueError: invalid parameter: timeperiod = 16777217 (must be <= 16777216)`. Before, it was accepted, and `2**63` ended in a `PanicException`.
+  - Sizes that are made of several windows hold at most 2^27 values in total: `VariablePeriodMovingAverage` with periods from 1 to 16,384 is refused, 1 to 16,383 is accepted. `RollingCointegration` takes at most 11,584 lags and `RollingGrangerCausality` a lag of at most 5,792.
+  - `FracDiff` is refused when it needs more than 2^24 weights, such as `d=0.1` with `threshold=1e-9`.
+  - `OpeningRange` is refused with `bars` above the limit. Before, a huge number stood for the whole session: pass a number of bars that no session reaches, such as 1,000,000.
+- **Breaking:** a constructor refuses NaN in every parameter ([#18](https://github.com/kimnt93/taflow/pull/18)). `BollingerBands(5, deviations_up=math.nan)` raises a `ValueError`. Before, it was accepted, and the upper band was always NaN.
+- **Breaking:** a constructor refuses an infinity in `sigma` of `ArnaudLegouxMovingAverage`, `d` of `FracDiff`, `factor` of `SchaffTrendCycle` and `volume_factor` of `TripleExponentialAverage` ([#18](https://github.com/kimnt93/taflow/pull/18)). Before, an infinite `sigma` or `volume_factor` gave only NaN. The parameters that still take an infinity stand in [the Rust guide](docs/RUST.md#limits-of-the-configuration).
+- `KlingerVolumeOscillator.value` is `(oscillator, nan)` until the signal line starts, before `None`. Code that waits for the signal must check the second number ([#19](https://github.com/kimnt93/taflow/pull/19)).
+- The text of some errors differs, their type does not. `SimpleMovingAverage("x")` says `'str' object cannot be interpreted as an integer`, and the name of the argument stands in a note, which Python 3.10 does not show. Before, the text began with `argument 'timeperiod':` ([#14](https://github.com/kimnt93/taflow/pull/14)).
 - `MetricPipeline` of the Rust crate `taflow-metrics` feeds a metric of your own before those of the crate, and only when none of these refuses the input. Before, it fed all in the order in which they were added ([#22](https://github.com/kimnt93/taflow/pull/22)).
 
+### Deprecated
+- Parts of the Rust crate `taflow` that no indicator uses. They stay, and the compiler warns ([#29](https://github.com/kimnt93/taflow/pull/29)):
+  - `traits::ParamDefault`, `traits::ParamDef`, `traits::IndicatorFlags` and `traits::IndicatorInfo`: nothing replaces them.
+  - `common::OhlcvInputs` with `close_only`, `hlc` and `full`: nothing replaces it. The methods of a class take a slice for each input.
+  - `common::fill_nan_prefix`: use `slice::fill` on the first elements. `common::validate_length`: use `len > lookback`.
+- `SignedPower::new` of the Rust crate: use `SignedPower::try_new`, which refuses NaN ([#29](https://github.com/kimnt93/taflow/pull/29)).
+
 ### Fixed
+- A NaN in the window of an extremum gives NaN, and numbers come back once it has left the window. Bulk, chunks and `append` agree ([#15](https://github.com/kimnt93/taflow/pull/15)).
+  - `RollingMaximum(3)` on 1, NaN, 5, 2, 3, 4 gives NaN, NaN, NaN, NaN, 5, 4. Before, `extend` gave NaN, NaN, 5, 5, 5, 4 and `append` NaN, NaN, 1, NaN, 5, 4.
+  - The same holds for `RollingMinimum`, `RollingMinMax`, `RollingMidpoint`, `RollingMidprice`, `RollingMaximumIndex`, `RollingMinimumIndex`, `RollingMinMaxIndex`, `Donchian`, `WilliamsPercentR`, `Aroon` and `AroonOscillator`. Each output counts only the inputs that it reads: the upper band of `Donchian` reads `high`.
+  - `StochasticOscillator` and `FastStochasticOscillator` start their averages again after the gap. With the default periods one missing `high` gives NaN on 9 bars, before on none.
+  - `StochasticRelativeStrengthIndex` stays NaN after a NaN or an infinity in the input, before 0. Call `reset` to start again.
+  - After the warm-up, `value` is NaN for such a window, not `None`. In Rust, the fields of `RollingMinMaxIndex` hold `usize::MAX` there.
+- A class gives the same result whichever way it is fed ([#19](https://github.com/kimnt93/taflow/pull/19)):
+  - `CandleHammer`, `CandleStickSandwich`, `CandleThreeInside` and `CandleThreeStarsInSouth`: a second chunk no longer forgets a NaN of the first. With one NaN in `high`, `CandleHammer` could give signals in two chunks and none in one.
+  - `CandleDoji`, `CandleLongLeggedDoji` and `CandleRickshawman`: the first output of `extend` is that of `append` and TA-Lib, also when the body is exactly on the limit.
+  - `RollingValueAtRisk`, `RollingConditionalValueAtRisk`, `RollingKellyCriterion`, `RollingOmegaRatio`, `RollingProfitFactor` and `RollingTreynorRatio`: `value` is `None` for an observation that is not finite. Before, it kept the result of the bar before, while `compute()` had NaN.
+  - `RollingLinearRegression`, its `Angle`, `Intercept` and `Slope`, and `RollingTimeSeriesForecast`: an empty chunk keeps `value`, before `None`.
+  - `MovingAverage`: `value` is NaN after a NaN on every way. Before, it was `None` after `extend`.
+  - `BollingerBands` with the MESA average (`moving_average_type=7`) and a period above 33: all bands start together. With period 40 the middle band starts on bar 39, before on bar 32.
+  - The extrema of a window with 0.0 and -0.0 take the newer one: `RollingMaximum(2)` on -1, -0.0, 0.0 ends with 0.0, before -0.0 in `extend`.
 - Metrics of `taflow.metrics` take an input whole or not at all, and the rounding of a constant growth no longer counts as a deviation ([#22](https://github.com/kimnt93/taflow/pull/22)):
   - A refused `append`, `extend` or `from_*` leaves a metric as it was. Before, it had taken the values in front of the bad one: `TotalReturn` with returns of 0.01 and 0.02 stays at 0.0302 after a refused `extend([0.03, inf])`, before 0.0611.
   - After a refused first `from_*` you can choose another input. Before, one with a bad value stayed selected.
