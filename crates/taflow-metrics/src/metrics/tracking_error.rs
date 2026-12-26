@@ -1,12 +1,12 @@
 use crate::{
-    primitives::OnlineMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
+    primitives::ActiveReturnMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Sample standard deviation of aligned active returns.
 #[derive(Debug, Clone)]
 pub struct TrackingError {
     input: PairedMetricInputState,
-    active_return_moments: OnlineMoments,
+    active_return_moments: ActiveReturnMoments,
     annualization_scale: f64,
 }
 
@@ -26,7 +26,7 @@ impl TrackingError {
         }
         Ok(Self {
             input: PairedMetricInputState::unbound(nan_policy),
-            active_return_moments: OnlineMoments::new(),
+            active_return_moments: ActiveReturnMoments::default(),
             annualization_scale: if annualized {
                 periods_per_year.sqrt()
             } else {
@@ -39,7 +39,7 @@ impl TrackingError {
     pub fn append(&mut self, primary: f64, benchmark: f64) -> MetricResult<Option<f64>> {
         if let Some((primary_return, benchmark_return)) = self.input.append(primary, benchmark)? {
             self.active_return_moments
-                .append(primary_return - benchmark_return);
+                .append(primary_return, benchmark_return);
         }
         Ok(self.value())
     }
@@ -49,7 +49,7 @@ impl TrackingError {
         let input = &mut self.input;
         let active_return_moments = &mut self.active_return_moments;
         input.extend_slices(primary, benchmark, |primary_return, benchmark_return| {
-            active_return_moments.append(primary_return - benchmark_return);
+            active_return_moments.append(primary_return, benchmark_return);
         })?;
         Ok(self.value())
     }
@@ -57,7 +57,7 @@ impl TrackingError {
     /// Return sample active-return deviation, or `None` with fewer than two pairs.
     pub fn value(&self) -> Option<f64> {
         self.active_return_moments
-            .standard_deviation(1)
+            .standard_deviation(&self.input)
             .map(|standard_deviation| standard_deviation * self.annualization_scale)
     }
 

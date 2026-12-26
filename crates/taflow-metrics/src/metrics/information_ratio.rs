@@ -1,12 +1,12 @@
 use crate::{
-    primitives::OnlineMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
+    primitives::ActiveReturnMoments, MetricError, MetricResult, NanPolicy, PairedMetricInputState,
 };
 
 /// Mean aligned active return divided by its sample standard deviation.
 #[derive(Debug, Clone)]
 pub struct InformationRatio {
     input: PairedMetricInputState,
-    active_return_moments: OnlineMoments,
+    active_return_moments: ActiveReturnMoments,
     annualization_scale: f64,
 }
 
@@ -26,7 +26,7 @@ impl InformationRatio {
         }
         Ok(Self {
             input: PairedMetricInputState::unbound(nan_policy),
-            active_return_moments: OnlineMoments::new(),
+            active_return_moments: ActiveReturnMoments::default(),
             annualization_scale: if annualized {
                 periods_per_year.sqrt()
             } else {
@@ -39,7 +39,7 @@ impl InformationRatio {
     pub fn append(&mut self, primary: f64, benchmark: f64) -> MetricResult<Option<f64>> {
         if let Some((primary_return, benchmark_return)) = self.input.append(primary, benchmark)? {
             self.active_return_moments
-                .append(primary_return - benchmark_return);
+                .append(primary_return, benchmark_return);
         }
         Ok(self.value())
     }
@@ -49,14 +49,14 @@ impl InformationRatio {
         self.input
             .extend_slices(primary, benchmark, |primary_return, benchmark_return| {
                 self.active_return_moments
-                    .append(primary_return - benchmark_return);
+                    .append(primary_return, benchmark_return);
             })?;
         Ok(self.value())
     }
 
     /// Return the ratio, or `None` before two pairs or at zero tracking error.
     pub fn value(&self) -> Option<f64> {
-        let tracking_error = self.active_return_moments.standard_deviation(1)?;
+        let tracking_error = self.active_return_moments.standard_deviation(&self.input)?;
         if tracking_error == 0.0 {
             return None;
         }

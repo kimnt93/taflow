@@ -3,7 +3,7 @@ use crate::{primitives::OnlineMoments, MetricError, MetricInputState, MetricResu
 /// Signed lower-tail Gaussian expected shortfall estimated from sample moments.
 #[derive(Debug, Clone)]
 pub struct ParametricExpectedShortfall {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     moments: OnlineMoments,
     cutoff: f64,
     density_at_quantile: f64,

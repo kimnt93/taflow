@@ -3,7 +3,7 @@ use crate::{MetricInputState, MetricResult, NanPolicy};
 /// Fraction of valid observations exactly equal to zero.
 #[derive(Debug, Clone)]
 pub struct BreakevenRate {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     breakevens: usize,
 }
 

@@ -39,6 +39,14 @@ impl CoefficientOfDetermination {
     /// At least two usable pairs and non-zero variance in both series are
     /// required. The value is `None` while either condition is unsatisfied.
     pub fn value(&self) -> Option<f64> {
+        let (primary_mean, benchmark_mean) = self.moments.means()?;
+        let primary = self.input.primary();
+        let benchmark = self.input.benchmark();
+        if primary.is_rounding(self.moments.primary_variance(0)?, primary_mean, 0.0)
+            || benchmark.is_rounding(self.moments.benchmark_variance(0)?, benchmark_mean, 0.0)
+        {
+            return None;
+        }
         self.moments
             .correlation()
             .map(|correlation| correlation * correlation)

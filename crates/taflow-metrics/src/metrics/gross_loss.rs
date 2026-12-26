@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Signed sum of strictly negative raw P&L observations.
 #[derive(Debug, Clone)]
 pub struct GrossLoss {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
 }
 

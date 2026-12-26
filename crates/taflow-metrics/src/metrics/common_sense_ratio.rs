@@ -6,7 +6,7 @@ use crate::{
 /// Profit factor multiplied by the exact 95th-to-5th percentile tail ratio.
 #[derive(Debug, Clone)]
 pub struct CommonSenseRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
     order_statistics: ExactOrderStatistics,
 }
@@ -32,6 +32,7 @@ impl CommonSenseRatio {
 
     /// Append a chronological slice and sort retained values only once.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             if let Some(simple_return) = self.input.append(value)? {
                 self.observations.append(simple_return);

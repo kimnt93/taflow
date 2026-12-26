@@ -5,7 +5,7 @@ use crate::{
 /// Signed mean of the exact lower tail of normalized simple returns.
 #[derive(Debug, Clone)]
 pub struct HistoricalExpectedShortfall {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     order_statistics: ExactOrderStatistics,
     cutoff: f64,
 }

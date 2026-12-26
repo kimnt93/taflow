@@ -5,7 +5,7 @@ use crate::{
 /// Annualized lower-partial second moment of normalized simple returns.
 #[derive(Debug, Clone)]
 pub struct DownsideDeviation {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     downside_moment: DownsideMomentState,
     annualization_scale: f64,
 }

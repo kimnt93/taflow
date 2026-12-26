@@ -148,3 +148,79 @@ fn specialized_bulk_matches_scalar_state_and_bits() {
         assert_eq!(bulk.len(), scalar.len());
     }
 }
+
+#[test]
+fn a_refused_slice_gives_nothing_to_the_consumer() {
+    let mut state = MetricInputState::new(MetricInputKind::Equity, NanPolicy::Omit).unwrap();
+    let mut consumed = Vec::new();
+    let mut feed = |state: &mut MetricInputState, levels: &[f64]| {
+        state.extend(levels, |simple_return| {
+            consumed.push(simple_return);
+            Ok(())
+        })
+    };
+    feed(&mut state, &[100.0, 150.0]).unwrap();
+    let error = feed(&mut state, &[300.0, f64::NAN, 0.0]).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "invalid equity observation at position 4: 0 (equity must be greater than zero)"
+    );
+    assert_eq!(state.len(), 1);
+    // The next return is from the last level that was taken.
+    feed(&mut state, &[75.0]).unwrap();
+    assert_eq!(consumed, [0.5, -0.5]);
+}
+
+#[test]
+fn only_converted_returns_have_a_rounding() {
+    let of = |kind| {
+        MetricInputState::new(kind, NanPolicy::Omit)
+            .unwrap()
+            .rounding(1.01, 0.01)
+    };
+    for kind in [MetricInputKind::Returns, MetricInputKind::LogReturns] {
+        assert_eq!(of(kind), 0.0);
+    }
+    let equity = of(MetricInputKind::Equity) / f64::EPSILON;
+    assert!((4.0..5.0).contains(&equity), "{equity}");
+    // Relative to the return: the P&L was never part of a level.
+    let initial_capital = 100.0;
+    let pnl = of(MetricInputKind::PeriodPnl { initial_capital }) / f64::EPSILON;
+    assert!((0.01..0.1).contains(&pnl), "{pnl}");
+}
+
+#[test]
+fn a_bound_or_reset_converter_is_as_a_new_one() {
+    let initial_capital = 100.0;
+    for (kind, values) in [
+        (MetricInputKind::Equity, [100.0, 101.0, 99.0]),
+        (
+            MetricInputKind::PeriodPnl { initial_capital },
+            [1.0e-9, 1.0, -2.0],
+        ),
+    ] {
+        let new = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+        let mut state = MetricInputState::unbound(NanPolicy::Omit);
+        state.bind(kind).unwrap();
+        assert_eq!(format!("{state:?}"), format!("{new:?}"));
+        state.extend(&values, |_| Ok(())).unwrap();
+        state.reset();
+        assert_eq!(format!("{state:?}"), format!("{new:?}"));
+    }
+}
+
+#[test]
+fn a_slice_whose_ratio_overflows_is_refused_whole() {
+    let small = MetricInputKind::PeriodPnl {
+        initial_capital: 1.0e-300,
+    };
+    for (kind, values) in [
+        (MetricInputKind::Equity, [1.0, 1.0e-300, 1.0e300]),
+        (small, [0.0, 0.0, 1.0e300]),
+    ] {
+        let mut state = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+        let refused = state.extend(&values, |_| Ok(()));
+        assert!(refused.unwrap_err().to_string().contains("position 2"));
+        assert!(state.is_empty());
+    }
+}

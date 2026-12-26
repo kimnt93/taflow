@@ -3,7 +3,7 @@ use crate::{MetricInputState, MetricResult, NanPolicy};
 /// Share of decisive observations that are strictly positive.
 #[derive(Debug, Clone)]
 pub struct WinRate {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     wins: usize,
     decisive_observations: usize,
 }

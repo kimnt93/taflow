@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Sum of strictly positive raw period or closed-trade P&L observations.
 #[derive(Debug, Clone)]
 pub struct GrossProfit {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
 }
 

@@ -3,7 +3,7 @@ use crate::{primitives::CompoundedGrowth, MetricError, MetricInputState, MetricR
 /// Geometric annualized return over every usable normalized return.
 #[derive(Debug, Clone)]
 pub struct AnnualizedReturn {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     growth: CompoundedGrowth,
     periods_per_year: f64,
 }

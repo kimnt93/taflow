@@ -3,7 +3,7 @@ use crate::{primitives::DrawdownState, MetricError, MetricInputState, MetricResu
 /// Exact expected shortfall of discrete drawdown-episode troughs.
 #[derive(Debug, Clone)]
 pub struct ConditionalDrawdownAtRisk {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     drawdown: DrawdownState,
     confidence: f64,
     completed_troughs: Vec<f64>,
@@ -73,6 +73,7 @@ impl ConditionalDrawdownAtRisk {
 
     /// Append a chronological slice and sort the episode distribution at most once.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         self.completed_troughs.reserve(values.len());
         self.sorted_troughs.reserve(values.len().saturating_add(1));
         for &value in values {

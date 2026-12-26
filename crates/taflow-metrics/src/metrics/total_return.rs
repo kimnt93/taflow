@@ -3,7 +3,7 @@ use crate::{primitives::CompoundedGrowth, MetricInputState, MetricResult, NanPol
 /// Compounded return over every usable observation processed by this state.
 #[derive(Debug, Clone)]
 pub struct TotalReturn {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     growth: CompoundedGrowth,
 }
 

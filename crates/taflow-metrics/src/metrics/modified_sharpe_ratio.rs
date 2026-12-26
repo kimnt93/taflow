@@ -3,7 +3,7 @@ use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 /// Mean per-period excess return divided by Cornish-Fisher modified value at risk.
 #[derive(Debug, Clone)]
 pub struct ModifiedSharpeRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     count: usize,
     mean: f64,
     second_central_moment: f64,
@@ -80,6 +80,7 @@ impl ModifiedSharpeRatio {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

@@ -6,7 +6,7 @@ use crate::{
 /// Annualized excess return divided by annualized downside deviation.
 #[derive(Debug, Clone)]
 pub struct SortinoRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     downside: DownsideMomentState,
     excess_return_sum: f64,
     periods_per_year: f64,
@@ -77,9 +77,7 @@ impl SortinoRatio {
         input_kind: MetricInputKind,
         values: &[f64],
     ) -> MetricResult<&mut Self> {
-        self.input.bind(input_kind)?;
-        self.extend(values)?;
-        Ok(self)
+        crate::impl_return_metric_lifecycle!(@select self, (input_kind), (values))
     }
 
     /// Append one chronological observation and return the current ratio.

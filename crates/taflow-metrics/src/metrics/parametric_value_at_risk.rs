@@ -3,7 +3,7 @@ use crate::{primitives::OnlineMoments, MetricError, MetricInputState, MetricResu
 /// Signed lower-tail Gaussian quantile estimated from sample moments.
 #[derive(Debug, Clone)]
 pub struct ParametricValueAtRisk {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     moments: OnlineMoments,
     standard_normal_quantile: f64,
 }

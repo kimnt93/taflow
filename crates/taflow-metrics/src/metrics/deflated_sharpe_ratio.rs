@@ -3,7 +3,7 @@ use crate::{MetricError, MetricInputState, MetricResult, NanPolicy};
 /// Probability that observed Sharpe exceeds the expected maximum across trials.
 #[derive(Debug, Clone)]
 pub struct DeflatedSharpeRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     count: usize,
     mean: f64,
     second_central_moment: f64,
@@ -90,6 +90,7 @@ impl DeflatedSharpeRatio {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }
@@ -103,7 +104,12 @@ impl DeflatedSharpeRatio {
         }
         let count = self.count as f64;
         let sample_variance = self.second_central_moment / (count - 1.0);
-        if !sample_variance.is_finite() || sample_variance <= 0.0 {
+        if !sample_variance.is_finite()
+            || sample_variance <= 0.0
+            || self
+                .input
+                .is_rounding(sample_variance, self.mean, self.period_risk_free_rate)
+        {
             return None;
         }
         let period_sharpe_ratio = self.mean / sample_variance.sqrt();

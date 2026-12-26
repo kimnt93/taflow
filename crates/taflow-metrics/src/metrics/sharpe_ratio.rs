@@ -6,7 +6,7 @@ use crate::{
 /// Annualized mean excess return divided by sample excess-return deviation.
 #[derive(Debug, Clone)]
 pub struct SharpeRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     excess_return_moments: OnlineMoments,
     period_risk_free_rate: f64,
     annualization_scale: f64,
@@ -67,9 +67,7 @@ impl SharpeRatio {
         input_kind: MetricInputKind,
         values: &[f64],
     ) -> MetricResult<&mut Self> {
-        self.input.bind(input_kind)?;
-        self.extend(values)?;
-        Ok(self)
+        crate::impl_return_metric_lifecycle!(@select self, (input_kind), (values))
     }
 
     /// Append one chronological observation and return the current ratio.
@@ -94,11 +92,15 @@ impl SharpeRatio {
 
     /// Return the annualized Sharpe ratio, or `None` when it is undefined.
     pub fn value(&self) -> Option<f64> {
-        let standard_deviation = self.excess_return_moments.standard_deviation(1)?;
-        if standard_deviation == 0.0 {
+        let variance = self.excess_return_moments.variance(1)?;
+        let mean = self.excess_return_moments.mean()?;
+        let is_rounding = self
+            .input
+            .is_rounding(variance, mean, self.period_risk_free_rate);
+        if variance == 0.0 || is_rounding {
             return None;
         }
-        Some(self.excess_return_moments.mean()? / standard_deviation * self.annualization_scale)
+        Some(mean / variance.sqrt() * self.annualization_scale)
     }
 
     /// Return the current result without replaying prior observations.

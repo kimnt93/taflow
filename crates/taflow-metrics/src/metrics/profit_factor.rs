@@ -3,7 +3,7 @@ use crate::{primitives::GainLossState, MetricInputState, MetricResult, NanPolicy
 /// Gross positive observations divided by absolute gross negative observations.
 #[derive(Debug, Clone)]
 pub struct ProfitFactor {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     observations: GainLossState,
 }
 

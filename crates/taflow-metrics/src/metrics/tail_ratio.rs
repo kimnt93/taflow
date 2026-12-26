@@ -3,7 +3,7 @@ use crate::{primitives::ExactOrderStatistics, MetricInputState, MetricResult, Na
 /// Ratio of the absolute 95th-percentile return to the absolute 5th-percentile return.
 #[derive(Debug, Clone)]
 pub struct TailRatio {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     order_statistics: ExactOrderStatistics,
 }
 
@@ -26,6 +26,7 @@ impl TailRatio {
 
     /// Append a chronological slice and refresh exact quantiles only once.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             if let Some(simple_return) = self.input.append(value)? {
                 self.order_statistics.append(simple_return);

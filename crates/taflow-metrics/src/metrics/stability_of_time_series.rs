@@ -3,7 +3,7 @@ use crate::{primitives::PairedMoments, MetricInputState, MetricResult, NanPolicy
 /// R-squared of cumulative log return regressed on observation number.
 #[derive(Debug, Clone)]
 pub struct StabilityOfTimeSeries {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     moments: PairedMoments,
     cumulative_log_return: f64,
     total_loss: bool,
@@ -36,6 +36,7 @@ impl StabilityOfTimeSeries {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

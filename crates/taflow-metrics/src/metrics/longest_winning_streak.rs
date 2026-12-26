@@ -3,7 +3,7 @@ use crate::{MetricInputState, MetricResult, NanPolicy};
 /// Longest consecutive run of strictly positive observations.
 #[derive(Debug, Clone)]
 pub struct LongestWinningStreak {
-    input: MetricInputState,
+    pub(crate) input: MetricInputState,
     current_streak: usize,
     longest_streak: usize,
 }
@@ -33,6 +33,7 @@ impl LongestWinningStreak {
 
     /// Append a chronological slice through the same persistent state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
+        self.input.check(values)?;
         for &value in values {
             self.append(value)?;
         }

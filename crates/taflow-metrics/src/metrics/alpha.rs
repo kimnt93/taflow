@@ -66,11 +66,15 @@ impl Alpha {
     /// `(1 + intercept).powf(periods_per_year) - 1`.
     pub fn value(&self) -> Option<f64> {
         let benchmark_variance = self.moments.benchmark_variance(0)?;
-        if self.moments.len() < 2 || benchmark_variance < 1.0e-30 {
+        let (primary_mean, benchmark_mean) = self.moments.means()?;
+        let benchmark = self.input.benchmark();
+        if self.moments.len() < 2
+            || benchmark_variance < 1.0e-30
+            || benchmark.is_rounding(benchmark_variance, benchmark_mean, 0.0)
+        {
             return None;
         }
         let beta = self.moments.covariance(0)? / benchmark_variance;
-        let (primary_mean, benchmark_mean) = self.moments.means()?;
         let intercept = (primary_mean - self.period_risk_free_rate)
             - beta * (benchmark_mean - self.period_risk_free_rate);
         let annualized = (1.0 + intercept).powf(self.periods_per_year) - 1.0;
