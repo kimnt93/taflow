@@ -67,8 +67,9 @@ see what differed before:
 No line has less than a full pin, also where only rounding decides which bars
 differ (still windows, values near zero, constant growth). All pins are the
 same on x86-64 with FMA and AVX2 and without them, in the package, numpy and the
-C library. They were not tried on another architecture, where TA-Lib may round
-in another way: a line whose reason is rounding can have another pin there.
+C library. On ARM, TA-Lib rounds in another way, and some lines have another pin
+there. The release run leaves these out: `tests/release/left_out/` names them
+for each system.
 
 ## Another seed
 
