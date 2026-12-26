@@ -100,7 +100,8 @@ def test_metric_gives_a_number(name: str) -> None:
     assert None not in values
 
 
-def test_active_zone_list_replays() -> None:
+@pytest.mark.parametrize("step", ["advance", "advance_flags"])
+def test_active_zone_list_replays(step: str) -> None:
     """It holds zones and no history: the calls and `reset` are all it has."""
     rng = seeds.generator("zones")
     calls = [
@@ -112,7 +113,7 @@ def test_active_zone_list_replays() -> None:
         results = []
         for (price, top, bottom), flags in calls:
             added = zones.add(max(top, bottom), min(top, bottom), flags)
-            taken = zones.advance(price, max_age=20)
+            taken = getattr(zones, step)(price, max_age=20)
             results.append(
                 (np.array(added), np.asarray(taken), np.array(len(zones)))
             )

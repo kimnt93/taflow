@@ -34,8 +34,35 @@ TOGETHER = (1, 2, 3, 5)
 APART = 3
 DRAWS = 100
 AVERAGE_TYPES = range(9)
-# The default window of this class is longer than the series.
-EXTRA_PARAMETERS = {"FracDiff": {"short": {"threshold": 0.01}}}
+EXTRA_PARAMETERS: dict[str, dict[str, Parameters]] = {
+    # The default window of this class is longer than the series.
+    "FracDiff": {"short": {"threshold": 0.01}},
+    # The definitions that a keyword selects.
+    "BarsSince": {"nan": {"before_first": "nan"}},
+    "BreakOfStructureChangeOfCharacter": {
+        f"swings-{length}": {"structure_from": "swings", "swing_length": length}
+        for length in (1, 2, 5)
+    },
+    "FairValueGap": {
+        f"zones-{most}": {"max_zones": most} for most in (1, 3)
+    },
+    "RollingCalmar": {
+        f"fraction-{period}": {"basis": "fraction", "timeperiod": period}
+        for period in (1, 2, 14)
+    },
+    "RollingRecoveryFactor": {
+        f"fraction-{period}": {"basis": "fraction", "timeperiod": period}
+        for period in (1, 2, 14)
+    },
+    "RollingVarianceRatio": {
+        f"horizons-{q}": {"ratio_of": "horizons", "period": period, "q": q}
+        for q, period in ((2, 4), (5, 30))
+    },
+    "SessionVolumeLevels": {
+        f"bin-size-{size}": {"bin_size": size, "value_area": area}
+        for size, area in ((0.01, 0.7), (0.5, 1.0), (50.0, 0.3))
+    },
+}
 
 
 def distinct(

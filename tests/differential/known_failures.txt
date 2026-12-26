@@ -6,7 +6,7 @@
 BreakOfStructureChangeOfCharacter | varies | any | default | 56:81bd52d1be | each bar counts as a swing, also one without: no event with a length above 1
 
 # Metrics: from_equity is not from_returns of the same series.
-AverageDrawdown.from_equity | equity | recovery | * | 2:6b3184e3a1 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
+AverageDrawdown.from_equity | equity | recovery | default raise-on-nan | 2:6b3184e3a1 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
 ConditionalDrawdownAtRisk.from_equity | equity | recovery | other | 1:0a054ea536 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
 MetricPipeline.from_equity | equity | recovery | * | 1:99656bb1a4 | the equity regains its peak: rounded twice it stays below by the last bit, and two drawdowns become one
 
