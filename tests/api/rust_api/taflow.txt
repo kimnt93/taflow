@@ -52,6 +52,82 @@ impl core::panic::unwind_safe::RefUnwindSafe for taflow::error::TaError
 impl core::panic::unwind_safe::UnwindSafe for taflow::error::TaError
 pub type taflow::error::TaResult<T> = core::result::Result<T, taflow::error::TaError>
 pub mod taflow::indicators
+pub enum taflow::indicators::BeforeFirst
+pub taflow::indicators::BeforeFirst::Nan
+pub taflow::indicators::BeforeFirst::Zero
+impl core::clone::Clone for taflow::indicators::BeforeFirst
+pub fn taflow::indicators::BeforeFirst::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::BeforeFirst
+impl core::cmp::PartialEq for taflow::indicators::BeforeFirst
+pub fn taflow::indicators::BeforeFirst::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::BeforeFirst
+pub fn taflow::indicators::BeforeFirst::default() -> Self
+impl core::fmt::Debug for taflow::indicators::BeforeFirst
+pub fn taflow::indicators::BeforeFirst::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::BeforeFirst
+impl core::marker::StructuralPartialEq for taflow::indicators::BeforeFirst
+impl core::marker::Send for taflow::indicators::BeforeFirst
+impl core::marker::Sync for taflow::indicators::BeforeFirst
+impl core::marker::Unpin for taflow::indicators::BeforeFirst
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::BeforeFirst
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::BeforeFirst
+pub enum taflow::indicators::EquityBasis
+pub taflow::indicators::EquityBasis::Absolute
+pub taflow::indicators::EquityBasis::Fraction
+impl core::clone::Clone for taflow::indicators::EquityBasis
+pub fn taflow::indicators::EquityBasis::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::EquityBasis
+impl core::cmp::PartialEq for taflow::indicators::EquityBasis
+pub fn taflow::indicators::EquityBasis::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::EquityBasis
+pub fn taflow::indicators::EquityBasis::default() -> Self
+impl core::fmt::Debug for taflow::indicators::EquityBasis
+pub fn taflow::indicators::EquityBasis::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::EquityBasis
+impl core::marker::StructuralPartialEq for taflow::indicators::EquityBasis
+impl core::marker::Send for taflow::indicators::EquityBasis
+impl core::marker::Sync for taflow::indicators::EquityBasis
+impl core::marker::Unpin for taflow::indicators::EquityBasis
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::EquityBasis
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::EquityBasis
+pub enum taflow::indicators::StructureFrom
+pub taflow::indicators::StructureFrom::Bars
+pub taflow::indicators::StructureFrom::Swings
+impl core::clone::Clone for taflow::indicators::StructureFrom
+pub fn taflow::indicators::StructureFrom::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::StructureFrom
+impl core::cmp::PartialEq for taflow::indicators::StructureFrom
+pub fn taflow::indicators::StructureFrom::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::StructureFrom
+pub fn taflow::indicators::StructureFrom::default() -> Self
+impl core::fmt::Debug for taflow::indicators::StructureFrom
+pub fn taflow::indicators::StructureFrom::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::StructureFrom
+impl core::marker::StructuralPartialEq for taflow::indicators::StructureFrom
+impl core::marker::Send for taflow::indicators::StructureFrom
+impl core::marker::Sync for taflow::indicators::StructureFrom
+impl core::marker::Unpin for taflow::indicators::StructureFrom
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::StructureFrom
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::StructureFrom
+pub enum taflow::indicators::VarianceRatioOf
+pub taflow::indicators::VarianceRatioOf::Horizons
+pub taflow::indicators::VarianceRatioOf::Series
+impl core::clone::Clone for taflow::indicators::VarianceRatioOf
+pub fn taflow::indicators::VarianceRatioOf::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::VarianceRatioOf
+impl core::cmp::PartialEq for taflow::indicators::VarianceRatioOf
+pub fn taflow::indicators::VarianceRatioOf::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::VarianceRatioOf
+pub fn taflow::indicators::VarianceRatioOf::default() -> Self
+impl core::fmt::Debug for taflow::indicators::VarianceRatioOf
+pub fn taflow::indicators::VarianceRatioOf::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::VarianceRatioOf
+impl core::marker::StructuralPartialEq for taflow::indicators::VarianceRatioOf
+impl core::marker::Send for taflow::indicators::VarianceRatioOf
+impl core::marker::Sync for taflow::indicators::VarianceRatioOf
+impl core::marker::Unpin for taflow::indicators::VarianceRatioOf
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::VarianceRatioOf
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::VarianceRatioOf
 pub struct taflow::indicators::AbsoluteBreadthIndex
 impl taflow::indicators::AbsoluteBreadthIndex
 pub fn taflow::indicators::AbsoluteBreadthIndex::append(&mut self, advancers: f64, decliners: f64) -> core::option::Option<f64>
@@ -157,6 +233,7 @@ pub struct taflow::indicators::ActiveZoneList
 impl taflow::indicators::ActiveZoneList
 pub fn taflow::indicators::ActiveZoneList::add(&mut self, top: f64, bottom: f64, flags: u32) -> usize
 pub fn taflow::indicators::ActiveZoneList::advance(&mut self, price: f64, max_age: core::option::Option<usize>) -> alloc::vec::Vec<bool>
+pub fn taflow::indicators::ActiveZoneList::advance_flags(&mut self, price: f64, max_age: core::option::Option<usize>) -> alloc::vec::Vec<bool>
 pub fn taflow::indicators::ActiveZoneList::new(capacity: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::ActiveZoneList::reset(&mut self)
 pub fn taflow::indicators::ActiveZoneList::zone_count(&self) -> usize
@@ -511,6 +588,7 @@ pub fn taflow::indicators::BarsSince::append(&mut self, condition: bool) -> core
 pub fn taflow::indicators::BarsSince::new() -> Self
 pub fn taflow::indicators::BarsSince::reset(&mut self)
 pub fn taflow::indicators::BarsSince::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::BarsSince::with_before_first(self, before_first: taflow::indicators::BeforeFirst) -> Self
 impl core::clone::Clone for taflow::indicators::BarsSince
 pub fn taflow::indicators::BarsSince::clone(&self) -> Self
 impl core::default::Default for taflow::indicators::BarsSince
@@ -611,6 +689,7 @@ pub fn taflow::indicators::BreakOfStructureChangeOfCharacter::append(&mut self, 
 pub fn taflow::indicators::BreakOfStructureChangeOfCharacter::new(swing_length: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::BreakOfStructureChangeOfCharacter::reset(&mut self)
 pub fn taflow::indicators::BreakOfStructureChangeOfCharacter::value(&self) -> core::option::Option<taflow::indicators::BreakOfStructureChangeOfCharacterValue>
+pub fn taflow::indicators::BreakOfStructureChangeOfCharacter::with_structure_from(self, structure_from: taflow::indicators::StructureFrom) -> Self
 impl core::clone::Clone for taflow::indicators::BreakOfStructureChangeOfCharacter
 pub fn taflow::indicators::BreakOfStructureChangeOfCharacter::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::BreakOfStructureChangeOfCharacter
@@ -2335,6 +2414,7 @@ pub fn taflow::indicators::FairValueGap::append(&mut self, open: f64, high: f64,
 pub fn taflow::indicators::FairValueGap::new() -> Self
 pub fn taflow::indicators::FairValueGap::reset(&mut self)
 pub fn taflow::indicators::FairValueGap::value(&self) -> core::option::Option<taflow::indicators::FairValueGapValue>
+pub fn taflow::indicators::FairValueGap::with_max_zones(max_zones: usize) -> taflow::error::TaResult<Self>
 impl core::clone::Clone for taflow::indicators::FairValueGap
 pub fn taflow::indicators::FairValueGap::clone(&self) -> Self
 impl core::default::Default for taflow::indicators::FairValueGap
@@ -5486,6 +5566,7 @@ pub fn taflow::indicators::RollingCalmar::append(&mut self, input: f64) -> core:
 pub fn taflow::indicators::RollingCalmar::new(timeperiod: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::RollingCalmar::reset(&mut self)
 pub fn taflow::indicators::RollingCalmar::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::RollingCalmar::with_basis(self, basis: taflow::indicators::EquityBasis) -> Self
 impl core::clone::Clone for taflow::indicators::RollingCalmar
 pub fn taflow::indicators::RollingCalmar::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::RollingCalmar
@@ -6252,6 +6333,7 @@ pub fn taflow::indicators::RollingRecoveryFactor::append(&mut self, input: f64) 
 pub fn taflow::indicators::RollingRecoveryFactor::new(timeperiod: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::RollingRecoveryFactor::reset(&mut self)
 pub fn taflow::indicators::RollingRecoveryFactor::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::RollingRecoveryFactor::with_basis(self, basis: taflow::indicators::EquityBasis) -> Self
 impl core::clone::Clone for taflow::indicators::RollingRecoveryFactor
 pub fn taflow::indicators::RollingRecoveryFactor::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::RollingRecoveryFactor
@@ -6469,6 +6551,7 @@ pub fn taflow::indicators::RollingVarianceRatio::append(&mut self, a: f64, b: f6
 pub fn taflow::indicators::RollingVarianceRatio::new(period: usize, q: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::RollingVarianceRatio::reset(&mut self)
 pub fn taflow::indicators::RollingVarianceRatio::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::RollingVarianceRatio::with_ratio_of(self, ratio_of: taflow::indicators::VarianceRatioOf) -> taflow::error::TaResult<Self>
 impl core::clone::Clone for taflow::indicators::RollingVarianceRatio
 pub fn taflow::indicators::RollingVarianceRatio::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::RollingVarianceRatio
@@ -6648,6 +6731,7 @@ pub fn taflow::indicators::SessionVolumeLevels::extend_slice_into(&mut self, hig
 pub fn taflow::indicators::SessionVolumeLevels::new(bins: usize, value_area: f64) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::SessionVolumeLevels::reset(&mut self)
 pub fn taflow::indicators::SessionVolumeLevels::value(&self) -> core::option::Option<taflow::indicators::SessionVolumeLevelsValue>
+pub fn taflow::indicators::SessionVolumeLevels::with_bin_size(bin_size: f64, value_area: f64) -> taflow::error::TaResult<Self>
 impl core::clone::Clone for taflow::indicators::SessionVolumeLevels
 pub fn taflow::indicators::SessionVolumeLevels::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::SessionVolumeLevels
@@ -8078,6 +8162,7 @@ pub fn taflow::stream::StreamingIndicator::extend_into<I>(&mut self, inputs: I) 
 pub fn taflow::stream::StreamingIndicator::extend_slice_into(&mut self, inputs: &[f64], output: &mut alloc::vec::Vec<f64>) where Self::Output: core::convert::Into<f64>
 pub fn taflow::stream::StreamingIndicator::reset(&mut self)
 pub fn taflow::stream::StreamingIndicator::value(&self) -> core::option::Option<Self::Output>
+pub fn taflow::stream::session_changes<T: core::cmp::PartialEq>(session_id: &[T]) -> alloc::vec::Vec<bool>
 pub fn taflow::stream::session_flags(session_id: &[f64]) -> alloc::vec::Vec<bool>
 pub mod taflow::traits
 pub enum taflow::traits::ParamDefault
