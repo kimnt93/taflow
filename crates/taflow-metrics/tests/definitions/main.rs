@@ -82,11 +82,30 @@ impl Case {
 
     /// The fall of each bar after the first below the highest equity so far.
     fn falls(&self) -> Vec<f64> {
-        let fall = |bar: usize| {
-            let highest = *self.equity[..=bar].iter().max().unwrap();
-            (highest - self.equity[bar]) as f64 / highest as f64
+        let mut highest = 0;
+        let fall = |&place: &i64| {
+            highest = highest.max(place);
+            (highest - place) as f64 / highest as f64
         };
-        (1..self.equity.len()).map(fall).collect()
+        self.equity.iter().map(fall).skip(1).collect()
+    }
+
+    /// Puts bars without a change into the equity.
+    fn stands_still(&mut self, draw: &mut Draw, bars: usize) {
+        if let Some(last) = self.equity.len().checked_sub(1) {
+            let bar = draw.within(0, last);
+            let still = vec![self.equity[bar]; bars];
+            self.equity.splice(bar..bar, still);
+        }
+    }
+
+    /// Lets some bars fall to one tick.
+    fn crashes(&mut self, draw: &mut Draw) {
+        for place in &mut self.equity {
+            if draw.one_in(6) {
+                *place = 1;
+            }
+        }
     }
 
     /// The largest fall of each run of bars below the peak, or at it.
@@ -177,8 +196,12 @@ fn taf08_r17_an_episode_ends_at_the_peak() {
     rule(
         "TAF08-R17",
         |draw, _| {
-            let lowest = draw.of(&[1, 30, 700]);
-            Case::draw(draw, lowest)
+            let lowest = draw.of(&[1, 30, 700, 2_500]);
+            let mut case = Case::draw(draw, lowest);
+            if draw.one_in(4) {
+                case.crashes(draw);
+            }
+            case
         },
         Case::smaller,
         counts_each_episode,
@@ -198,9 +221,22 @@ fn keeps_a_fall_of_one_tick(case: &Case) -> Result<(), String> {
 
 #[test]
 fn taf08_r18_a_fall_of_one_tick_is_a_drawdown() {
+    // Down 10%, long without a change, up to one tick below the peak, down 20%.
+    let mut equity = vec![9e8; 100_000];
+    equity[0] = 1e9;
+    equity.extend([1e9 - 0.01, 8e8]);
+    let average = average_drawdown().from_equity(&equity).unwrap().value();
+    assert!(near(average, Some(0.2), 1e-12), "TAF08-R18: {average:?}");
     rule(
         "TAF08-R18",
-        |draw, _| Case::draw(draw, 1_000_000_000),
+        |draw, _| {
+            let lowest = draw.of(&[1_000_000_000, 100_000_000_000]);
+            let mut case = Case::draw(draw, lowest);
+            if draw.one_in(100) {
+                case.stands_still(draw, 20_000);
+            }
+            case
+        },
         Case::smaller,
         keeps_a_fall_of_one_tick,
     );

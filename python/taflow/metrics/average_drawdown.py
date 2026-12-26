@@ -35,12 +35,14 @@ class AverageDrawdown:
 
     ``peak_tolerance`` says when an equity is back at its peak, which ends an
     episode. ``"rounding"``: as soon as rounding alone can be what separates the
-    two. The bound is that of the arithmetic since the peak, about four units in the
-    last place for each bar, so a loss of one tick stays a drawdown. ``"zero"``: only
-    when no digit is missing, so an equity that returns to its peak can stay below it
-    by the last digit, and two episodes become one. Without it the class uses
-    ``"zero"`` and gives a ``FutureWarning``: ``"rounding"`` is the default from
-    taflow 1.0.
+    two. The bound is that of the arithmetic since the peak: about 7e-16 of the equity
+    for each bar that changes it, and more after a fall of nearly everything. A real
+    loss below the bound is no drawdown either. For one cent that needs some 15,000
+    such bars below a peak of 1e9, and some 15 million below one of 1e6. ``"zero"``:
+    only when no digit is missing, so an equity that returns to its peak can stay
+    below it by the last digit, and two episodes become one. Without it, or with
+    ``None``, the class uses ``"zero"`` and gives a ``FutureWarning``: ``"rounding"``
+    is the default from taflow 1.0.
     """
 
     def __init__(

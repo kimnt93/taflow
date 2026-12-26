@@ -23,10 +23,10 @@
     },
     {
       "id": "TAF08-R18",
-      "rule": "The tolerance is the rounding error that the returns can have added since the peak, so that a fall of one tick stays a drawdown.",
+      "rule": "The tolerance is the rounding error that the returns can have added since the peak, and none for a return of 0: a fall of one tick stays a drawdown while it is above about 7e-16 of the peak for each bar that changed the equity.",
       "source": "https://github.com/kimnt93/taflow/issues/23, Notes",
-      "allowed": "a peak of 1,000,000,000 ticks and 1,000 bars one tick below it: a drawdown of 1e-9",
-      "refused": "the same equity: no drawdown",
+      "allowed": "a peak of 100,000,000,000 ticks, down 10%, 100,000 bars without a change, up to one tick below the peak, down 20%: one drawdown of 0.2",
+      "refused": "the same equity: two drawdowns, 0.15 on average",
       "tests": ["taf08_r18_a_fall_of_one_tick_is_a_drawdown"]
     },
     {
@@ -49,8 +49,8 @@
     {
       "id": "TAF08-F19",
       "file": "../../src/primitives/peak_tolerance.rs",
-      "find": "        self.rounding += f64::EPSILON * (3.0 + lost);\n",
-      "replace": "        self.rounding += 0.0 * lost;\n",
+      "find": "            self.rounding += f64::EPSILON * (3.0 + lost);\n",
+      "replace": "            self.rounding += 0.0 * lost;\n",
       "noticed_by": ["TAF08-R17"]
     },
     {
@@ -58,6 +58,13 @@
       "file": "../../src/primitives/peak_tolerance.rs",
       "find": "<= self.rounding * state.wealth()",
       "replace": "<= 1e-8 * state.wealth()",
+      "noticed_by": ["TAF08-R18"]
+    },
+    {
+      "id": "TAF08-F24",
+      "file": "../../src/primitives/peak_tolerance.rs",
+      "find": "if simple_return != 0.0 {",
+      "replace": "if simple_return.is_finite() {",
       "noticed_by": ["TAF08-R18"]
     },
     {
