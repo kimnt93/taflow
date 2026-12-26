@@ -131,6 +131,11 @@ def make_parameters(cls: type) -> dict[str, Parameters]:
     others = {key: OTHER[key] for key in names if key in OTHER}
     if others:
         chosen["other"] = others
+    if "peak_tolerance" in names:
+        for name in ("default", "other"):
+            if name in chosen:
+                tolerance = {"peak_tolerance": "rounding"}
+                chosen[f"rounding-{name}"] = chosen[name] | tolerance
     if "nan_policy" in names:
         chosen["raise-on-nan"] = required | {"nan_policy": "raise"}
     return chosen
