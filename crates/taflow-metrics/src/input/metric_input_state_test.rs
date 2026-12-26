@@ -1,4 +1,5 @@
 use super::{MetricInputKind, MetricInputState, NanPolicy};
+use crate::metrics::{AnnualizedVolatility, SharpeRatio};
 use approx::assert_relative_eq;
 
 #[test]
@@ -222,5 +223,104 @@ fn a_slice_whose_ratio_overflows_is_refused_whole() {
         let refused = state.extend(&values, |_| Ok(()));
         assert!(refused.unwrap_err().to_string().contains("position 2"));
         assert!(state.is_empty());
+    }
+}
+
+/// The answers of one period a year, in the order in which they are asked for.
+fn ratio_and_volatility(kind: MetricInputKind, values: &[f64]) -> (Option<f64>, Option<f64>) {
+    let mut ratio = SharpeRatio::new(1.0, 0.0, NanPolicy::Omit).unwrap();
+    let mut volatility = AnnualizedVolatility::new(1.0, NanPolicy::Omit).unwrap();
+    ratio.input.bind(kind).unwrap();
+    volatility.input.bind(kind).unwrap();
+    (
+        ratio.extend(values).unwrap(),
+        volatility.extend(values).unwrap(),
+    )
+}
+
+/// `n` bars that stand still but for one move of `size` have a deviation of
+/// `size / sqrt(n)` and a ratio of `1 / sqrt(n)`.
+#[test]
+fn a_move_on_one_bar_of_a_still_series_is_no_rounding() {
+    let still = |bars: usize, level: f64, step: f64| -> Vec<f64> {
+        let moved = |bar| if bar > bars / 2 { level + step } else { level };
+        (0..=bars).map(moved).collect()
+    };
+    let once = |bars: usize| -> Vec<f64> { (0..bars).map(|bar| f64::from(bar == 7)).collect() };
+    let pnl = |initial_capital| MetricInputKind::PeriodPnl { initial_capital };
+    for (kind, values, bars, size) in [
+        (
+            MetricInputKind::Equity,
+            still(252, 1.0e12, 0.01),
+            252,
+            1.0e-14,
+        ),
+        (
+            MetricInputKind::Equity,
+            still(2_500, 2.5e13, 1.0),
+            2_500,
+            4.0e-14,
+        ),
+        (pnl(2.5e13), once(2_500), 2_500, 4.0e-14),
+    ] {
+        let root = f64::from(bars).sqrt();
+        let (ratio, volatility) = ratio_and_volatility(kind, &values);
+        assert_relative_eq!(ratio.unwrap(), 1.0 / root, max_relative = 1.0e-9);
+        // The last place of the level is a hundredth of the move.
+        assert_relative_eq!(volatility.unwrap(), size / root, max_relative = 0.02);
+    }
+}
+
+#[test]
+fn what_only_rounding_moves_has_no_ratio() {
+    let initial_capital = 1.0e9;
+    let growth = (0..=250).map(|bar| 100.0 * 1.01_f64.powi(bar)).collect();
+    for (kind, values) in [
+        // The example of the decision on the issue.
+        (
+            MetricInputKind::PeriodPnl { initial_capital },
+            vec![1.0; 250],
+        ),
+        (MetricInputKind::Equity, growth),
+    ] {
+        assert_eq!(ratio_and_volatility(kind, &values), (None, Some(0.0)));
+    }
+}
+
+/// The still bars, the move and the end of the range, whichever way they come.
+#[test]
+fn the_range_of_the_returns_is_kept_in_step() {
+    let initial_capital = 2.5e13;
+    let mut levels = vec![2.5e13; 40];
+    levels[20..].fill(2.5e13 + 1.0);
+    for (kind, values) in [
+        (MetricInputKind::Equity, levels),
+        (
+            MetricInputKind::PeriodPnl { initial_capital },
+            (0..40).map(|bar| f64::from(bar % 13 == 5)).collect(),
+        ),
+    ] {
+        let mut whole = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+        whole.extend(&values, |_| Ok(())).unwrap();
+        let wanted = format!("{whole:?}");
+        let mut single = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+        for &value in &values {
+            single.append(value).unwrap();
+        }
+        assert_eq!(format!("{single:?}"), wanted);
+        for cut in 0..=values.len() {
+            let mut state = MetricInputState::new(kind, NanPolicy::Omit).unwrap();
+            state.extend(&values[..cut], |_| Ok(())).unwrap();
+            let before = format!("{state:?}");
+            for refused in [vec![1.0e13, f64::INFINITY], vec![-9.0e99]] {
+                assert!(state.extend(&refused, |_| Ok(())).is_err());
+                assert!(state.append(refused[refused.len() - 1]).is_err());
+            }
+            assert_eq!(format!("{state:?}"), before);
+            // The same domain once more goes on with the same series.
+            state.bind(kind).unwrap();
+            state.extend(&values[cut..], |_| Ok(())).unwrap();
+            assert_eq!(format!("{state:?}"), wanted);
+        }
     }
 }
