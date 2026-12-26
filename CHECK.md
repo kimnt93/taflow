@@ -49,11 +49,11 @@ Rules:
   in `taflow` and never get a fake uppercase alias.
 - Canonical interface names are descriptive CamelCase words, not TA-Lib
   acronyms.
-- Every Python stateful indicator constructor accepts its complete input
-  series signature (for example `high`, `low`, `close`, and `volume`) in
-  addition to configuration parameters. Passing those series at construction
-  time is equivalent to calling `extend`; later updates use `append` or
-  `extend` with the same names and order.
+- Every Python stateful indicator constructor accepts configuration
+  parameters only and creates an empty state. Input series (for example
+  `high`, `low`, `close`, and `volume`) are never constructor parameters:
+  `extend` takes the histories, and `append` one scalar for each series, with
+  the same names and order.
 - Public Python and Rust names match their canonical descriptive spelling;
   candle-pattern interfaces use `Candle...`/`candle_...`. Each public
   function has a multi-line docstring or Rust documentation comment that
