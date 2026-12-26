@@ -9,7 +9,7 @@ mod cases;
 mod subjects;
 
 use cases::{part, rule, Case, Step};
-use subjects::{classes, extrema, Bar, Row, Subject};
+use subjects::{classes, extrema, row, Bar, Row, Subject};
 
 /// Every NaN counts as the same one; else every bit counts.
 fn same(left: f64, right: f64) -> bool {
@@ -17,7 +17,9 @@ fn same(left: f64, right: f64) -> bool {
 }
 
 fn same_row(left: Row, right: Row) -> bool {
-    same(left[0], right[0]) && same(left[1], right[1])
+    left.iter()
+        .zip(right)
+        .all(|(&left, right)| same(left, right))
 }
 
 fn same_value(left: Option<Row>, right: Option<Row>) -> bool {
@@ -208,7 +210,11 @@ fn the_newest_zero_is_the_extremum(case: &Case) -> Result<(), String> {
         "Donchian" => [highest(0), lowest(1)],
         _ => return Ok(()),
     };
-    let wanted: Vec<Row> = first.into_iter().zip(second).map(|(a, b)| [a, b]).collect();
+    let wanted: Vec<Row> = first
+        .into_iter()
+        .zip(second)
+        .map(|(a, b)| row([a, b]))
+        .collect();
     let columns = case.columns();
     let bulk = case.new_state().feed(part(&columns, 0, case.bars.len()));
     compare("bulk against each window", &bulk, &wanted)

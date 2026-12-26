@@ -206,9 +206,9 @@ impl BollingerBands {
     }
 
     /// Bulk kernel: O(1) add/evict recurrences over the shared ring's sums,
-    /// indexing the input slice directly (SMA matype); other matypes fall
-    /// back to per-bar appends. Bit-identical to [`Self::append`] in outputs
-    /// and post-run streaming state.
+    /// indexing the input slice directly (SMA matype); other matypes run the
+    /// bulk kernels of their average and of the deviation. Bit-identical to
+    /// [`Self::append`] in outputs and post-run streaming state.
     pub fn extend_slices_into(
         &mut self,
         inputs: &[f64],
@@ -248,7 +248,21 @@ impl BollingerBands {
                 debug_assert_eq!(middle_out.len(), start);
                 debug_assert_eq!(lower_out.len(), start);
                 middle.extend_slice_into(inputs, middle_out);
-                deviation.extend_slice_into(inputs, upper_out);
+                // A row needs both parts, and only the MESA average can have a
+                // result before the deviation. The warm-up decides, because a
+                // later result of the deviation may be NaN.
+                let mut fed = 0;
+                if matches!(**middle, MovingAverageDispatcher::MesaAdaptive(_)) {
+                    while fed < n && deviation.value().is_none() {
+                        let result = deviation.append(inputs[fed]);
+                        if result.is_none() {
+                            middle_out[start + fed] = f64::NAN;
+                        }
+                        upper_out.push(result.unwrap_or(f64::NAN));
+                        fed += 1;
+                    }
+                }
+                deviation.extend_slice_into(&inputs[fed..], upper_out);
                 lower_out.reserve(n);
                 let deviations_up = self.deviations_up;
                 let deviations_down = self.deviations_down;
