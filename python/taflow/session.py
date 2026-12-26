@@ -15,6 +15,8 @@ def _as_session_ids(session_id: Any) -> np.ndarray:
     of these, or more than 64 bits: such integers get a number for each value.
     """
     values = np.asarray(session_id)
+    if values is session_id and values.dtype == np.float64:
+        return values
     if values.dtype.kind in "iu":
         wide = np.int64 if values.dtype.kind == "i" else np.uint64
         return np.asarray(values, dtype=wide, order="C")
