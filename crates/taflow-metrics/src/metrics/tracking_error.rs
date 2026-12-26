@@ -37,19 +37,21 @@ impl TrackingError {
 
     /// Append one aligned pair and return the current tracking error.
     pub fn append(&mut self, primary: f64, benchmark: f64) -> MetricResult<Option<f64>> {
+        let kind = self.input.primary().kind();
         if let Some((primary_return, benchmark_return)) = self.input.append(primary, benchmark)? {
             self.active_return_moments
-                .append(primary_return, benchmark_return);
+                .append(kind, primary_return, benchmark_return);
         }
         Ok(self.value())
     }
 
     /// Append equal-length aligned slices through the same persistent state.
     pub fn extend(&mut self, primary: &[f64], benchmark: &[f64]) -> MetricResult<Option<f64>> {
+        let kind = self.input.primary().kind();
         let input = &mut self.input;
         let active_return_moments = &mut self.active_return_moments;
         input.extend_slices(primary, benchmark, |primary_return, benchmark_return| {
-            active_return_moments.append(primary_return, benchmark_return);
+            active_return_moments.append(kind, primary_return, benchmark_return);
         })?;
         Ok(self.value())
     }

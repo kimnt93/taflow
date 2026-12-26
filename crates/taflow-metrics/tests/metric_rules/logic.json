@@ -153,8 +153,8 @@
     },
     {
       "id": "TAF09-R8",
-      "rule": "No result changes for accepted input with a real deviation: a spread above the rounding of the conversion, and any spread of returns as given, keep their result to the last bit.",
-      "source": "https://github.com/kimnt93/taflow/issues/21, Notes; the bits are added",
+      "rule": "No result changes for accepted input with a real deviation. A spread is above the rounding when no single growth, or for a pair no single excess, lies within the error of every bar, each with an error of its own. Such a spread, and any spread of returns as given, keeps its result to the last bit.",
+      "source": "https://github.com/kimnt93/taflow/issues/21, Notes; the bits are added, and the error of each bar is from the review of https://github.com/kimnt93/taflow/pull/22",
       "allowed": "Beta of the returns [1e-18, 3e-18] to [2e-18, 1e-18]: -2",
       "refused": "the same returns: no value, as their variance is below 1e-30",
       "tests": [
@@ -249,8 +249,8 @@
     {
       "id": "TAF09-F10",
       "file": "../../src/input/metric_input_state.rs",
-      "find": "MetricInputKind::Equity => 4.0 * growth,",
-      "replace": "MetricInputKind::Equity => 0.0,",
+      "find": "let levels = (4.0 * (1.0 + simple_return)).max(capital);",
+      "replace": "let levels = capital;",
       "noticed_by": [
         "TAF09-R6",
         "TAF09-R7"
@@ -268,8 +268,8 @@
     {
       "id": "TAF09-F12",
       "file": "../../src/input/metric_input_state.rs",
-      "find": "            _ => return 0.0,\n        };\n        f64",
-      "replace": "            _ => 4.0 * growth,\n        };\n        f64",
+      "find": "            _ => return 0.0,\n",
+      "replace": "            _ => 0.0,\n",
       "noticed_by": [
         "TAF09-R8"
       ]
@@ -304,8 +304,8 @@
     {
       "id": "TAF09-F16",
       "file": "../../src/input/metric_input_state.rs",
-      "find": " && most - least <= 2.0 * conversion",
-      "replace": " && most >= least",
+      "find": "        if !Self::is_left(self.common[self.error_in_use()]) {\n            return false;\n        }\n",
+      "replace": "",
       "noticed_by": [
         "TAF09-R8"
       ]
@@ -313,8 +313,17 @@
     {
       "id": "TAF09-F17",
       "file": "../../src/primitives/active_return_moments.rs",
-      "find": "            && most - least <= 2.0 * largest\n",
-      "replace": "            && most >= least\n",
+      "find": "                let error = primary_error + benchmark_error;\n",
+      "replace": "                let error = (primary_error + benchmark_error).max(self.falls[0] - 1.0);\n                self.falls[0] = 1.0 + error;\n",
+      "noticed_by": [
+        "TAF09-R8"
+      ]
+    },
+    {
+      "id": "TAF09-F18",
+      "file": "../../src/input/metric_input_state.rs",
+      "find": "        if !Self::is_left(self.common[self.error_in_use()]) {\n            return false;\n        }\n",
+      "replace": "        let [lowest, highest] = self.common[self.error_in_use()];\n        if lowest - highest > 2.0 * self.rounding(mean + subtracted) {\n            return false;\n        }\n",
       "noticed_by": [
         "TAF09-R8"
       ]
