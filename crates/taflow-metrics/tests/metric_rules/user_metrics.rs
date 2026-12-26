@@ -1,8 +1,10 @@
 //! Metrics that a user wrote with the exported macros, as the metrics of the
 //! crate were written before they checked an input first.
 
+use taflow_metrics::metrics::TotalReturn;
 use taflow_metrics::{
-    impl_return_metric_lifecycle, MetricError, MetricInputState, MetricResult, NanPolicy,
+    impl_return_metric_lifecycle, MetricError, MetricInputState, MetricPipeline,
+    MetricPipelineInputKind, MetricResult, NanPolicy, PipelineMetric,
 };
 
 /// It feeds itself one by one, so a refused input leaves the observations before
@@ -14,8 +16,12 @@ struct MeanOfAUser {
 
 impl MeanOfAUser {
     fn new() -> Self {
+        Self::with(NanPolicy::Omit)
+    }
+
+    fn with(policy: NanPolicy) -> Self {
         Self {
-            input: MetricInputState::unbound(NanPolicy::Omit),
+            input: MetricInputState::unbound(policy),
             sum: 0.0,
         }
     }
@@ -35,6 +41,40 @@ impl MeanOfAUser {
 }
 
 impl_return_metric_lifecycle!(MeanOfAUser);
+
+impl PipelineMetric for MeanOfAUser {
+    fn supports(&self, _: MetricPipelineInputKind) -> bool {
+        true
+    }
+    fn from_returns(&mut self, values: &[f64]) -> MetricResult<()> {
+        Self::from_returns(self, values).map(|_| ())
+    }
+    fn from_log_returns(&mut self, values: &[f64]) -> MetricResult<()> {
+        Self::from_log_returns(self, values).map(|_| ())
+    }
+    fn from_equity(&mut self, values: &[f64]) -> MetricResult<()> {
+        Self::from_equity(self, values).map(|_| ())
+    }
+    fn from_pnl(&mut self, values: &[f64], initial_capital: f64) -> MetricResult<()> {
+        Self::from_pnl(self, values, initial_capital).map(|_| ())
+    }
+    fn append(&mut self, value: f64) -> MetricResult<()> {
+        Self::extend(self, &[value]).map(|_| ())
+    }
+    fn extend(&mut self, values: &[f64]) -> MetricResult<()> {
+        Self::extend(self, values).map(|_| ())
+    }
+    fn compute(&mut self) -> Option<f64> {
+        self.value()
+    }
+    fn reset(&mut self) {
+        self.input.reset();
+        self.sum = 0.0;
+    }
+    fn len(&self) -> usize {
+        self.input.len()
+    }
+}
 
 type Feed = fn(&mut MeanOfAUser, &[f64]) -> MetricResult<()>;
 
@@ -76,6 +116,34 @@ fn a_metric_that_feeds_itself_keeps_its_count_with_its_sum() {
     assert!(mean.from_equity(&[100.0, 0.0]).is_err());
     mean.from_returns(&[0.5]).unwrap();
     assert_eq!(mean.value(), Some(0.5));
+}
+
+/// Beside a metric of a user that refused, the first one keeps its choice of the
+/// input. The pipeline has made none, and goes on with the same input.
+#[test]
+fn taf09_r4_a_metric_of_a_user_may_keep_the_input_that_it_took() {
+    let mut pipeline = MetricPipeline::new();
+    let total = TotalReturn::new(NanPolicy::Omit).unwrap();
+    pipeline.add("total", total).unwrap();
+    let (omits, raises) = (NanPolicy::Omit, NanPolicy::Raise);
+    pipeline.add("omits", MeanOfAUser::with(omits)).unwrap();
+    pipeline.add("raises", MeanOfAUser::with(raises)).unwrap();
+    let value_of = |pipeline: &mut MetricPipeline, name: &str| {
+        let values = pipeline.compute();
+        values.iter().find(|(found, _)| *found == name).unwrap().1
+    };
+
+    assert!(pipeline.from_returns(&[0.25, f64::NAN]).is_err());
+    assert_eq!(value_of(&mut pipeline, "omits"), Some(0.25));
+    assert_eq!(value_of(&mut pipeline, "total"), None);
+    // No domain is selected, and still the one that chose returns refuses this.
+    assert!(pipeline.append(0.5).is_err());
+    let error = pipeline.from_equity(&[100.0, 150.0]).err().unwrap();
+    assert!(error.to_string().contains("already selected"), "{error}");
+    assert_eq!(value_of(&mut pipeline, "total"), None);
+    pipeline.from_returns(&[0.5]).unwrap();
+    assert_eq!(value_of(&mut pipeline, "omits"), Some(0.375));
+    assert_eq!(value_of(&mut pipeline, "total"), Some(0.5));
 }
 
 /// The error of a user, which tells as an error of the crate what it is.
