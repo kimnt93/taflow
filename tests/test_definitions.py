@@ -7,8 +7,10 @@ sees, other libraries, and what only Python has: keywords, warnings and types.
 
 from __future__ import annotations
 
+import time
 import warnings
-from typing import Any, NamedTuple
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -537,3 +539,57 @@ def test_a_loss_of_one_tick_is_a_drawdown() -> None:
             for tolerance in ("rounding", "zero")
         ]
         assert found[0] == found[1] == pytest.approx(1e-7, rel=1e-6)
+
+
+# A condition that runs Python code
+
+
+@pytest.mark.parametrize("before_first", ["zero", "nan"])
+@pytest.mark.parametrize("asked", ["__bool__", "__eq__"])
+def test_a_condition_may_use_its_own_counter(asked: str, before_first: str) -> None:
+    def use_the_counter() -> None:
+        seen.append((counter.value, len(counter), counter.compute().tolist()))
+        counter.reset().extend([True, False]).append(False)
+
+    class Condition:
+        def __bool__(self) -> bool:
+            if asked == "__bool__":
+                use_the_counter()
+            return True
+
+        def __eq__(self, other: object) -> bool:
+            if asked == "__eq__":
+                use_the_counter()
+            return True
+
+    seen: list[Any] = []
+    counter = taflow.BarsSince(before_first=before_first).extend([True, False])
+    counter.append(Condition())
+    if asked == "__eq__" and before_first == "zero":  # It asks only for the truth value.
+        assert seen == []
+        assert counter.compute().tolist() == [0.0, 1.0, 0.0]
+    else:
+        assert seen == [(1.0, 2, [0.0, 1.0])]
+        assert counter.compute().tolist() == [0.0, 1.0, 2.0, 0.0]
+
+
+@pytest.mark.parametrize("before_first", ["zero", "nan"])
+def test_threads_may_share_a_counter(before_first: str) -> None:
+    class Condition:
+        def __bool__(self) -> bool:
+            time.sleep(0)  # Lets another thread run.
+            return True
+
+        def __eq__(self, other: object) -> bool:
+            time.sleep(0)
+            return True
+
+    counter = taflow.BarsSince(before_first=before_first)
+    _in_threads(lambda: [counter.append(Condition()) for _ in range(200)])
+    assert counter.compute().tolist() == [0.0] * 800
+
+
+def _in_threads(work: Callable[[], object], count: int = 4) -> None:
+    with ThreadPoolExecutor(count) as pool:
+        for done in [pool.submit(work) for _ in range(count)]:
+            done.result()

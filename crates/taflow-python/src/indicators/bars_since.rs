@@ -28,10 +28,16 @@ impl BarsSinceOperator {
     }
     /// Takes a condition as Python's `bool` does. A NaN is true there, and not
     /// equal to itself.
-    fn append(&mut self, condition: &Bound<'_, PyAny>) -> PyResult<()> {
-        let is_true = condition.is_truthy()? && (self.nan_is_true || condition.eq(condition)?);
-        let value = self.inner.append(is_true);
-        self.outputs.push(value.unwrap_or(f64::NAN));
+    fn append(slf: &Bound<'_, Self>, condition: &Bound<'_, PyAny>) -> PyResult<()> {
+        // Both questions may run Python code that uses this counter: borrow it between
+        // and after them, never during one.
+        let mut is_true = condition.is_truthy()?;
+        if is_true && !slf.try_borrow_mut()?.nan_is_true {
+            is_true = condition.eq(condition)?;
+        }
+        let mut state = slf.try_borrow_mut()?;
+        let value = state.inner.append(is_true);
+        state.outputs.push(value.unwrap_or(f64::NAN));
         Ok(())
     }
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<bool>) -> PyResult<()> {
