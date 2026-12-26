@@ -608,13 +608,17 @@ impl MetricInputState {
 macro_rules! impl_return_metric_lifecycle {
     // For all these macros: select the domain and extend. When the values are
     // refused, the domain is as open as before. The converter that is kept for
-    // that has a fixed size; `extend` leaves everything else as it was.
+    // that has a fixed size; `extend` leaves everything else as it was. One that
+    // feeds itself value by value has taken what came before the bad value, and
+    // its converter counts that.
     (@select $metric:ident, ($($kind:expr),+ $(,)?), ($($values:expr),+)) => {{
         let before = $metric.input.clone();
         $metric.input.bind($($kind),+)?;
         if let Err(error) = $metric.extend($($values),+) {
-            $metric.input = before;
-            return Err(error);
+            if $metric.input.len() == before.len() {
+                $metric.input = before;
+            }
+            return Err(::core::convert::From::from(error));
         }
         Ok($metric)
     }};

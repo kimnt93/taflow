@@ -5,6 +5,7 @@
 
 mod cases;
 mod subjects;
+mod user_metrics;
 
 use cases::{draw_calls, draw_case, draw_members, every, simpler, Call, Case, Draw};
 use subjects::{
