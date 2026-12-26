@@ -1,5 +1,6 @@
 """Every indicator class gives the outputs that it gave in 0.1.2."""
 
+import re
 import warnings
 
 import golden_outputs
@@ -41,6 +42,23 @@ def test_every_class_gives_a_signal_on_the_series():
     """A class that always returned one constant would pass otherwise."""
     silent = [n for n in MANIFEST["classes"] if not says_something(n)]
     assert silent == []
+
+
+def test_the_class_reference_names_every_int32_output():
+    """And no other: docs/INDICATORS.md says that the rest is float64."""
+    page = regenerate.PYTHON_API.parents[2] / "docs" / "INDICATORS.md"
+    text = page.read_text(encoding="utf-8")
+    table = text.partition("| Class | `int32` output |")[2].partition("\n\n")[0]
+    named = set(re.findall(r"`([A-Z]\w+)`", table))
+    integers = {
+        name
+        for name, case in MANIFEST["classes"].items()
+        for key in case["outputs"]
+        if ARRAYS[f"output/{name}/{key}"].dtype == np.int32
+    }
+    candles = {name for name in MANIFEST["classes"] if name.startswith("Candle")}
+    assert candles <= integers
+    assert named - candles == integers - candles
 
 
 def test_the_series_is_a_clean_market():
