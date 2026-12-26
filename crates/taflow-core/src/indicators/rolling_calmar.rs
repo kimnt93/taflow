@@ -1,5 +1,6 @@
 //! Persistent rolling Calmar ratio state.
 
+use super::equity_basis::{largest_drawdown, EquityBasis};
 use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::{validate_period, ContiguousWindow};
@@ -8,7 +9,29 @@ use crate::stream::operator_states::{validate_period, ContiguousWindow};
 pub struct RollingCalmar {
     values: ContiguousWindow,
     timeperiod: usize,
+    basis: EquityBasis,
     value: Option<f64>,
+}
+
+/// The mean simple return of a bar over the largest fractional drawdown, 0 without
+/// a drawdown.
+///
+/// `None` when an equity is not finite, or one that a return starts from is not
+/// above 0.
+fn fractional_ratio(window: &[f64]) -> Option<f64> {
+    let drawdown = largest_drawdown(window)?;
+    let mut sum = 0.0;
+    for step in window.windows(2) {
+        if step[0] <= 0.0 {
+            return None;
+        }
+        sum += (step[1] - step[0]) / step[0];
+    }
+    if drawdown > 0.0 {
+        Some(sum / (window.len() - 1) as f64 / drawdown)
+    } else {
+        Some(0.0)
+    }
 }
 
 impl RollingCalmar {
@@ -18,12 +41,28 @@ impl RollingCalmar {
         Ok(Self {
             values: ContiguousWindow::new(timeperiod),
             timeperiod,
+            basis: EquityBasis::default(),
             value: None,
         })
     }
 
+    /// Selects the unit of the ratio, and starts anew.
+    #[must_use]
+    pub fn with_basis(mut self, basis: EquityBasis) -> Self {
+        self.basis = basis;
+        self.reset();
+        self
+    }
+
     pub fn append(&mut self, input: f64) -> Option<f64> {
         self.values.push(input);
+        if self.basis == EquityBasis::Fraction {
+            let is_full = self.values.is_full();
+            self.value = is_full
+                .then(|| fractional_ratio(self.values.window()))
+                .flatten();
+            return self.value;
+        }
         self.value = self.values.is_full().then(|| {
             let window = self.values.window();
             let mut sum = 0.0;

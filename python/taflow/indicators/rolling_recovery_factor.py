@@ -6,27 +6,52 @@ import numpy as np
 
 from .._native import RollingRecoveryFactor as _Native
 from .._series import as_float64_series
+from .._transition import choose
 
 
 class RollingRecoveryFactor:
     """Measure rolling net equity change relative to maximum drawdown.
 
     Rust owns the rolling window, arithmetic, warm-up, and aligned output
-    history. This rolling series maps to Wickra ``RecoveryFactor`` 0.9.9; TA-Lib
-    has no direct equivalent.
+    history. With ``basis="fraction"`` a window equals Wickra ``RecoveryFactor``
+    0.9.9 on its values; TA-Lib has no direct equivalent.
 
-    Args:
-        values: Chronological equity series.
-        timeperiod: Rolling window length. Defaults to 14.
+    Parameters
+    ----------
+    timeperiod : int, default 14
+        Number of equity values in the window.
+    basis : {"fraction", "absolute"}, optional
+        ``"fraction"``: the return over the window, ``last / first - 1``, over the
+        largest drawdown, so that the scale of the equity does not matter.
+        ``"absolute"``: the change ``last - first`` over that drawdown, so that
+        twice the equity gives twice the ratio. Without it the class uses
+        ``"absolute"`` and gives a ``FutureWarning``: ``"fraction"`` is the default
+        from taflow 1.0.
 
-    Raises:
-        ValueError: If the window or another configuration value is invalid.
+    Notes
+    -----
+    With ``basis="fraction"`` a window without a drawdown gives 0. A window
+    has no result when an equity is not finite, or when the first one is not above
+    0; Wickra leaves out a value that is not finite.
+
+    Raises
+    ------
+    ValueError
+        If the window or another configuration value is invalid.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        """Initialize an empty configured native state.
-        """
-        self._state = _Native(int(timeperiod))
+    def __init__(self, timeperiod: int = 14, *, basis: str | None = None) -> None:
+        """Initialize an empty window; see the class for the parameters."""
+        chosen = choose(
+            "basis",
+            basis,
+            "RollingRecoveryFactor divides the change of the equity by the drawdown, "
+            "so its result grows with the scale of the equity; from taflow 1.0 it "
+            "divides the return.",
+            new="fraction",
+            kept="absolute",
+        )
+        self._state = _Native(int(timeperiod), fraction=chosen == "fraction")
 
     def append(self, value: float) -> "RollingRecoveryFactor":
         """Append one observation and return this instance."""
@@ -40,7 +65,7 @@ class RollingRecoveryFactor:
 
     @property
     def value(self) -> float | None:
-        """Return the latest result, or ``None`` during warm-up."""
+        """Return the latest result, or ``None`` when there is none."""
         return self._state.value
 
     def compute(self) -> np.ndarray:
