@@ -26,6 +26,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
   - `try_extend_slices_into` of `AverageDirectionalIndex`, `AverageDirectionalIndexRating` and `PlusDirectionalIndicator`, and `try_extend_slice_into` of `ParabolicSar` and `ParabolicSarExtended`: slices of different length give `TaError::LengthMismatch`, and nothing has changed. The old methods cut to the shortest slice.
   - `try_new` of `ParabolicSar`, `ParabolicSarExtended`, `OpeningRange` and `SignedPower`: NaN gives `TaError::InvalidParameter`. The old `new` takes it.
 - One wheel serves Python 3.10 and every later version. It is tested on 3.10, 3.13, 3.14 and 3.15 ([#14](https://github.com/kimnt93/taflow/pull/14)).
+- A wheel for each of these systems, and a source package for all others ([#31](https://github.com/kimnt93/taflow/issues/31)):
+  - Linux with glibc 2.28 or later, on x86-64 and ARM64;
+  - Linux with musl 1.2 or later, on x86-64;
+  - macOS 11 or later on Apple silicon, and macOS 10.12 or later on Intel;
+  - Windows on x86-64.
+- Type checkers read the annotations of the Python package: it carries `py.typed` ([#31](https://github.com/kimnt93/taflow/issues/31)).
+- The wheel, the source package and the two crates carry the licence and the README ([#31](https://github.com/kimnt93/taflow/issues/31)).
 
 ### Changed
 - **Breaking:** Python 3.10 is the lowest version, before 3.9. NumPy 1.21.2 is the lowest, before 1.20. A build from source needs Rust 1.87, and the crates now say so ([#14](https://github.com/kimnt93/taflow/pull/14)).

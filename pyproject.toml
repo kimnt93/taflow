@@ -1,20 +1,31 @@
 [build-system]
-requires = ["maturin>=1.2.3,<2.0"]
+# 1.9.3 is the first that puts `license-files` into the source package.
+requires = ["maturin>=1.9.3,<2.0"]
 build-backend = "maturin"
 
 [project]
 name = "taflow"
 version = "0.2.0"
 description = "Rust-powered batch and streaming technical analysis library"
+readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 classifiers = [
     "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: Office/Business :: Financial",
     "Topic :: Scientific/Engineering :: Information Analysis",
+    "Typing :: Typed",
 ]
 dependencies = ["numpy>=1.21.2"]
+
+[project.urls]
+Repository = "https://github.com/kimnt93/taflow"
+Documentation = "https://github.com/kimnt93/taflow/blob/main/docs/PYTHON.md"
+Changelog = "https://github.com/kimnt93/taflow/blob/main/CHANGELOG.md"
+Issues = "https://github.com/kimnt93/taflow/issues"
 
 [project.optional-dependencies]
 arrow = ["pyarrow>=12"]
@@ -22,14 +33,18 @@ polars = ["polars>=0.20"]
 adapters = ["pyarrow>=12", "polars>=0.20"]
 
 [dependency-groups]
+# What a build of the wheel or of the source package needs.
+build = ["maturin>=1.9.3,<2.0"]
 dev = [
+    { include-group = "build" },
     "empyrical-reloaded==0.5.12",
-    "maturin>=1.2.3,<2.0",
     "pandas>=2",
     "pandas-ta-classic",
     "polars>=0.20",
     "pyarrow>=12",
     "pytest>=8",
+    # Reads the release workflow in tests/release.
+    "pyyaml>=6.0.3",
     "quantstats==0.0.81",
     "smartmoneyconcepts>=0.0.27",
     # TA-Lib 0.8, the first with a wheel for Python 3.15, gives other outputs.

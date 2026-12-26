@@ -9,6 +9,8 @@ repository.workspace = true
 readme = "../../README.md"
 keywords = ["technical-analysis", "finance", "trading", "ta-lib"]
 categories = ["science", "mathematics"]
+# The tests of the repository read files of other folders.
+exclude = ["/tests"]
 
 [lints.rust]
 unsafe_code = "forbid"

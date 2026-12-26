@@ -27,9 +27,9 @@ or another C library.
 - **More coverage than TA-Lib:** 393 indicators versus TA-Lib's 161, plus 57
   strategy, risk, trade, and portfolio metrics.
 - **Verified parity:** all 161 TA-Lib-equivalent indicators match TA-Lib in the
-  [correctness report](verify/CORRECTNESS.md).
+  [correctness report](https://github.com/kimnt93/taflow/blob/main/verify/CORRECTNESS.md).
 - **Faster than TA-Lib:** at 100k rows, TAFlow wins 130 of 161 comparisons and
-  reaches up to **11.82× faster**. See the [benchmark report](verify/BENCHMARK.md).
+  reaches up to **11.82× faster**. See the [benchmark report](https://github.com/kimnt93/taflow/blob/main/verify/BENCHMARK.md).
 - **Built for real time:** persistent Rust states use the same API for bulk
   history and per-tick updates, without recomputing the full series.
 
@@ -39,7 +39,7 @@ or another C library.
 - Configuration-only constructors: create state first, then ingest data with
   bulk `extend` methods or scalar `append`.
 - Persistent Rust state with O(1) scalar updates where the formula permits it.
-  [Streaming](docs/STREAMING.md#cost) names the classes whose time or memory grows,
+  [Streaming](https://github.com/kimnt93/taflow/blob/main/docs/STREAMING.md#cost) names the classes whose time or memory grows,
   and with what.
 - Optimized bulk kernels that leave the same state as chronological scalar
   replay.
@@ -122,54 +122,54 @@ fn calculate(
 }
 ```
 
-See the [Python guide](docs/PYTHON.md) and [Rust guide](docs/RUST.md) for the
+See the [Python guide](https://github.com/kimnt93/taflow/blob/main/docs/PYTHON.md) and [Rust guide](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md) for the
 complete lifecycle, multi-input and multi-output examples, pipelines, metrics,
 errors, and warm-up behavior.
 
 ## Python documentation
 
-- [Python guide](docs/PYTHON.md) — installation, class lifecycle, outputs,
+- [Python guide](https://github.com/kimnt93/taflow/blob/main/docs/PYTHON.md) — installation, class lifecycle, outputs,
   metrics, and data adapters.
-- [Indicator class reference](docs/INDICATORS.md) — all 393 full class names,
+- [Indicator class reference](https://github.com/kimnt93/taflow/blob/main/docs/INDICATORS.md) — all 393 full class names,
   ordered inputs, constructor configuration, outputs, and oracle mappings.
-- [Metric class reference](docs/METRICS.md) — all 57 full class names with
+- [Metric class reference](https://github.com/kimnt93/taflow/blob/main/docs/METRICS.md) — all 57 full class names with
   Python defaults, Rust parameters, semantic inputs, outputs, and definitions.
-- [Streaming lifecycle](docs/STREAMING.md) — warm-up, continuation, chunk
+- [Streaming lifecycle](https://github.com/kimnt93/taflow/blob/main/docs/STREAMING.md) — warm-up, continuation, chunk
   invariance, reset, and per-tick behavior.
-- [`TAPipeline` reference](docs/PIPELINES.md) — causal graphs, expressions,
+- [`TAPipeline` reference](https://github.com/kimnt93/taflow/blob/main/docs/PIPELINES.md) — causal graphs, expressions,
   evaluation, and limitations.
-- [`MetricPipeline` reference](docs/METRIC_PIPELINE.md) — metric input
+- [`MetricPipeline` reference](https://github.com/kimnt93/taflow/blob/main/docs/METRIC_PIPELINE.md) — metric input
   domains, fan-out, lifecycle, and results.
-- [Data input and output](docs/DATA.md) — NumPy, Python lists, pandas, Polars,
+- [Data input and output](https://github.com/kimnt93/taflow/blob/main/docs/DATA.md) — NumPy, Python lists, pandas, Polars,
   Arrow, and custom adapters.
 
 ## Rust documentation
 
-- [Rust guide](docs/RUST.md) — crate setup, lifecycle contracts, errors, and
+- [Rust guide](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md) — crate setup, lifecycle contracts, errors, and
   native integration.
-- [Indicator class reference](docs/INDICATORS.md) — all 393 full class names,
+- [Indicator class reference](https://github.com/kimnt93/taflow/blob/main/docs/INDICATORS.md) — all 393 full class names,
   configuration, ordered inputs, outputs, and oracle mappings.
-- [Metric class reference](docs/METRICS.md) — all 57 full class names with
+- [Metric class reference](https://github.com/kimnt93/taflow/blob/main/docs/METRICS.md) — all 57 full class names with
   Python defaults, explicit Rust parameters, semantic inputs, and definitions.
-- [Technical analysis streaming](docs/RUST.md#indicator-lifecycle) — scalar
+- [Technical analysis streaming](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md#indicator-lifecycle) — scalar
   updates, bulk slices, warm-up, continuation, and caller-owned output.
-- [Metric streaming](docs/RUST.md#metric-streaming) — semantic input selection,
+- [Metric streaming](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md#metric-streaming) — semantic input selection,
   scalar updates, bulk slices, current values, and reset.
-- [Technical analysis pipelines](docs/RUST.md#technical-analysis-pipelines) —
+- [Technical analysis pipelines](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md#technical-analysis-pipelines) —
   native state composition and the boundary of the Python-only `TAPipeline`.
-- [`MetricPipeline` reference](docs/RUST.md#metricpipeline) — native metric
+- [`MetricPipeline` reference](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md#metricpipeline) — native metric
   ownership, named fan-out, input domains, continuation, and results.
-- [Data input and output](docs/RUST.md#data-input-and-output) — direct
+- [Data input and output](https://github.com/kimnt93/taflow/blob/main/docs/RUST.md#data-input-and-output) — direct
   `Vec<f64>`, Apache Arrow `Float64Array`, and Polars `Series` conversion.
 
 ## Indicators, metrics, and pipelines
 
 | Surface | Coverage | API |
 |---|---:|---|
-| [Indicator classes](docs/INDICATORS.md) | 393 canonical classes, including all 161 TA-Lib functions | Configure a class, then use `extend`, `append`, `value`, `compute`, and `reset` |
-| [Metric classes](docs/METRICS.md) | 57 strategy, risk, trade, and portfolio metrics with complete Python defaults and Rust parameters | Import standalone states from `taflow.metrics` and select the documented semantic input domain before streaming or computing |
-| [`TAPipeline`](docs/PIPELINES.md) | Causal graphs of sources, indicators, expressions, and named outputs | Shares stateful nodes across historical `extend` and live `append` evaluation |
-| [`MetricPipeline`](docs/METRIC_PIPELINE.md) | Multiple compatible metrics over one normalized input stream | Provides named fan-out, aligned lifecycle operations, and dictionary results |
+| [Indicator classes](https://github.com/kimnt93/taflow/blob/main/docs/INDICATORS.md) | 393 canonical classes, including all 161 TA-Lib functions | Configure a class, then use `extend`, `append`, `value`, `compute`, and `reset` |
+| [Metric classes](https://github.com/kimnt93/taflow/blob/main/docs/METRICS.md) | 57 strategy, risk, trade, and portfolio metrics with complete Python defaults and Rust parameters | Import standalone states from `taflow.metrics` and select the documented semantic input domain before streaming or computing |
+| [`TAPipeline`](https://github.com/kimnt93/taflow/blob/main/docs/PIPELINES.md) | Causal graphs of sources, indicators, expressions, and named outputs | Shares stateful nodes across historical `extend` and live `append` evaluation |
+| [`MetricPipeline`](https://github.com/kimnt93/taflow/blob/main/docs/METRIC_PIPELINE.md) | Multiple compatible metrics over one normalized input stream | Provides named fan-out, aligned lifecycle operations, and dictionary results |
 
 The standalone class APIs are ideal for one calculation at a time. The two
 pipeline APIs coordinate several calculations while keeping each indicator or
@@ -179,9 +179,9 @@ metric as the sole owner of its numerical state.
 
 | Evaluation | Indicator classes | Metric classes |
 |---|---|---|
-| Correctness | [Results against a library or a formula for all 393 indicator classes](verify/CORRECTNESS.md) | [Results against a reference for all 57 metric classes](verify/metrics/CORRECTNESS.md) |
-| Benchmark | [Correctness-gated indicator timings](verify/BENCHMARK.md) | [Correctness-gated metric timings](verify/metrics/BENCHMARK.md) |
-| Performance | [Kernel design, runtime dispatch, and optimization decisions](docs/PERFORMANCE.md) | Native persistent states and `MetricPipeline` fan-out are covered by the metric benchmark report |
+| Correctness | [Results against a library or a formula for all 393 indicator classes](https://github.com/kimnt93/taflow/blob/main/verify/CORRECTNESS.md) | [Results against a reference for all 57 metric classes](https://github.com/kimnt93/taflow/blob/main/verify/metrics/CORRECTNESS.md) |
+| Benchmark | [Correctness-gated indicator timings](https://github.com/kimnt93/taflow/blob/main/verify/BENCHMARK.md) | [Correctness-gated metric timings](https://github.com/kimnt93/taflow/blob/main/verify/metrics/BENCHMARK.md) |
+| Performance | [Kernel design, runtime dispatch, and optimization decisions](https://github.com/kimnt93/taflow/blob/main/docs/PERFORMANCE.md) | Native persistent states and `MetricPipeline` fan-out are covered by the metric benchmark report |
 
 ## Repository layout
 
@@ -195,6 +195,9 @@ tests/                  Python API and correctness tests
 verify/                 Generated correctness and benchmark reports
 ```
 
+[Releasing](https://github.com/kimnt93/taflow/blob/main/docs/RELEASING.md) is the page for the
+maintainer: set-up, steps and what to do when a run stops.
+
 ## License
 
-MIT—see [LICENSE](LICENSE).
+MIT—see [LICENSE](https://github.com/kimnt93/taflow/blob/main/LICENSE).
