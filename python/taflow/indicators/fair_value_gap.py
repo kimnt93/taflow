@@ -11,6 +11,10 @@ from .._series import as_float64_series
 class FairValueGap:
     """Detect causal fair-value gaps and subsequent mitigation events.
 
+    A gap up is a low above the high of two bars back, with a rising bar between the
+    two; a gap down is the reverse. So the first signal can come on the third bar, and
+    a shorter series gives only NaN.
+
     Parameters
     ----------
     max_zones : int, optional
