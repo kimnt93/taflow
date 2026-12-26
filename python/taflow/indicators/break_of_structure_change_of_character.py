@@ -16,21 +16,27 @@ class BreakOfStructureChangeOfCharacter:
     Parameters
     ----------
     swing_length : int, default 5
-        Bars on each side of a swing that must be below its high, or above its low.
+        Bars on each side of a swing, none of them above its high, or below its low.
+        A bar that is both a high and a low is no swing.
     structure_from : {"swings", "bars"}, optional
         Where the four points of a structure come from: low, high, higher low and
-        higher high, or the opposite. ``"swings"``: from the last four confirmed
-        swings, with any number of bars between them. ``"bars"``: from the last four
-        bars, each of which must be a swing; there is never an event with a
-        ``swing_length`` above 1. Without it the class uses ``"bars"`` and gives a
+        higher high, or the opposite. ``"swings"``: from the last four swings that
+        alternate, with any number of bars between them; in a run of highs, or of
+        lows, the strongest is the point. ``"bars"``: from the last four bars, each of
+        which must be a swing; there is never an event with a ``swing_length`` above 1.
+        Without it, or with ``None``, the class uses ``"bars"`` and gives a
         ``FutureWarning``: ``"swings"`` is the default from taflow 1.0.
 
     Notes
     -----
-    Each break of structure that ``smartmoneyconcepts`` ``bos_choch`` 0.0.27 finds
-    in the same swings is an event here with ``"swings"``. Two swings of one kind in
-    a row both count; that library first drops the weaker one, which can need later
-    bars.
+    With ``"swings"`` a structure has one event, at the bar that first completes it: a
+    stronger fourth point later on gives no second one. Each break of structure that
+    ``smartmoneyconcepts`` ``bos_choch`` 0.0.27 finds in the same swings, with the
+    weaker ones of each run left out, is an event here at that bar or an earlier one.
+    There are more events here, because that library looks ahead: it deletes a
+    structure whose level no later close breaks, or a newer one breaks first or on the
+    same bar. It also leaves out a structure whose third point is beyond its second.
+    Its change of character is another pattern of the four points.
     """
 
     def __init__(

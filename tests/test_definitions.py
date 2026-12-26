@@ -433,32 +433,50 @@ def test_the_oldest_gap_gives_way_to_a_new_one() -> None:
 # BreakOfStructureChangeOfCharacter
 
 
+@pytest.mark.parametrize("tick", [None, 0.25])
 @pytest.mark.parametrize("length", [1, 2, 5])
-def test_each_break_of_smartmoneyconcepts_is_an_event(length: int) -> None:
+def test_each_break_of_smartmoneyconcepts_is_an_event(
+    length: int, tick: float | None
+) -> None:
     rng = np.random.default_rng(length)
     close = 100.0 + np.cumsum(rng.normal(0.0, 1.0, 3_000))
     high = close + rng.uniform(0.0, 1.0, 3_000)
     low = close - rng.uniform(0.0, 1.0, 3_000)
+    if tick is not None:
+        # Prices in ticks have many equal highs and lows beside each other.
+        high, low, close = (np.round(x / tick) * tick for x in (high, low, close))
     state = taflow.BreakOfStructureChangeOfCharacter(length, structure_from="swings")
     bos, _, level, _ = state.extend(high, low, close).compute()
 
     swings = taflow.SwingHighLow(length).extend(high, low).compute()
-    confirmed = np.flatnonzero(~np.isnan(swings[0]))
-    at = confirmed - length
-    frame = pd.DataFrame({"open": close, "high": high, "low": low, "close": close})
+    # Of each run of highs, or of lows, only the strongest, as in the library: the
+    # bar of the run, and that swing.
+    runs: list[tuple[int, int, float, float]] = []
+    for bar in np.flatnonzero(~np.isnan(swings[0])):
+        kind, price = swings[0][bar], swings[1][bar]
+        if not runs or runs[-1][2] != kind:
+            runs.append((bar, bar, kind, price))
+        elif (price - runs[-1][3]) * kind > 0.0:
+            runs[-1] = (runs[-1][0], bar, kind, price)
     marks = np.full((2, 3_000), np.nan)
-    marks[:, at] = swings[0][confirmed], swings[1][confirmed]
+    for _, bar, kind, price in runs:
+        marks[:, bar - length] = kind, price
+    frame = pd.DataFrame({"open": close, "high": high, "low": low, "close": close})
     table = pd.DataFrame({"HighLow": marks[0], "Level": marks[1]})
     theirs = smc.bos_choch(frame.assign(volume=1.0), table)["BOS"].to_numpy()
-    # It marks the second of the four swings, and TAFlow the bar that confirms
-    # the last one.
+
+    # It marks the second of the four swings. TAFlow marks the bar that confirms the
+    # fourth one, or an earlier one of its run that completes the structure.
+    at = [bar - length for _, bar, _, _ in runs]
     seconds = np.flatnonzero(~np.isnan(theirs))
     assert len(seconds) > 5
     for second in seconds:
-        event = confirmed[np.searchsorted(at, second) + 2]
-        assert bos[event] == theirs[second]
-        assert level[event] == marks[1][second]
-    assert not np.isnan(bos).all()
+        place = at.index(second)
+        first, last, _, _ = runs[place + 2]
+        found = first + np.flatnonzero(~np.isnan(bos[first : last + 1]))
+        assert len(found) == 1
+        assert bos[found[0]] == theirs[second]
+        assert level[found[0]] == marks[1][second]
 
 
 # RollingVarianceRatio

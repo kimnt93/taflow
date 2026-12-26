@@ -24,7 +24,9 @@ pub enum StructureFrom {
     /// are equal, so there is never an event.
     #[default]
     Bars,
-    /// The last four swings, with any number of bars between them.
+    /// The last four swings that alternate, with any number of bars between them. In a
+    /// run of highs, or of lows, the strongest is the point, the first one of equals.
+    /// A bar that is both a high and a low is no swing.
     Swings,
 }
 
@@ -38,6 +40,8 @@ pub struct BreakOfStructureChangeOfCharacter {
     structure_from: StructureFrom,
     swing: SwingHighLow,
     swings: VecDeque<(f64, f64)>,
+    /// The four points are a structure that already had its event.
+    is_reported: bool,
     pending: Option<(f64, f64)>,
     trend: Option<f64>,
     value: Option<BreakOfStructureChangeOfCharacterValue>,
@@ -55,6 +59,7 @@ impl BreakOfStructureChangeOfCharacter {
             structure_from: StructureFrom::default(),
             swing: SwingHighLow::new(swing_length)?,
             swings: VecDeque::with_capacity(4),
+            is_reported: false,
             pending: None,
             trend: None,
             value: None,
@@ -67,6 +72,34 @@ impl BreakOfStructureChangeOfCharacter {
         self.structure_from = structure_from;
         self.reset();
         self
+    }
+
+    /// Adds a swing to the four points, and tells whether they are others than before
+    /// and can be a structure without an event so far.
+    #[inline]
+    fn add_point(&mut self, signal: f64, level: f64) -> bool {
+        if self.structure_from == StructureFrom::Swings {
+            if signal.is_nan() {
+                return false;
+            }
+            if let Some(last) = self.swings.back_mut().filter(|last| last.0 == signal) {
+                let is_stronger = if signal > 0.0 {
+                    level > last.1
+                } else {
+                    level < last.1
+                };
+                if is_stronger {
+                    last.1 = level;
+                }
+                return is_stronger && !self.is_reported;
+            }
+        }
+        self.swings.push_back((signal, level));
+        if self.swings.len() > 4 {
+            self.swings.pop_front();
+        }
+        self.is_reported = false;
+        true
     }
 
     /// Computes or updates `append` through the native Rust kernel.
@@ -96,14 +129,8 @@ impl BreakOfStructureChangeOfCharacter {
             }
         }
 
-        let every_bar = self.structure_from == StructureFrom::Bars;
-        let point = self.swing.append(high, low);
-        if let Some(swing) = point.filter(|swing| every_bar || !swing.signal.is_nan()) {
-            self.swings.push_back((swing.signal, swing.level));
-            if self.swings.len() > 4 {
-                self.swings.pop_front();
-            }
-            if self.swings.len() == 4 {
+        if let Some(swing) = self.swing.append(high, low) {
+            if self.add_point(swing.signal, swing.level) && self.swings.len() == 4 {
                 // Stack copy instead of a per-event heap allocation.
                 let items = [
                     self.swings[0],
@@ -139,6 +166,7 @@ impl BreakOfStructureChangeOfCharacter {
                     };
                     level = items[1].1;
                     self.pending = Some((direction, level));
+                    self.is_reported = true;
                 }
             }
         }
@@ -166,6 +194,7 @@ impl BreakOfStructureChangeOfCharacter {
     pub fn reset(&mut self) {
         self.swing.reset();
         self.swings.clear();
+        self.is_reported = false;
         self.pending = None;
         self.trend = None;
         self.value = None;

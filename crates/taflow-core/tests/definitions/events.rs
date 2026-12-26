@@ -212,24 +212,44 @@ fn swing(case: &Swings, bar: usize) -> Option<(i64, i64)> {
     }
 }
 
-/// The structure that a bar completes: its direction and the level to break.
-fn structure(case: &Swings, bar: usize) -> Option<(i64, i64)> {
-    swing(case, bar)?;
-    let found: Vec<_> = (0..=bar).filter_map(|bar| swing(case, bar)).collect();
-    let &[(first, a), (second, b), (third, c), (fourth, d)] = found.last_chunk()?;
-    match (first, second, third, fourth) {
-        (-1, 1, -1, 1) if a < c && b < d => Some((1, b)),
-        (1, -1, 1, -1) if a > c && b > d => Some((-1, b)),
-        _ => None,
-    }
+/// The structure at the end of some swings: the number of its last run, its
+/// direction and the level to break.
+///
+/// Swings of one kind in a row are a run, and its strongest one is the point.
+fn structure(swings: &[(i64, i64)]) -> Option<(usize, i64, i64)> {
+    let runs: Vec<_> = swings.chunk_by(|one, next| one.0 == next.0).collect();
+    let strongest = |run: &&[(i64, i64)]| {
+        let levels = run.iter().map(|&(kind, level)| kind * level);
+        run[0].0 * levels.max().unwrap()
+    };
+    let points: Vec<i64> = runs.iter().map(strongest).collect();
+    let &[a, b, c, d] = points.last_chunk()?;
+    let direction = runs.last()?[0].0;
+    let goes_on = (c - a) * direction > 0 && (d - b) * direction > 0;
+    goes_on.then_some((runs.len(), direction, b))
 }
 
-/// R14: a structure is made of swings only, and is broken by the first later close
-/// beyond its level, unless a newer one is there before.
-fn takes_only_swings(case: &Swings) -> Result<(), String> {
+/// The structure that a bar completes, when no bar before has completed it.
+fn new_structure(swings: &[Option<(i64, i64)>], bar: usize) -> Option<(i64, i64)> {
+    swings[bar]?;
+    let until = |bar: usize| {
+        let found: Vec<_> = swings[..=bar].iter().copied().flatten().collect();
+        structure(&found)
+    };
+    let (run, direction, level) = until(bar)?;
+    let mut before = (0..bar).rev().filter_map(until);
+    let is_old = before.any(|(earlier, ..)| earlier == run);
+    (!is_old).then_some((direction, level))
+}
+
+/// R14: a structure is made of the strongest swing of each run, counts once, and is
+/// broken by the first later close beyond its level, unless a newer one is there
+/// before.
+fn takes_alternating_swings(case: &Swings) -> Result<(), String> {
     let mut state = BreakOfStructureChangeOfCharacter::new(case.length)
         .unwrap()
         .with_structure_from(StructureFrom::Swings);
+    let swings: Vec<_> = (0..case.bars.len()).map(|bar| swing(case, bar)).collect();
     let (mut waiting, mut trend) = (None, None);
     for (bar, &[high, low, close]) in case.bars.iter().enumerate() {
         let is_broken = |&(direction, level): &(i64, i64)| (close - level) * direction > 0;
@@ -237,7 +257,7 @@ fn takes_only_swings(case: &Swings) -> Result<(), String> {
         if let Some((direction, _)) = broken {
             (waiting, trend) = (None, Some(direction));
         }
-        let new = structure(case, bar);
+        let new = new_structure(&swings, bar);
         waiting = new.or(waiting);
         let turned = new.filter(|new| trend.is_some_and(|trend| trend != new.0));
 
@@ -306,6 +326,52 @@ fn taf08_r14_a_structure_is_made_of_swings() {
             };
             shorter(&case.bars).into_iter().map(with).collect()
         },
-        takes_only_swings,
+        takes_alternating_swings,
     );
+}
+
+/// One point for each run of swings, one event for each structure.
+#[test]
+fn taf08_r14_a_run_of_swings_is_one_point() {
+    // Highs of 120 and `second` without a low between them, a higher low, and highs
+    // of 140 and 150: the second of these completes the structure of the first again.
+    for (second, level) in [(130, 130.0), (120, 120.0), (115, 120.0)] {
+        // High, low and close.
+        let bars = [
+            [100, 90, 95],
+            [95, 70, 80],
+            [110, 80, 90],
+            [120, 85, 90],
+            [110, 86, 90],
+            [second, 87, 90],
+            [112, 80, 90],
+            [111, 75, 90],
+            [120, 85, 90],
+            [140, 88, 90],
+            [125, 89, 90],
+            [150, 90, 145],
+            [130, 89, 100],
+            [131, 88, 131],
+        ];
+        let mut state = BreakOfStructureChangeOfCharacter::new(1)
+            .unwrap()
+            .with_structure_from(StructureFrom::Swings);
+        let mut events = Vec::new();
+        for (bar, prices) in bars.into_iter().enumerate() {
+            let [high, low, close] = prices.map(f64::from);
+            let value = state.append(high, low, close);
+            if !value.bos.is_nan() {
+                events.push((bar, "structure", value.level));
+            }
+            if !value.broken.is_nan() {
+                events.push((bar, "broken", value.level));
+            }
+        }
+        // The close of 131 is above the level too, but that one is broken already.
+        assert_eq!(
+            events,
+            [(10, "structure", level), (11, "broken", level)],
+            "TAF08-R14: a second high of {second}"
+        );
+    }
 }
