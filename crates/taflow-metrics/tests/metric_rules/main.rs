@@ -608,8 +608,9 @@ fn are_close(pair: [Option<f64>; 2], least_error: f64) -> bool {
     }
 }
 
-/// The rule leaves out answers that turn on two equal numbers. This is what does
-/// hold there: a little beside them both answers are the same again.
+/// The rule leaves out answers that turn on two numbers which are equal from one
+/// input and a rounding apart from the other. This is what does hold there: a
+/// little beside them both answers are the same again.
 #[test]
 fn taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same() {
     for growth in [0.01, -0.01, 0.0003, 0.03, 0.25] {
@@ -676,10 +677,11 @@ fn taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same() {
         }
     }
     // Two equally deep drawdowns, a benchmark without growth, a primary side
-    // without growth where the benchmark falls, and no covariance: each number
-    // that makes them equal is off by a little.
+    // without growth where the benchmark falls, no covariance, and a lower
+    // quantile of zero, half way between two returns: each number that makes
+    // them equal is off by a little.
     type Beside = fn(f64) -> Series;
-    let equal_numbers: [(&str, Beside); 4] = [
+    let equal_numbers: [(&str, Beside); 5] = [
         ("ConditionalDrawdownAtRisk", |beside| {
             let returns = vec![0.3, -0.2, 0.3, -0.05 + beside, 0.1, -0.05, 0.3];
             Series(returns, vec![0.0; 7])
@@ -692,6 +694,11 @@ fn taf09_r7_a_little_beside_an_equal_number_the_answers_are_the_same() {
         }),
         ("TreynorRatio", |beside| {
             Series(vec![0.01, -0.01 + beside, 0.0], vec![-0.02, -0.02, 0.0])
+        }),
+        ("TailRatio", |beside| {
+            let mut returns = vec![0.01; 11];
+            returns[9] = -0.01 + beside;
+            Series(returns, vec![0.0; 11])
         }),
     ];
     let classes = equity_classes();
