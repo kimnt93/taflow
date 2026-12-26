@@ -32,10 +32,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
   - `CandleThreeStarsInSouth`: the second candle opens above the first close, and its low is between the first low and the first close: 100, before 0. With a lower low: 0, before 100.
   - `CandleThreeWhiteSoldiers`: the averages for near and far end before their candle: 100, before 0, or 0, before 100.
   - `IntradayMomentumIndex`: a window without any move gives NaN, before 50.
-  - `MoneyFlowIndex`: a window with a money flow below 1 gives 0, before 100 without any flow.
+  - `MoneyFlowIndex`: a window with a money flow below 1 gives 0.
+    - Without any flow it was 100 before.
+    - Prices 1, 2 and 1 with volumes 0, 0.1 and 0.1 and period 2 gave 66.7 before.
   - `MoneyFlowIndex` with prices or volumes below zero: a falling price is a negative flow. Prices -1, -2 and -3 with volume 10 and period 2 give 0, before 100.
   - `UltimateOscillator`: the order of the periods does not matter: periods of 4, 2 and 3 give 69.754, as 2, 3 and 4 do, before 69.492.
-  - `UltimateOscillator`: a window without a range gives 0, also when the sums keep a rounding error. A close of 0.1, 0.2, 0.4, 0.4 and 0.4 with periods of 2 gives 0, before 100.
+  - `UltimateOscillator`: a range counts as zero when it lies between -1e-14 and 1e-14. Before, every range of 0 or less did, and no other.
+    - Closes of 0.1, 0.2, 0.4, 0.4 and 0.4 with periods of 2 give 0, before 100.
+    - Closes of 95.5, 16.8, 41.5, 158, 158 and 158 with periods of 2 give 100, before 0: the sums keep an error of -1.4e-14.
+  - `UltimateOscillator`: the sums of the shorter periods start later, and all three are full at the first output. This shows in a still window, where only a rounding error is left.
+    - Closes of 9.1, 25.9 and six times 163.2 with periods of 2, 2 and 3 give 14.286, before 0.
   - `PlusDirectionalIndicator` and `MinusDirectionalIndicator` with period 1: a ratio of 0 to 1, such as 0.6, before 60.
   - `PlusDirectionalIndicator` and `MinusDirectionalIndicator` with any period: a true range below 1e-14 gives 0.
     A close that moves by 1 for 19 bars and then stands still for 600 ends at 0 with period 14, before 66.7.
