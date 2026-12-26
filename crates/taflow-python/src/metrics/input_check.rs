@@ -1,34 +1,45 @@
 //! Lets the metrics of a Python pipeline take an input together or not at all.
 
 use pyo3::{exceptions::PyValueError, types::PyList};
-use taflow_metrics::{InputCheck, MetricInputKind, MetricResult};
+use taflow_metrics::{InputCheck, InputGate, MetricInputKind, MetricResult};
 
 use super::*;
 use crate::conversion::AlignedArray1;
 
+/// What to do with a native state.
 #[derive(Clone, Copy)]
-enum Call<'a> {
-    /// Ask whether the values are taken. `kind` is `None` for `extend`.
-    Check {
-        kind: Option<MetricInputKind>,
-        values: &'a [f64],
-    },
+enum Call {
+    /// Copy what decides which input it takes.
+    Gate,
+    /// Ask whether it takes one value.
+    Check(f64),
     /// Feed one value.
     Append(f64),
 }
 
+enum Answer {
+    Gate(InputGate),
+    Value(MetricResult<()>),
+}
+
 /// Make the call on a native state. `None`: its class takes no such call.
-fn reach(state: &Bound<'_, PyAny>, call: Call<'_>) -> PyResult<Option<MetricResult<()>>> {
+///
+/// No other thread gets in during a call: it keeps the interpreter.
+fn reach(
+    state: &Bound<'_, PyAny>,
+    call: Call,
+    kind: Option<MetricInputKind>,
+) -> PyResult<Option<Answer>> {
     macro_rules! reach_the_class {
         ($($class:path),+ $(,)?) => {
             $(if state.is_exact_instance_of::<$class>() {
-                let metric = state.cast::<$class>()?;
+                // Refused while another thread feeds the state, also when it is
+                // only asked: a state that takes a value can then be fed too.
+                let inner = &mut state.cast::<$class>()?.try_borrow_mut()?.inner;
                 return Ok(Some(match call {
-                    Call::Check { kind, values } => {
-                        let inner = &metric.try_borrow()?.inner;
-                        state.py().detach(|| inner.check_input(kind, values))
-                    }
-                    Call::Append(value) => metric.try_borrow_mut()?.inner.append(value).map(|_| ()),
+                    Call::Gate => Answer::Gate(inner.gate()),
+                    Call::Check(value) => Answer::Value(inner.check_value(value)),
+                    Call::Append(value) => Answer::Value(inner.append(value).map(|_| ())),
                 }));
             })+
         };
@@ -65,10 +76,8 @@ fn reach(state: &Bound<'_, PyAny>, call: Call<'_>) -> PyResult<Option<MetricResu
     );
     // The other metrics of one series take returns, and their P&L has no
     // initial capital.
-    if let Call::Check { kind, .. } = call {
-        if !matches!(kind, None | Some(MetricInputKind::Returns)) {
-            return Ok(None);
-        }
+    if !matches!(kind, None | Some(MetricInputKind::Returns)) {
+        return Ok(None);
     }
     reach_the_class!(
         average_loss::AverageLoss,
@@ -87,27 +96,11 @@ fn reach(state: &Bound<'_, PyAny>, call: Call<'_>) -> PyResult<Option<MetricResu
     Ok(None)
 }
 
-/// Ask the states in their order, and raise the error of the first refusal.
-///
-/// Returns the place of the first state whose class takes no such call.
-fn check_all(
-    states: &Bound<'_, PyList>,
-    kind: Option<MetricInputKind>,
-    values: &[f64],
-) -> PyResult<Option<usize>> {
-    let mut seen = Vec::with_capacity(states.len());
-    for (place, state) in states.iter().enumerate() {
-        // A metric that was added twice is fed twice, so it is asked about both.
-        seen.push(state.as_ptr());
-        let turn = seen.iter().filter(|&&one| one == state.as_ptr()).count();
-        let repeated = (turn > 1).then(|| values.repeat(turn));
-        let values = repeated.as_deref().unwrap_or(values);
-        match reach(&state, Call::Check { kind, values })? {
-            Some(answer) => answer.map_err(value_error)?,
-            None => return Ok(Some(place)),
-        }
-    }
-    Ok(None)
+/// How often a state came up to its place. A metric that was added twice is
+/// fed twice, so it is asked about both turns.
+fn turn(seen: &mut Vec<*mut pyo3::ffi::PyObject>, state: &Bound<'_, PyAny>) -> usize {
+    seen.push(state.as_ptr());
+    seen.iter().filter(|&&one| one == state.as_ptr()).count()
 }
 
 fn value_error(error: impl ToString) -> PyErr {
@@ -134,20 +127,58 @@ pub(super) fn check_metric_input(
         ("from_pnl", Some(initial_capital)) => Some(MetricInputKind::PeriodPnl { initial_capital }),
         _ => return Err(value_error("a pipeline has no such input")),
     };
-    check_all(states, kind, values.as_slice()?)
+    let values = values.as_slice()?;
+    let mut seen = Vec::with_capacity(states.len());
+    let mut gates = Vec::with_capacity(states.len());
+    let mut turns = Vec::with_capacity(states.len());
+    let mut unasked = None;
+    for (place, state) in states.iter().enumerate() {
+        let Some(Answer::Gate(gate)) = reach(&state, Call::Gate, kind)? else {
+            unasked = Some(place);
+            break;
+        };
+        gates.push(gate);
+        turns.push(turn(&mut seen, &state));
+    }
+    // The gates are copies, so another thread can use the states meanwhile.
+    states
+        .py()
+        .detach(|| {
+            if turns.iter().all(|&turn| turn == 1) {
+                return InputGate::check_all(gates, kind, values);
+            }
+            gates
+                .iter()
+                .zip(turns)
+                .try_for_each(|(gate, turn)| gate.check(kind, &values.repeat(turn)))
+        })
+        .map_err(value_error)?;
+    Ok(unasked)
 }
 
 /// Feed one value to native metric states, all of them or none.
 ///
-/// Returns false, and feeds none, when one of them is no such state.
+/// Returns false, and feeds none, when one of them is no such state. No other
+/// thread gets in between the first question and the last state that is fed.
 #[pyfunction]
 pub(super) fn append_metric_observation(states: &Bound<'_, PyList>, value: f64) -> PyResult<bool> {
-    if check_all(states, None, &[value])?.is_some() {
-        return Ok(false);
+    let mut seen = Vec::with_capacity(states.len());
+    for state in states {
+        let answer = match turn(&mut seen, &state) {
+            1 => reach(&state, Call::Check(value), None)?,
+            turn => reach(&state, Call::Gate, None)?.map(|answer| match answer {
+                Answer::Gate(gate) => Answer::Value(gate.check(None, &vec![value; turn])),
+                other => other,
+            }),
+        };
+        match answer {
+            Some(Answer::Value(taken)) => taken.map_err(value_error)?,
+            _ => return Ok(false),
+        }
     }
     for state in states {
-        if let Some(answer) = reach(&state, Call::Append(value))? {
-            answer.map_err(value_error)?;
+        if let Some(Answer::Value(taken)) = reach(&state, Call::Append(value), None)? {
+            taken.map_err(value_error)?;
         }
     }
     Ok(true)

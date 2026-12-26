@@ -11,8 +11,12 @@ from __future__ import annotations
 import copy
 import inspect
 import itertools
+import pickle
 import struct
-from collections.abc import Callable
+import sys
+import time
+from collections.abc import Callable, Iterator
+from threading import Thread
 from typing import Any
 
 import numpy as np
@@ -519,6 +523,81 @@ def test_a_subclass_is_a_metric_that_a_user_wrote() -> None:
     pipeline.from_returns([-50.0, 2.0, 3.0])
     expected = SharpeRatio().from_returns([-0.5, 0.02, 0.03]).compute()
     assert pipeline.compute() == {"0": expected}
+
+
+def run_side_by_side(calls: list[Callable[[], Any]]) -> list[Exception]:
+    """Make each call in a thread of its own, and return what they raised."""
+    raised: list[Exception] = []
+
+    def run(one: Callable[[], Any]) -> None:
+        try:
+            one()
+        except Exception as error:  # noqa: BLE001, a thread would only print it
+            raised.append(error)
+
+    threads = [Thread(target=run, args=(one,)) for one in calls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return raised
+
+
+@pytest.fixture
+def threads_take_short_turns() -> Iterator[None]:
+    before = sys.getswitchinterval()
+    sys.setswitchinterval(1e-5)
+    yield
+    sys.setswitchinterval(before)
+
+
+@pytest.mark.parametrize("kind", ["own", "inside", "written"])
+@pytest.mark.usefixtures("threads_take_short_turns")
+def test_several_threads_append_to_one_pipeline(kind: str) -> None:
+    metrics = [SharpeRatio(), AverageDrawdown(), TotalReturn()]
+    added = list(metrics)
+    if kind == "inside":
+        added[1] = pipeline_of(metrics[1:2])
+    if kind == "written":
+        added.insert(1, Written())
+    pipeline = pipeline_of(added).from_returns([0.01, -0.02])
+
+    def append_many() -> None:
+        for _ in range(1_500):
+            pipeline.append(0.001)
+
+    assert run_side_by_side([append_many] * 4) == []
+    assert [len(metric) for metric in added] == [6_002] * len(added)
+
+
+def test_no_thread_gets_in_between_the_question_and_the_last_metric() -> None:
+    class Slow(Written):
+        """Lets the later calls overtake the earlier ones, if they can."""
+
+        def append(self, value: float) -> Any:
+            time.sleep({-600.0: 0.1, 1_000.0: 0.4, -1_000.0: 0.2}[value])
+            return super().append(value)
+
+    metrics = [SharpeRatio(), Slow(), TotalReturn()]
+    pipeline = pipeline_of(metrics).from_pnl([0.0], CAPITAL)
+
+    def append_after(wait: float, value: float) -> Callable[[], Any]:
+        return lambda: (time.sleep(wait), pipeline.append(value))
+
+    # The third fits a capital of 1400, as the first metric has it, and one of
+    # 1000, as the last one still has it, but not the 400 between these.
+    raised = run_side_by_side(
+        [append_after(0.0, -600.0), append_after(0.03, 1_000.0), append_after(0.06, -1_000.0)]
+    )
+    taken = 4 - len(raised)
+    assert [len(metric) for metric in metrics] == [taken] * 3
+
+
+def test_a_pipeline_with_a_lock_can_be_copied() -> None:
+    pipeline = pipeline_of([Written()]).from_returns(RETURNS)
+    for copied in (copy.deepcopy(pipeline), pickle.loads(pickle.dumps(pipeline))):
+        assert len(copied.append(0.5)) == len(RETURNS) + 1
+    assert len(pipeline) == len(RETURNS)
 
 
 def test_an_empty_pipeline_takes_anything() -> None:

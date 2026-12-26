@@ -23,28 +23,33 @@ impl MaximumDrawdownDuration {
     /// Append one chronological observation and return the longest episode length.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<usize>> {
         if let Some(simple_return) = self.input.append(value)? {
-            self.drawdown.append(simple_return)?;
-            let underwater = self
-                .drawdown
-                .current_drawdown()
-                .is_some_and(|drawdown| drawdown < 0.0);
-            if underwater {
-                self.underwater_observations += 1;
-                self.maximum_duration = self.maximum_duration.max(self.underwater_observations + 1);
-            } else if self.underwater_observations != 0 {
-                self.maximum_duration = self.maximum_duration.max(self.underwater_observations + 1);
-                self.underwater_observations = 0;
-            }
+            self.observe(simple_return)?;
         }
         Ok(self.value())
     }
 
+    fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
+        self.drawdown.append(simple_return)?;
+        let underwater = self
+            .drawdown
+            .current_drawdown()
+            .is_some_and(|drawdown| drawdown < 0.0);
+        if underwater {
+            self.underwater_observations += 1;
+            self.maximum_duration = self.maximum_duration.max(self.underwater_observations + 1);
+        } else if self.underwater_observations != 0 {
+            self.maximum_duration = self.maximum_duration.max(self.underwater_observations + 1);
+            self.underwater_observations = 0;
+        }
+        Ok(())
+    }
+
     /// Append a chronological slice through the same state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<usize>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.feed(values, |simple_return| self.observe(simple_return))?;
+        self.input = input;
         Ok(self.value())
     }
 

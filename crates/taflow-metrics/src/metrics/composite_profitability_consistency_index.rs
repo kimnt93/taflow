@@ -23,10 +23,10 @@ impl CompositeProfitabilityConsistencyIndex {
     }
     /// Append observations through the same state.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
-        for &value in values {
-            self.append(value)?;
-        }
+        self.input.feed(values, |observation| {
+            self.gains.append(observation);
+            Ok(())
+        })?;
         Ok(self.value())
     }
     /// Return profit factor times decisive win rate times payoff ratio.

@@ -1,7 +1,7 @@
 use std::any::Any;
 
 use crate::{
-    input::InputCheck,
+    input::{InputCheck, InputGate},
     metrics::{
         AnnualizedReturn, AnnualizedVolatility, AverageDrawdown, CalmarRatio,
         ConditionalDrawdownAtRisk, DeflatedSharpeRatio, DownsideDeviation, EntropicValueAtRisk,
@@ -178,6 +178,10 @@ struct NamedMetric {
 pub struct MetricPipeline {
     metrics: Vec<NamedMetric>,
     input_kind: Option<MetricPipelineInputKind>,
+    /// Whether all metrics of this crate take the same input. They stay so, as
+    /// only the pipeline can feed them.
+    in_step: bool,
+    has_foreign: bool,
 }
 
 impl Default for MetricPipeline {
@@ -192,6 +196,8 @@ impl MetricPipeline {
         Self {
             metrics: Vec::new(),
             input_kind: None,
+            in_step: false,
+            has_foreign: false,
         }
     }
 
@@ -215,10 +221,9 @@ impl MetricPipeline {
                 reason: "metric name must be non-empty and unique",
             });
         }
-        self.metrics.push(NamedMetric {
-            name,
-            metric: own(metric),
-        });
+        let metric = own(metric);
+        self.has_foreign |= matches!(metric, Metric::Foreign(_));
+        self.metrics.push(NamedMetric { name, metric });
         Ok(self)
     }
 
@@ -264,17 +269,21 @@ impl MetricPipeline {
             MetricPipelineInputKind::PeriodPnl => metric.from_pnl(values, initial_capital),
         })?;
         self.input_kind = Some(input_kind);
+        self.in_step = InputGate::all_take_the_same(self.checked().map(|metric| metric.gate()));
         Ok(self)
+    }
+
+    /// The metrics that can be asked before they are fed.
+    fn checked(&self) -> impl Iterator<Item = &dyn CheckedMetric> {
+        self.metrics.iter().filter_map(|entry| match &entry.metric {
+            Metric::Checked(metric) => Some(metric.as_ref()),
+            Metric::Foreign(_) => None,
+        })
     }
 
     /// Return the error of the first metric of this crate that would refuse.
     fn check_input(&self, kind: Option<MetricInputKind>, values: &[f64]) -> MetricResult<()> {
-        self.metrics
-            .iter()
-            .try_for_each(|entry| match &entry.metric {
-                Metric::Checked(metric) => metric.check_input(kind, values),
-                Metric::Foreign(_) => Ok(()),
-            })
+        InputGate::check_all(self.checked().map(|metric| metric.gate()), kind, values)
     }
 
     /// Feed every metric. Those that a user wrote come first: only they can
@@ -284,6 +293,9 @@ impl MetricPipeline {
         mut take: impl FnMut(&mut dyn PipelineMetric) -> MetricResult<()>,
     ) -> MetricResult<()> {
         for foreign in [true, false] {
+            if foreign && !self.has_foreign {
+                continue;
+            }
             for entry in &mut self.metrics {
                 if matches!(entry.metric, Metric::Foreign(_)) == foreign {
                     take(entry.metric.get_mut())?;
@@ -326,7 +338,16 @@ impl MetricPipeline {
                 reason: "call a semantic from_* method before append or extend",
             });
         }
-        self.check_input(None, &[value])?;
+        // In step, the first metric answers for all. When it is also the first
+        // one fed, its own refusal comes before any metric has changed.
+        let asked = match (self.in_step, self.has_foreign) {
+            (false, _) => self.metrics.len(),
+            (true, true) => 1,
+            (true, false) => 0,
+        };
+        self.checked()
+            .take(asked)
+            .try_for_each(|metric| metric.check_value(value))?;
         self.feed(|metric| metric.append(value))?;
         Ok(self)
     }

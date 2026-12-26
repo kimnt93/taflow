@@ -173,8 +173,8 @@
     {
       "id": "TAF09-F2",
       "file": "../../src/metrics/kelly_criterion.rs",
-      "find": "        self.input.check(values)?;\n",
-      "replace": "",
+      "find": "        self.input.feed(values, |observation| {\n            self.observations.append(observation);\n            Ok(())\n        })?;\n",
+      "replace": "        for &value in values {\n            self.append(value)?;\n        }\n",
       "noticed_by": [
         "TAF09-R1"
       ]
@@ -228,8 +228,8 @@
     {
       "id": "TAF09-F8",
       "file": "../../src/input/metric_input_state.rs",
-      "find": "(value.is_nan() & omits_nan)",
-      "replace": "value.is_nan()",
+      "find": "if self.nan_policy == NanPolicy::Omit {\n            let outside",
+      "replace": "if self.bound {\n            let outside",
       "noticed_by": [
         "TAF09-R3"
       ]
@@ -278,6 +278,24 @@
       "replace": "1.0e-12 * (wrong",
       "noticed_by": [
         "TAF09-R8"
+      ]
+    },
+    {
+      "id": "TAF09-F14",
+      "file": "../../src/metric_pipeline.rs",
+      "find": "(false, _) => self.metrics.len(),",
+      "replace": "(false, _) => 1,",
+      "noticed_by": [
+        "TAF09-R2"
+      ]
+    },
+    {
+      "id": "TAF09-F15",
+      "file": "../../src/input/input_check.rs",
+      "find": "last.takes_the_same(&gate)",
+      "replace": "last.takes_the_same(&gate) | true",
+      "noticed_by": [
+        "TAF09-R2"
       ]
     }
   ]

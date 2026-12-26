@@ -36,10 +36,7 @@ impl ConditionalDrawdownAtRisk {
         })
     }
 
-    fn ingest(&mut self, value: f64) -> MetricResult<()> {
-        let Some(simple_return) = self.input.append(value)? else {
-            return Ok(());
-        };
+    fn observe(&mut self, simple_return: f64) -> MetricResult<()> {
         self.drawdown.append(simple_return)?;
         let drawdown = self
             .drawdown
@@ -67,18 +64,20 @@ impl ConditionalDrawdownAtRisk {
 
     /// Append one chronological observation and return the current positive CDaR.
     pub fn append(&mut self, value: f64) -> MetricResult<Option<f64>> {
-        self.ingest(value)?;
+        if let Some(simple_return) = self.input.append(value)? {
+            self.observe(simple_return)?;
+        }
         Ok(self.value())
     }
 
     /// Append a chronological slice and sort the episode distribution at most once.
     pub fn extend(&mut self, values: &[f64]) -> MetricResult<Option<f64>> {
-        self.input.check(values)?;
         self.completed_troughs.reserve(values.len());
         self.sorted_troughs.reserve(values.len().saturating_add(1));
-        for &value in values {
-            self.ingest(value)?;
-        }
+        // The converter has a fixed size, so working on a copy is cheap.
+        let mut input = self.input.clone();
+        input.feed(values, |simple_return| self.observe(simple_return))?;
+        self.input = input;
         Ok(self.value())
     }
 

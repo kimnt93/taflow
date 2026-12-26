@@ -110,6 +110,24 @@ fn taf09_r2_a_pipeline_takes_an_input_whole_or_not_at_all() {
     });
 }
 
+/// Each input with a missing value is refused, not taken without it.
+fn refuses_what_is_missing(
+    make: impl Fn() -> Box<dyn Subject>,
+    calls: &[Call],
+) -> Result<(), String> {
+    let mut subject = make();
+    for (number, call) in calls.iter().enumerate() {
+        let is_missing = match call {
+            Call::Select(_, rows) | Call::Extend(rows) => rows.iter().any(|row| row[0].is_nan()),
+            _ => false,
+        };
+        if feed(&mut *subject, call).is_ok() && is_missing {
+            return Err(format!("call {number} with a missing value was taken"));
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn taf09_r3_a_missing_value_with_raise_changes_nothing() {
     let missing = |calls: &[Call]| {
@@ -125,16 +143,17 @@ fn taf09_r3_a_missing_value_with_raise_changes_nothing() {
         calls
     };
     every_metric("TAF09-R3", |case| {
-        is_its_twin(
-            || (case.class.make)(NanPolicy::Raise),
-            &missing(&case.calls),
-        )
+        let make = || (case.class.make)(NanPolicy::Raise);
+        let calls = missing(&case.calls);
+        is_its_twin(make, &calls).and_then(|()| refuses_what_is_missing(make, &calls))
     });
     every_pipeline("TAF09-R3", |(members, calls)| {
         // The last one forbids what the others may omit.
         let mut members = members.clone();
         members.push((0, NanPolicy::Raise, None));
-        is_its_twin(|| Box::new(pipeline(&members)), &missing(calls))
+        let make = || Box::new(pipeline(&members)) as Box<dyn Subject>;
+        let calls = missing(calls);
+        is_its_twin(make, &calls).and_then(|()| refuses_what_is_missing(make, &calls))
     });
 }
 
