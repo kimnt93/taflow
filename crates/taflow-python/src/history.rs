@@ -78,10 +78,12 @@ impl<T: Copy> History<T> {
 
     #[inline]
     pub(crate) fn push(&mut self, output: T) {
+        // One branch, so that the usual push has no second check for a full Vec.
         if self.stored.len() == self.stored.capacity() {
-            self.make_room(1);
+            self.push_full(output);
+        } else {
+            self.stored.push(output);
         }
-        self.stored.push(output);
     }
 
     /// Push the outputs of one bar.
@@ -118,6 +120,13 @@ impl<T: Copy> History<T> {
     pub(crate) fn clear(&mut self) {
         self.stored.clear();
         self.dropped = 0;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn push_full(&mut self, output: T) {
+        self.make_room(1);
+        self.stored.push(output);
     }
 
     /// Drop the oldest outputs or take more memory, so that `count` more fit.
