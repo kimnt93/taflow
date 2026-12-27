@@ -424,7 +424,7 @@
     {
       "id": "TAF17-F15",
       "file": "../../src/indicators/garman_klass_yang_zhang.rs",
-      "find": "        self.zeros = 0;\n",
+      "find": "        self.mean.reset();\n",
       "replace": "",
       "noticed_by": ["TAF17-R7"]
     }
