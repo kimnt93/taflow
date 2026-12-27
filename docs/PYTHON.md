@@ -6,8 +6,32 @@ state, arithmetic, output history, and scalar continuation.
 
 ## Install
 
-Python 3.10 or newer and a Rust toolchain, 1.87 or newer, are required while
-prebuilt wheels are not yet published:
+Python 3.10 or newer is required. From version 0.2.0 on, the
+[release on GitHub](https://github.com/kimnt93/taflow/releases) has a wheel for each
+of these systems. One file serves every Python version, and it needs no Rust. Take the
+line of your system:
+
+```bash
+# Linux on x86-64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+# Linux on ARM64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-manylinux_2_28_aarch64.whl"
+# Alpine and other Linux with musl on x86-64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-musllinux_1_2_x86_64.whl"
+# macOS on Apple silicon
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-macosx_11_0_arm64.whl"
+# macOS on Intel
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-macosx_10_12_x86_64.whl"
+# Windows on x86-64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-win_amd64.whl"
+```
+
+The Linux wheels need glibc 2.28 or later, or musl 1.2 or later. The macOS wheels need
+macOS 11 or later on Apple silicon and 10.12 or later on Intel. `pip` refuses the wheel
+of another system. The page of the release shows the SHA-256 of each file.
+
+Every other system builds the package, and so does the newest state of `main`. That
+needs a Rust toolchain, 1.87 or newer:
 
 ```bash
 pip install "git+https://github.com/kimnt93/taflow"
@@ -15,9 +39,10 @@ pip install "git+https://github.com/kimnt93/taflow"
 
 From a checkout, `make install` builds a release wheel and installs that file,
 while `make dev` installs an editable debug build. NumPy is required. Polars and
-Arrow adapters are optional:
+Arrow adapters are optional. Put `taflow[adapters] @` before the address:
 
 ```bash
+pip install "taflow[adapters] @ https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl"
 pip install "taflow[adapters] @ git+https://github.com/kimnt93/taflow"
 ```
 

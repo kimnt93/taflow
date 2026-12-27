@@ -31,6 +31,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
   - Linux with musl 1.2 or later, on x86-64;
   - macOS 11 or later on Apple silicon, and macOS 10.12 or later on Intel;
   - Windows on x86-64.
+- The wheels, the source package and both crates are files of the [release on GitHub](https://github.com/kimnt93/taflow/releases). Install a wheel by its address: [the Python guide](docs/PYTHON.md#install) has the command for each system ([#33](https://github.com/kimnt93/taflow/issues/33)).
 - Type checkers read the annotations of the Python package: it carries `py.typed` ([#31](https://github.com/kimnt93/taflow/issues/31)).
 - The wheel, the source package and the two crates carry the licence and the README ([#31](https://github.com/kimnt93/taflow/issues/31)).
 
