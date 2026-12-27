@@ -1,4 +1,4 @@
-//! R16: the new definitions in one slice, in chunks, bar by bar and after a reset.
+//! R16 and TAF17-R7: the new definitions, and the classes that TAF-17 repairs, in one slice, in chunks, bar by bar and after a reset.
 
 use super::cases::{shorter, walk};
 use super::draw::rule;
@@ -68,6 +68,25 @@ ratio!(RollingCalmar, |state, bar| state.append(bar[3]));
 ratio!(RollingRecoveryFactor, |state, bar| state.append(bar[3]));
 ratio!(RollingVarianceRatio, |state, bar| state
     .append(bar[3], bar[0]));
+ratio!(ProjectionBands, |state, bar| state.append(bar[3]));
+ratio!(FractalDimension, |state, bar| state.append(bar[3]));
+ratio!(HighestSince, |state, bar| state
+    .append(bar[3] > bar[0] + 1.0, bar[1]));
+ratio!(LowestSince, |state, bar| state
+    .append(bar[3] > bar[0] + 1.0, bar[2]));
+ratio!(RollSpread, |state, bar| state.append(bar[3]));
+ratio!(HedgeRatio, |state, bar| state.append(bar[3], bar[4]));
+ratio!(SpreadZScore, |state, bar| state.append(bar[3], bar[4]));
+ratio!(RollingCoefficientOfDetermination, |state, bar| state
+    .append(bar[3], bar[4]));
+ratio!(OrnsteinUhlenbeckHalfLife, |state, bar| state.append(bar[4]));
+ratio!(GarmanKlassYangZhang, |state, bar| state
+    .append(bar[0], bar[1], bar[2], bar[3]));
+subject!(
+    OrderBlock,
+    |state, bar| state.append(bar[1], bar[2], bar[3], bar[4]),
+    [ob, top, bottom, ob_volume, mitigated]
+);
 subject!(
     FairValueGap,
     |state, bar| state.append(bar[0], bar[1], bar[2], bar[3]).unwrap(),
@@ -107,6 +126,30 @@ const SUBJECTS: [Make; 7] = [
         Box::new(state.with_structure_from(StructureFrom::Swings))
     },
     |a, b| Box::new(SessionVolumeLevels::with_bin_size(a as f64 / 10.0, b as f64 / 5.0).unwrap()),
+];
+
+/// The classes of TAF-17: the new definitions, then the repaired ones.
+const PUBLISHED: [Make; 11] = [
+    |a, _| {
+        let state = ProjectionBands::new(a).unwrap();
+        Box::new(state.with_center(ProjectionCenter::Bands))
+    },
+    |a, b| {
+        let state = OrderBlock::new(a, b.min(2), b, 2.0).unwrap();
+        Box::new(state.with_extent(OrderBlockExtent::Candle))
+    },
+    |a, _| {
+        let state = FractalDimension::new(a + 3).unwrap();
+        Box::new(state.with_rescaled_range_of(RescaledRangeOf::Returns))
+    },
+    |_, _| Box::new(HighestSince::new().with_before_first(ExtremeBeforeFirst::Nan)),
+    |_, _| Box::new(LowestSince::new().with_before_first(ExtremeBeforeFirst::Nan)),
+    |a, _| Box::new(RollSpread::new(a).unwrap()),
+    |a, _| Box::new(HedgeRatio::new(a).unwrap()),
+    |a, _| Box::new(SpreadZScore::new(a).unwrap()),
+    |a, _| Box::new(RollingCoefficientOfDetermination::new(a).unwrap()),
+    |a, _| Box::new(OrnsteinUhlenbeckHalfLife::new(a).unwrap()),
+    |a, _| Box::new(GarmanKlassYangZhang::new(a).unwrap()),
 ];
 
 #[derive(Debug, Clone)]
@@ -167,9 +210,10 @@ fn slices_are_the_same(case: &Case, wanted: &[Row]) -> Result<(), String> {
     Ok(())
 }
 
-fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
+/// The rows of a new state, when every other way gives them too.
+fn is_the_same_on_every_way(subjects: &[Make], case: &Case) -> Result<Vec<Row>, String> {
     let [a, b] = case.sizes;
-    let new = || SUBJECTS[case.subject](a, b);
+    let new = || subjects[case.subject](a, b);
     let mut state = new();
     let wanted = append_all(&mut *state, &case.bars)?;
     state.reset();
@@ -187,16 +231,30 @@ fn is_the_same_on_every_way(case: &Case) -> Result<(), String> {
     if append_all(&mut *state, &case.bars)? != wanted {
         return Err("another history after other bars and a reset".into());
     }
-    if case.subject == SUBJECTS.len() - 1 {
-        slices_are_the_same(case, &wanted)?;
-    }
-    Ok(())
+    Ok(wanted)
 }
 
 #[test]
 fn taf08_r16_every_way_gives_the_same_bits() {
+    every_way("TAF08-R16", &SUBJECTS, |case| {
+        let rows = is_the_same_on_every_way(&SUBJECTS, case)?;
+        if case.subject == SUBJECTS.len() - 1 {
+            slices_are_the_same(case, &rows)?;
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn taf17_r7_every_way_gives_the_same_bits() {
+    every_way("TAF17-R7", &PUBLISHED, |case| {
+        is_the_same_on_every_way(&PUBLISHED, case).map(|_| ())
+    });
+}
+
+fn every_way(id: &str, subjects: &[Make], keeps: impl Fn(&Case) -> Result<(), String>) {
     rule(
-        "TAF08-R16",
+        id,
         |draw, number| {
             let count = draw.within(0, 50);
             let mut bars: Vec<Bar> = walk(draw, count, 5)
@@ -216,7 +274,7 @@ fn taf08_r16_every_way_gives_the_same_bits() {
                 }
             }
             Case {
-                subject: number % SUBJECTS.len(),
+                subject: number % subjects.len(),
                 sizes: [draw.within(1, 6), draw.within(1, 5)],
                 chunks: (0..draw.within(0, 5)).map(|_| draw.within(0, 20)).collect(),
                 bars,
@@ -236,6 +294,6 @@ fn taf08_r16_every_way_gives_the_same_bits() {
                 .chain(shorter(&case.chunks).into_iter().map(with_chunks))
                 .collect()
         },
-        is_the_same_on_every_way,
+        keeps,
     );
 }
