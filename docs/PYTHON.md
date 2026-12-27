@@ -178,7 +178,17 @@ Histories stay aligned with input bars. Undefined warm-up positions are
 `numpy.nan`; the scalar `value` property is `None` until the state is warm.
 `append` remains fluent and returns the adapter. `compute` reads the native
 output cache and does not replay earlier bars. That cache keeps every output until
-`reset`: see [memory](STREAMING.md#memory).
+`reset`, or the newest N with `keep_history=N`:
+
+```python
+live = SimpleMovingAverage(timeperiod=3, keep_history=2)
+live.extend([1.0, 2.0, 3.0, 4.0, 5.0])
+live.compute()      # array([3., 4.])
+len(live)           # 5: it counts all bars
+```
+
+Every indicator takes this keyword: see [how it
+works](STREAMING.md#keep-only-the-newest-outputs) and [memory](STREAMING.md#memory).
 
 Bulk ingestion, repeated chunks, and scalar replay produce bitwise-identical
 histories and leave identical continuation state. After `reset`, replaying the

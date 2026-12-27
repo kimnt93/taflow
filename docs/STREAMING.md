@@ -122,6 +122,9 @@ for tick in live_feed():                  # then one bar at a time, forever
         ...
 ```
 
+The object keeps every output for `compute()`. For a feed that never ends, tell it
+[how many to keep](#keep-only-the-newest-outputs).
+
 This is safe because of **chunk invariance**: the state after `extend(history)`
 is bit-for-bit what it would be after appending each of those bars
 individually. Splitting the input differently never changes a result:
@@ -155,6 +158,8 @@ ema.append(float(close[-1]))
 series = ema.compute()            # every value so far, including this bar
 ```
 
+With [`keep_history`](#keep-only-the-newest-outputs) the copy has a fixed size.
+
 The returned array is a snapshot; mutating it does not affect the indicator.
 If you only need the latest number, `value` avoids the copy entirely.
 
@@ -168,6 +173,32 @@ for symbol, bars in feeds.items():
     ema.extend(bars)
     results[symbol] = ema.compute()
 ```
+
+### Keep only the newest outputs
+
+`keep_history=N` keeps the newest N outputs, so the memory of a live object stops
+growing:
+
+```python
+live = ExponentialMovingAverage(timeperiod=20, keep_history=100)
+live.extend(close)
+
+full = ExponentialMovingAverage(timeperiod=20).extend(close)
+assert np.array_equal(live.compute(), full.compute()[-100:])
+assert live.value == full.value
+assert len(live) == len(close)    # all bars, not only those with a stored output
+```
+
+- `compute()` gives the newest N outputs, or all of them while there are fewer bars.
+  They are bit for bit those of an object without a limit, and so is `value`.
+- `len()` counts all bars since the start or the last `reset()`.
+- `reset()` keeps the limit and starts the count again.
+- N is a whole number from 1 up, also one of NumPy. Zero, a negative number, `True`,
+  `2.0` or a text raises a `ValueError`. A large N takes no memory in advance.
+- Without the keyword, or with `None`, every output stays until `reset()`.
+
+Every indicator of the [reference](INDICATORS.md) takes the keyword. `ActiveZoneList`,
+the metrics and the pipelines do not, because they store no outputs.
 
 ## Cost
 
@@ -251,8 +282,16 @@ such as the score of a candle:
 | `VolumeByTimeProfile` with 24 `buckets` | 192 | 192 MB |
 
 The buffer of an output grows by doubling, so it can have room for up to twice that.
-To bound the memory of a feed that never ends, call `reset()` between sessions, or
-start a new object and `extend` it with the last bars.
+
+With [`keep_history=N`](#keep-only-the-newest-outputs) the buffer holds at most 2 N
+outputs, or N + 64 for an N below 64, however long the feed is. The oldest outputs
+leave in blocks, so the time of a bar does not depend on N. During one `extend` the
+buffer also holds the outputs of all its bars, and gives that memory back at the end:
+for a long backfill, pass the series in parts to stay small.
+
+The limit is for the outputs. These also grow, with or without it: the [zone
+lists](#zone-lists), the working arrays below, and the metrics that [keep every
+observation](METRIC_PIPELINE.md#performance-model).
 
 Three classes also keep working arrays, as long as the longest series that one
 `extend` was given: `StochasticRelativeStrengthIndex` one, `MoneyFlowIndex` and

@@ -24,6 +24,9 @@ len(ind)                                         # bars consumed
 ind.reset()                                      # clear state and history in place
 ```
 
+With `keep_history=N` a class keeps only its newest N outputs, so its memory stops
+growing: see [Streaming](STREAMING.md#keep-only-the-newest-outputs).
+
 An output is an array with one number for each bar. Multi-output indicators return a
 tuple. `DayOfWeekReturnProfile`, `IntradayVolatilityProfile`,
 `TimeOfDayReturnProfile` and `VolumeByTimeProfile` give a row of numbers for each

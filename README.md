@@ -41,6 +41,8 @@ or another C library.
 - Persistent Rust state with O(1) scalar updates where the formula permits it.
   [Streaming](https://github.com/kimnt93/taflow/blob/main/docs/STREAMING.md#cost) names the classes whose time or memory grows,
   and with what.
+- Bounded memory on a live feed: `keep_history=N` keeps the newest N outputs of a
+  Python indicator.
 - Optimized bulk kernels that leave the same state as chronological scalar
   replay.
 - Bitwise chunk invariance across cold bulk, chunked continuation, scalar

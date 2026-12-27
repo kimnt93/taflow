@@ -37,6 +37,9 @@ worse: they stored one Python tuple per bar and transposed with `zip(*)` on
 every `compute()`. Now every class keeps a `Vec` per output in Rust and
 `compute()` is one copy of each. This removed a 3–12× overhead on ~55 classes;
 SMA's end-to-end API time went from 10.6× its own kernel time to about 1.1×.
+With [`keep_history=N`](STREAMING.md#keep-only-the-newest-outputs) a cache drops its
+oldest outputs in blocks of at least N. An output is moved less than once on average,
+so the time of a bar does not depend on N.
 
 **Bulk slice kernels.** Many classes have a real slice kernel, so `extend` does not
 loop per bar through `Option<f64>`; the others step bar by bar in Rust. A kernel has a
