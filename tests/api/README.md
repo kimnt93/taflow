@@ -12,6 +12,7 @@ changes. `250740e` is the commit of that version.
 | `intended_outputs.npz` | the outputs of those classes after the change; it exists once a class is listed |
 | `usage_0_1/` | the examples of the README and the documents of 0.1.2 |
 | `pipeline_rules/logic.json` | the rules of a `Pipeline` bar, and a planted fault for each; `tests/test_pipeline.py` holds their tests |
+| `history_rules/logic.json` | the rules of `keep_history`, and a planted fault for each; `tests/test_keep_history.py` holds their tests |
 
 Every class runs with its default parameters, except two: `FracDiff` has a
 default window longer than the series, and `BreakOfStructureChangeOfCharacter`
