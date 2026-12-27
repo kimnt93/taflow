@@ -9,7 +9,21 @@
     "../../src/indicators/rolling_variance_ratio.rs",
     "../../src/indicators/fair_value_gap.rs",
     "../../src/indicators/break_of_structure_change_of_character.rs",
-    "../../src/stream/session_flags.rs"
+    "../../src/stream/session_flags.rs",
+    "../../src/indicators/projection_bands.rs",
+    "../../src/indicators/order_block.rs",
+    "../../src/indicators/fractal_dimension.rs",
+    "../../src/indicators/hurst.rs",
+    "../../src/indicators/extreme_before_first.rs",
+    "../../src/indicators/highest_since.rs",
+    "../../src/indicators/lowest_since.rs",
+    "../../src/indicators/equal_values.rs",
+    "../../src/indicators/hedge_ratio.rs",
+    "../../src/indicators/spread_z_score.rs",
+    "../../src/indicators/rolling_coefficient_of_determination.rs",
+    "../../src/indicators/ornstein_uhlenbeck_half_life.rs",
+    "../../src/indicators/garman_klass_yang_zhang.rs",
+    "../../src/indicators/roll_spread.rs"
   ],
   "compile": [
     ["cargo", "test", "--locked", "--release", "-p", "taflow", "--test", "definitions", "--no-run"]
@@ -19,7 +33,7 @@
       "command": ["cargo", "test", "--locked", "--release", "-p", "taflow", "--no-fail-fast", "--test", "definitions", "--"],
       "results": "cargo",
       "only": ["{test}"],
-      "files": ["main.rs", "cases.rs", "volume.rs", "equity.rs", "events.rs", "every_way.rs", "../input_contract/draw.rs"],
+      "files": ["main.rs", "cases.rs", "published.rs", "volume.rs", "equity.rs", "events.rs", "every_way.rs", "../input_contract/draw.rs"],
       "timeout": 1800
     }
   ],
@@ -103,6 +117,62 @@
       "allowed": "open, high, low, close of 10, 11, 9, 10.5 and of 13, 15, 12, 14: four times NaN on both bars",
       "refused": "the same two bars: signal 1, top 12 and bottom 11 on the second one",
       "tests": ["taf15_r1_a_gap_needs_three_bars"]
+    },
+    {
+      "id": "TAF17-R1",
+      "rule": "With `center=\"bands\"` `ProjectionBands` is the middle between the largest and the smallest value of the window, each moved along the least-squares line of the window to the last bar. `\"mean\"` keeps the numbers of 0.1.2.",
+      "source": "FM Labs, Projection Bands, https://www.fmlabs.com/reference/ProjectionBands.htm, after M. Widner, 1995",
+      "allowed": "101, 102, 103, 104, 105 with period 5: 105",
+      "refused": "the same prices: 103, their mean",
+      "tests": ["taf17_r1_the_centre_is_that_of_the_projected_bands"]
+    },
+    {
+      "id": "TAF17-R2",
+      "rule": "With `block=\"candle\"` an order block is one candle, that of the last inner swing before the move: its high, low, volume and test for a volatile bar. The bar of the event and the crossing of a block stay as in 0.1.2.",
+      "source": "LuxAlgo, Smart Money Concepts, https://www.tradingview.com/script/CnB3fSph-Smart-Money-Concepts-SMC-LuxAlgo/, and smartmoneyconcepts 0.0.27",
+      "allowed": "a candle from 8.3 to 9.2 with volume 106 before a move to 14.2: 9.2, 8.3 and 106",
+      "refused": "the same bars: 14.2, 8.3 and 107, the whole move with the volume of the next bar",
+      "tests": ["taf17_r2_a_block_is_one_candle"]
+    },
+    {
+      "id": "TAF17-R3",
+      "rule": "With `rescaled_range_of=\"returns\"` the fractal dimension is 2 - H, where H is that of R/S of the log returns. There is none while the window holds a price that is not a finite number above 0.",
+      "source": "Norouzzadeh and Jafari, 2004, https://arxiv.org/abs/physics/0412067, equations 1 to 7",
+      "allowed": "100, 110, 100, 110, 100 with period 4: 2 on the fifth bar",
+      "refused": "the same prices: a value on the fourth bar, from the prices",
+      "tests": ["taf17_r3_the_dimension_is_that_of_the_returns"]
+    },
+    {
+      "id": "TAF17-R4",
+      "rule": "With `before_first=\"nan\"` `HighestSince` and `LowestSince` have no value before the first true condition.",
+      "source": "AmiBroker, HighestSince, https://www.amibroker.com/guide/afl/highestsince.html",
+      "allowed": "False, False, True, False and 9, 5, 3, 4: none, none, 3, 4",
+      "refused": "the same bars: 9, 9, 3, 4",
+      "tests": ["taf17_r4_no_extreme_before_the_first_true_condition"]
+    },
+    {
+      "id": "TAF17-R5",
+      "rule": "A window of finite and equal values gives 0 or none, never one rounding error over another: `HedgeRatio` for `x`, `SpreadZScore` for `y`, with a ratio of 0 for `x`, `RollingCoefficientOfDetermination` for `x` or `y`, `GarmanKlassYangZhang` for prices that stand still; and `OrnsteinUhlenbeckHalfLife` none for the prices before the changes. Every other window has the bits of 0.1.2.",
+      "source": "https://github.com/kimnt93/taflow/issues/34",
+      "allowed": "HedgeRatio(7), seven bars of 100.79 and 50.79: 0",
+      "refused": "the same bars: -0.5, one rounding error over another",
+      "tests": ["taf17_r5_a_still_window_has_the_result_of_a_flat_one"]
+    },
+    {
+      "id": "TAF17-R6",
+      "rule": "The first value of `RollSpread` is made of `timeperiod` pairs of changes that happened. Every later value has the bits of 0.1.2.",
+      "source": "https://github.com/kimnt93/taflow/issues/34, the decision in the comments",
+      "allowed": "10, 12, 11, 13, 12, 14 with period 3: none on four bars, then 3.4641",
+      "refused": "the same prices: 3.1623 on the fourth bar, from a change of 0 before the first price",
+      "tests": ["taf17_r6_the_first_spread_needs_real_changes"]
+    },
+    {
+      "id": "TAF17-R7",
+      "rule": "Each definition and each repair of TAF-17 gives the same bits bar by bar and after a reset, and `value` is the last element of the history.",
+      "source": "AGENTS.md: batch, repeated extend and scalar append leave identical state and histories",
+      "allowed": "GarmanKlassYangZhang after a still market and a reset: the values of a new state",
+      "refused": "the same state: 0 for a window that is not still",
+      "tests": ["taf17_r7_every_way_gives_the_same_bits"]
     }
   ],
   "faults": [
@@ -252,6 +322,111 @@
       "find": "        self.last = None;\n",
       "replace": "",
       "noticed_by": ["TAF15-R1"]
+    },
+    {
+      "id": "TAF17-F1",
+      "file": "../../src/indicators/projection_bands.rs",
+      "find": "value + slope * back as f64",
+      "replace": "value + slope",
+      "noticed_by": ["TAF17-R1"]
+    },
+    {
+      "id": "TAF17-F2",
+      "file": "../../src/indicators/order_block.rs",
+      "find": "self.recent.front().copied()",
+      "replace": "self.recent.back().copied()",
+      "noticed_by": ["TAF17-R2"]
+    },
+    {
+      "id": "TAF17-F3",
+      "file": "../../src/indicators/order_block.rs",
+      "find": "OrderBlockExtent::Candle => start.high,",
+      "replace": "OrderBlockExtent::Candle => internal_swing.level,",
+      "noticed_by": ["TAF17-R2"]
+    },
+    {
+      "id": "TAF17-F4",
+      "file": "../../src/indicators/fractal_dimension.rs",
+      "find": "(price / previous).ln()",
+      "replace": "price",
+      "noticed_by": ["TAF17-R3"]
+    },
+    {
+      "id": "TAF17-F5",
+      "file": "../../src/indicators/fractal_dimension.rs",
+      "find": "self.bars_without = self.period;",
+      "replace": "self.bars_without = 0;",
+      "noticed_by": ["TAF17-R3"]
+    },
+    {
+      "id": "TAF17-F6",
+      "file": "../../src/indicators/highest_since.rs",
+      "find": "            None => None,",
+      "replace": "            None => Some(input),",
+      "noticed_by": ["TAF17-R4"]
+    },
+    {
+      "id": "TAF17-F7",
+      "file": "../../src/indicators/lowest_since.rs",
+      "find": "            None => None,",
+      "replace": "            None => Some(input),",
+      "noticed_by": ["TAF17-R4"]
+    },
+    {
+      "id": "TAF17-F8",
+      "file": "../../src/indicators/hedge_ratio.rs",
+      "find": "variance > 0.0 && !x_is_still()",
+      "replace": "variance > 0.0",
+      "noticed_by": ["TAF17-R5"]
+    },
+    {
+      "id": "TAF17-F9",
+      "file": "../../src/indicators/spread_z_score.rs",
+      "find": "&& !y_is_still()",
+      "replace": "",
+      "noticed_by": ["TAF17-R5"]
+    },
+    {
+      "id": "TAF17-F10",
+      "file": "../../src/indicators/rolling_coefficient_of_determination.rs",
+      "find": "((a * b).is_finite() && is_still())",
+      "replace": "false",
+      "noticed_by": ["TAF17-R5"]
+    },
+    {
+      "id": "TAF17-F11",
+      "file": "../../src/indicators/ornstein_uhlenbeck_half_life.rs",
+      "find": "var_y > 0.0 && !self.moments.y_is_still()",
+      "replace": "var_y > 0.0",
+      "noticed_by": ["TAF17-R5"]
+    },
+    {
+      "id": "TAF17-F12",
+      "file": "../../src/indicators/garman_klass_yang_zhang.rs",
+      "find": "if is_still { 0.0 } else { mean }",
+      "replace": "mean",
+      "noticed_by": ["TAF17-R5"]
+    },
+    {
+      "id": "TAF17-F13",
+      "file": "../../src/indicators/equal_values.rs",
+      "find": "values.all(",
+      "replace": "values.any(",
+      "noticed_by": ["TAF17-R5"]
+    },
+    {
+      "id": "TAF17-F14",
+      "file": "../../src/indicators/roll_spread.rs",
+      "find": "if let Some(delta_previous) = self.delta_previous.replace(delta) {",
+      "replace": "{ let delta_previous = self.delta_previous.replace(delta).unwrap_or(0.0);",
+      "noticed_by": ["TAF17-R6"]
+    },
+    {
+      "id": "TAF17-F15",
+      "file": "../../src/indicators/garman_klass_yang_zhang.rs",
+      "find": "        self.zeros = 0;\n",
+      "replace": "",
+      "noticed_by": ["TAF17-R7"]
     }
   ]
 }

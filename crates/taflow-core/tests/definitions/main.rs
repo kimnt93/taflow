@@ -9,6 +9,7 @@ mod draw;
 mod equity;
 mod events;
 mod every_way;
+mod published;
 mod volume;
 
 use cases::{differs, shorter};

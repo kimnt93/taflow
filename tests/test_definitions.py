@@ -66,6 +66,18 @@ def _events(rows: dict[int, tuple[float, ...]]) -> tuple[list[float], ...]:
     return tuple(map(list, zip(*table)))
 
 
+def _on_the_last_bar(bars: int, *values: float) -> tuple[list[float], ...]:
+    return tuple([NAN] * (bars - 1) + [value] for value in values)
+
+
+# High, low, close and volume. The low of the seventh bar comes before a move to 14.2.
+BLOCK_BARS = (
+    [10.2, 11.2, 12.2, 12.2, 11.2, 10.2, 9.2, 9.7, 11.2, 12.7, 14.2, 14.1],
+    [9.8, 9.8, 10.8, 10.8, 9.8, 8.8, 8.3, 8.4, 9.3, 10.8, 12.3, 12.8],
+    [10.0, 11.0, 12.0, 11.0, 10.0, 9.0, 8.5, 9.5, 11.0, 12.5, 14.0, 13.0],
+    [float(volume) for volume in range(100, 112)],
+)
+
 # Two drawdowns, of 5% and of 10%. The product of the two returns between them is
 # less than 1 by its last digit.
 REGAINED = [100.0, 95.0, 100.0, 90.0, 105.0]
@@ -139,6 +151,61 @@ CHOICES = [
         _swings(),
         _events({10: (1.0, NAN, 12.0, NAN), 11: (NAN, NAN, 12.0, 1.0)}),
         _events({}),
+    ),
+    Choice(
+        taflow.HighestSince,
+        {},
+        "before_first",
+        "nan",
+        "start",
+        ([False, False, True, False], [9.0, 5.0, 3.0, 4.0]),
+        [NAN, NAN, 3.0, 4.0],
+        [9.0, 9.0, 3.0, 4.0],
+    ),
+    Choice(
+        taflow.LowestSince,
+        {},
+        "before_first",
+        "nan",
+        "start",
+        ([False, False, True, False], [5.0, 9.0, 7.0, 6.0]),
+        [NAN, NAN, 7.0, 6.0],
+        [5.0, 5.0, 7.0, 6.0],
+    ),
+    Choice(
+        taflow.ProjectionBands,
+        {"period": 5},
+        "center",
+        "bands",
+        "mean",
+        ([101.0, 102.0, 103.0, 104.0, 105.0],),
+        [NAN, NAN, NAN, NAN, 105.0],
+        [NAN, NAN, NAN, NAN, 103.0],
+    ),
+    Choice(
+        taflow.FractalDimension,
+        {"timeperiod": 4},
+        "rescaled_range_of",
+        "returns",
+        "prices",
+        ([100.0, 110.0, 100.0, 110.0, 100.0],),
+        [NAN, NAN, NAN, NAN, 2.0],
+        [NAN, NAN, NAN, 2.0, 2.0],
+    ),
+    Choice(
+        taflow.OrderBlock,
+        {
+            "swing_length": 2,
+            "internal_length": 1,
+            "atr_period": 2,
+            "threshold": 9.0,
+        },
+        "block",
+        "candle",
+        "leg",
+        BLOCK_BARS,
+        _on_the_last_bar(12, 1.0, 9.2, 8.3, 106.0, NAN),
+        _on_the_last_bar(12, 1.0, 14.2, 8.3, 107.0, NAN),
     ),
     Choice(
         taflow.metrics.AverageDrawdown,
@@ -840,3 +907,64 @@ def test_threads_may_share_the_volume_levels() -> None:
     alone = taflow.SessionVolumeLevels(bin_size=0.05).extend(*bars).compute()
     for column, expected in zip(levels.reset().extend(*bars).compute(), alone):
         assert column.tobytes() == expected.tobytes()
+
+
+# FractalDimension
+
+
+def test_a_random_walk_has_a_dimension_near_one_and_a_half() -> None:
+    steps = np.random.default_rng(17).normal(0.0, 0.01, 20_000)
+    prices = 100.0 * np.exp(np.cumsum(steps))
+    means = [
+        np.nanmean(
+            taflow.FractalDimension(200, rescaled_range_of=of).extend(prices).compute()
+        )
+        for of in ("returns", "prices")
+    ]
+    assert means[0] == pytest.approx(1.5, abs=0.06)
+    assert means[1] == pytest.approx(1.1, abs=0.06)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, NAN, np.inf])
+def test_a_price_that_is_none_leaves_the_window(bad: float) -> None:
+    prices = 100.0 + np.sin(np.arange(30.0))
+    prices[10] = bad
+    state = taflow.FractalDimension(4, rescaled_range_of="returns").extend(prices)
+    # The five prices of a window are the bar itself and the four before it.
+    has_none = np.isnan(state.compute())
+    assert np.flatnonzero(has_none).tolist() == [0, 1, 2, 3, 10, 11, 12, 13, 14]
+
+
+# RollSpread
+
+
+def test_the_first_roll_spread_counts_only_changes_that_happened() -> None:
+    prices = [10.0, 12.0, 11.0, 13.0, 12.0, 14.0]
+    state = taflow.RollSpread(3)
+    for prepare in (lambda: state, state.reset):
+        prepare().extend(prices[:4])
+        assert state.value is None
+        state.append(prices[4]).extend(prices[5:])
+        np.testing.assert_allclose(
+            state.compute(), [NAN] * 4 + [12.0**0.5] * 2, rtol=1e-12
+        )
+
+
+# Windows that stand still
+
+
+@pytest.mark.parametrize("period", range(3, 31))
+def test_a_still_window_gives_no_rounding_error(period: int) -> None:
+    moving = 100.0 + np.sin(np.arange(40.0))
+    x = np.concatenate([moving, np.full(40, 100.79)])
+    y = np.concatenate([moving[::-1], np.full(40, 50.79)])
+    for cls in (
+        taflow.HedgeRatio,
+        taflow.SpreadZScore,
+        taflow.RollingCoefficientOfDetermination,
+    ):
+        assert cls(period).extend(x, y).value == 0.0
+    candles = moving, moving + 1.0, moving - 1.0, moving
+    bars = [np.concatenate([part, np.full(40, 100.79)]) for part in candles]
+    assert taflow.GarmanKlassYangZhang(period).extend(*bars).value == 0.0
+    assert taflow.OrnsteinUhlenbeckHalfLife(period).extend(x).value is None
