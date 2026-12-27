@@ -1,0 +1,206 @@
+{
+  "covered": [
+    "../../../crates/taflow-python/src/history.rs",
+    "../../../crates/taflow-python/src/state_api.rs",
+    "../../../python/taflow/_adapter_protocol.py",
+    "../../../python/taflow/_bar_relation_adapter.py",
+    "../../../python/taflow/_bivariate_state.py",
+    "../../../python/taflow/_condition_value_adapter.py",
+    "../../../python/taflow/_math_state.py",
+    "../../../python/taflow/_price_state.py",
+    "../../../python/taflow/_rolling_pair_state.py",
+    "../../../python/taflow/_unary_state.py"
+  ],
+  "prepare": [
+    {
+      "command": {"run": ["uv", "sync", "--locked", "--no-install-project"], "dir": "../../.."},
+      "inputs": ["../../../uv.lock", "../../../pyproject.toml"]
+    }
+  ],
+  "compile": [{"run": ["uv", "run", "--no-sync", "maturin", "develop", "--locked"], "dir": "../../.."}],
+  "tests": [
+    {
+      "command": {"run": ["uv", "run", "--no-sync", "python", "tests/api/history_rules/build_and_test.py", "-p", "no:cacheprovider", "-q", "-rA", "tests/test_keep_history.py", "-k", "taf18_r"], "dir": "../../.."},
+      "results": "pytest",
+      "only": ["-k", "{test}"],
+      "files": ["../../test_keep_history.py"],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF18-R1",
+      "rule": "With `keep_history=N`, `compute()` gives the newest min(N, bars) outputs, bit for bit those of an object without a limit, in the same shape and type; the columns of a class with several outputs stay aligned. Returned objects and `value` do not change.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
+      "allowed": "SMA(2, keep_history=2) after 1, 3, 5, 7: compute() is [4, 6], value is 6",
+      "refused": "the same calls: [2, 4], or [NaN, 2, 4, 6], or [4, 6] with 7 as value",
+      "tests": ["test_taf18_r1_the_newest_outputs_are_those_of_an_unlimited_object"]
+    },
+    {
+      "id": "TAF18-R2",
+      "rule": "`keep_history` takes None or a whole number from 1 up, also of numpy. Everything else raises one `ValueError` that names the argument and the given value, and no object is made.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes: behaviour that the issue leaves open",
+      "allowed": "keep_history=1, numpy.int64(5), None",
+      "refused": "keep_history=0, -1, True, 2.0, '2': ValueError('keep_history must be None or a whole number of at least 1, not 0')",
+      "tests": ["test_taf18_r2_a_whole_number_from_one_up"]
+    },
+    {
+      "id": "TAF18-R3",
+      "rule": "`reset()` keeps the limit and starts the count again: the object then does what a new one with this limit does.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes: behaviour that the issue leaves open",
+      "allowed": "SMA(2, keep_history=2), 5 bars, reset(): len() is 0; after 3 more bars compute() has 2 outputs and len() is 3",
+      "refused": "after the same calls: 3 outputs, or len() is 8",
+      "tests": ["test_taf18_r3_reset_keeps_the_limit_and_starts_the_count_again"]
+    },
+    {
+      "id": "TAF18-R4",
+      "rule": "Without the keyword, and with None, every output stays until `reset()`.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
+      "allowed": "SMA(2) after 600 bars: compute() has 600 outputs",
+      "refused": "after the same bars: 300 outputs",
+      "tests": ["test_taf18_r4_without_the_keyword_all_outputs_stay"]
+    },
+    {
+      "id": "TAF18-R5",
+      "rule": "With a limit N an object holds at most N + max(N, 64) outputs of each column between two calls, however long the feed is.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
+      "allowed": "SMA(2, keep_history=100) after 1,000,000 bars: at most 200 outputs, 1,600 bytes",
+      "refused": "after the same bars: 8,000,000 bytes",
+      "tests": [
+        "test_taf18_r5_the_buffer_is_bounded_by_the_limit",
+        "test_taf18_r5_a_long_feed_keeps_the_process_small"
+      ]
+    },
+    {
+      "id": "TAF18-R6",
+      "rule": "A long `extend` gives back, before it returns, the memory that it took beyond the bound of R5.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Goal",
+      "allowed": "SMA(2, keep_history=100).extend(4,000 bars): at most 1,600 bytes of outputs stay",
+      "refused": "after the same call: 32,000 bytes stay",
+      "tests": ["test_taf18_r6_a_long_backfill_gives_its_memory_back"]
+    },
+    {
+      "id": "TAF18-R7",
+      "rule": "Every public class that stores an output for each bar has the keyword, keyword-only and None by default. A class without it stores none and is named with the reason.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
+      "allowed": "SimpleMovingAverage(2, keep_history=5); ActiveZoneList has no compute(): named with this reason",
+      "refused": "SimpleMovingAverage(2, 5) is taken; a new indicator without the keyword goes unnoticed",
+      "tests": [
+        "test_taf18_r7_each_class_that_stores_outputs_has_the_keyword",
+        "test_taf18_r7_the_keyword_is_keyword_only_and_optional",
+        "test_taf18_r7_a_metric_gives_one_number_however_many_bars"
+      ]
+    },
+    {
+      "id": "TAF18-R8",
+      "rule": "A large limit takes no memory in advance: an object takes memory for the bars that it has seen.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Goal",
+      "allowed": "SMA(2, keep_history=10**30) after 16 bars holds what SMA(2) holds",
+      "refused": "keep_history=10**7 takes 80 MB before the first bar, or 10**30 raises",
+      "tests": ["test_taf18_r8_a_large_limit_takes_no_memory_in_advance"]
+    },
+    {
+      "id": "TAF18-R9",
+      "rule": "`len()` counts all bars since the start or the last `reset()`, also those whose outputs are gone.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
+      "allowed": "SMA(2, keep_history=3) after 570 bars: len() is 570",
+      "refused": "after the same bars: 3",
+      "tests": ["test_taf18_r9_len_counts_all_bars"]
+    },
+    {
+      "id": "TAF18-R10",
+      "rule": "A call that is refused leaves an object with a limit as it leaves one without: same error, same `value`, same `len()`, same newest outputs.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
+      "allowed": "VolumePriceTrend(keep_history=5) after 9 bars, extend(3 closes, 2 volumes): ValueError, len() stays 9",
+      "refused": "after the same call: len() is 10, or the outputs are gone",
+      "tests": ["test_taf18_r10_a_refused_call_leaves_the_outputs"]
+    },
+    {
+      "id": "TAF18-R11",
+      "rule": "An output costs a constant time on average, whatever the limit is: the outputs that stay are not moved on each bar.",
+      "source": "https://github.com/kimnt93/taflow/issues/35, Goal",
+      "allowed": "SMA(5, keep_history=100000) after 250,000 bars: append takes as long as without a limit",
+      "refused": "append moves 100,000 outputs, more than 8 times the time",
+      "tests": ["test_taf18_r11_a_bar_costs_the_same_for_every_limit"]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF18-F1",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "        &self.stored[self.stored.len().saturating_sub(self.limit)..]\n",
+      "replace": "        &self.stored[..self.stored.len().min(self.limit)]\n",
+      "noticed_by": ["TAF18-R1"]
+    },
+    {
+      "id": "TAF18-F2",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "        if number.lt(1)? {\n",
+      "replace": "        if number.lt(0)? {\n",
+      "noticed_by": ["TAF18-R2"]
+    },
+    {
+      "id": "TAF18-F3",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "        self.stored.clear();\n        self.dropped = 0;\n",
+      "replace": "        self.stored.clear();\n",
+      "noticed_by": ["TAF18-R3"]
+    },
+    {
+      "id": "TAF18-F4",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "keep_history.map_or(usize::MAX, ",
+      "replace": "keep_history.map_or(300 * width, ",
+      "noticed_by": ["TAF18-R4"]
+    },
+    {
+      "id": "TAF18-F5",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "            room: limit.saturating_add(limit.max(MIN_BLOCK)),\n",
+      "replace": "            room: limit.saturating_add(limit.max(100_000)),\n",
+      "noticed_by": ["TAF18-R5"]
+    },
+    {
+      "id": "TAF18-F6",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "        if self.0.stored.capacity() > self.0.room {\n",
+      "replace": "        if self.0.stored.capacity() > self.0.room.saturating_mul(1_000) {\n",
+      "noticed_by": ["TAF18-R6"]
+    },
+    {
+      "id": "TAF18-F7",
+      "file": "../../../python/taflow/indicators/simple_moving_average.py",
+      "find": "        *,\n        keep_history: int | None = None,\n",
+      "replace": "        keep_history: int | None = None,\n",
+      "noticed_by": ["TAF18-R7"]
+    },
+    {
+      "id": "TAF18-F8",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "            stored: Vec::new(),\n",
+      "replace": "            stored: Vec::with_capacity(limit.min(1_000_000)),\n",
+      "noticed_by": ["TAF18-R8"]
+    },
+    {
+      "id": "TAF18-F9",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "        self.dropped + self.stored.len()\n",
+      "replace": "        self.stored.len()\n",
+      "noticed_by": ["TAF18-R9"]
+    },
+    {
+      "id": "TAF18-F10",
+      "file": "../../../crates/taflow-python/src/indicators/volume_price_trend.rs",
+      "find": "            return Err(PyValueError::new_err(\"inputs must have equal lengths\"));\n",
+      "replace": "            self.values.push(f64::NAN);\n            return Err(PyValueError::new_err(\"inputs must have equal lengths\"));\n",
+      "noticed_by": ["TAF18-R10"]
+    },
+    {
+      "id": "TAF18-F11",
+      "file": "../../../crates/taflow-python/src/history.rs",
+      "find": "            room: limit.saturating_add(limit.max(MIN_BLOCK)),\n",
+      "replace": "            room: limit.saturating_add(1),\n",
+      "noticed_by": ["TAF18-R11"]
+    }
+  ]
+}
