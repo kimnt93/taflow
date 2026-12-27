@@ -2,7 +2,7 @@ use crate::conversion::AlignedArray1;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::indicators::FractalDimension;
+use taflow::indicators::{FractalDimension, RescaledRangeOf};
 
 #[pyclass]
 pub struct FractalDimensionOperator {
@@ -13,10 +13,17 @@ pub struct FractalDimensionOperator {
 #[pymethods]
 impl FractalDimensionOperator {
     #[new]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod, of_returns=false))]
+    fn new(timeperiod: usize, of_returns: bool) -> PyResult<Self> {
+        let rescaled_range_of = if of_returns {
+            RescaledRangeOf::Returns
+        } else {
+            RescaledRangeOf::Prices
+        };
         Ok(Self {
             inner: FractalDimension::new(timeperiod)
-                .map_err(|error| PyValueError::new_err(error.to_string()))?,
+                .map_err(|error| PyValueError::new_err(error.to_string()))?
+                .with_rescaled_range_of(rescaled_range_of),
             outputs: Vec::new(),
         })
     }

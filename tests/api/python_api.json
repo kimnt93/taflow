@@ -1803,7 +1803,7 @@
   },
   "FractalDimension": {
    "kind": "class",
-   "parameters": [{"name": "timeperiod", "kind": "positional or keyword", "default": "20"}],
+   "parameters": [{"name": "timeperiod", "kind": "positional or keyword", "default": "20"}, {"name": "rescaled_range_of", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "price", "kind": "positional or keyword"}]},
@@ -1947,7 +1947,7 @@
   },
   "HighestSince": {
    "kind": "class",
-   "parameters": [],
+   "parameters": [{"name": "before_first", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "condition", "kind": "positional or keyword"}, {"name": "_input", "kind": "positional or keyword"}]},
@@ -2310,7 +2310,7 @@
   },
   "LowestSince": {
    "kind": "class",
-   "parameters": [],
+   "parameters": [{"name": "before_first", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "condition", "kind": "positional or keyword"}, {"name": "_input", "kind": "positional or keyword"}]},
@@ -2923,7 +2923,7 @@
   },
   "OrderBlock": {
    "kind": "class",
-   "parameters": [{"name": "swing_length", "kind": "positional or keyword", "default": "50"}, {"name": "internal_length", "kind": "positional or keyword", "default": "5"}, {"name": "atr_period", "kind": "positional or keyword", "default": "200"}, {"name": "threshold", "kind": "positional or keyword", "default": "2.0"}],
+   "parameters": [{"name": "swing_length", "kind": "positional or keyword", "default": "50"}, {"name": "internal_length", "kind": "positional or keyword", "default": "5"}, {"name": "atr_period", "kind": "positional or keyword", "default": "200"}, {"name": "threshold", "kind": "positional or keyword", "default": "2.0"}, {"name": "block", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "high", "kind": "positional or keyword"}, {"name": "low", "kind": "positional or keyword"}, {"name": "close", "kind": "positional or keyword"}, {"name": "volume", "kind": "positional or keyword"}]},
@@ -3139,7 +3139,7 @@
   },
   "ProjectionBands": {
    "kind": "class",
-   "parameters": [{"name": "period", "kind": "positional or keyword", "default": "20"}],
+   "parameters": [{"name": "period", "kind": "positional or keyword", "default": "20"}, {"name": "center", "kind": "keyword-only", "default": "None"}],
    "members": {
     "__len__": {"kind": "method", "parameters": []},
     "append": {"kind": "method", "parameters": [{"name": "value", "kind": "positional or keyword"}]},

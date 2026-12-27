@@ -90,6 +90,82 @@ impl core::marker::Sync for taflow::indicators::EquityBasis
 impl core::marker::Unpin for taflow::indicators::EquityBasis
 impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::EquityBasis
 impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::EquityBasis
+pub enum taflow::indicators::ExtremeBeforeFirst
+pub taflow::indicators::ExtremeBeforeFirst::Nan
+pub taflow::indicators::ExtremeBeforeFirst::Start
+impl core::clone::Clone for taflow::indicators::ExtremeBeforeFirst
+pub fn taflow::indicators::ExtremeBeforeFirst::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::ExtremeBeforeFirst
+impl core::cmp::PartialEq for taflow::indicators::ExtremeBeforeFirst
+pub fn taflow::indicators::ExtremeBeforeFirst::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::ExtremeBeforeFirst
+pub fn taflow::indicators::ExtremeBeforeFirst::default() -> Self
+impl core::fmt::Debug for taflow::indicators::ExtremeBeforeFirst
+pub fn taflow::indicators::ExtremeBeforeFirst::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::ExtremeBeforeFirst
+impl core::marker::StructuralPartialEq for taflow::indicators::ExtremeBeforeFirst
+impl core::marker::Send for taflow::indicators::ExtremeBeforeFirst
+impl core::marker::Sync for taflow::indicators::ExtremeBeforeFirst
+impl core::marker::Unpin for taflow::indicators::ExtremeBeforeFirst
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::ExtremeBeforeFirst
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::ExtremeBeforeFirst
+pub enum taflow::indicators::OrderBlockExtent
+pub taflow::indicators::OrderBlockExtent::Candle
+pub taflow::indicators::OrderBlockExtent::Leg
+impl core::clone::Clone for taflow::indicators::OrderBlockExtent
+pub fn taflow::indicators::OrderBlockExtent::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::OrderBlockExtent
+impl core::cmp::PartialEq for taflow::indicators::OrderBlockExtent
+pub fn taflow::indicators::OrderBlockExtent::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::OrderBlockExtent
+pub fn taflow::indicators::OrderBlockExtent::default() -> Self
+impl core::fmt::Debug for taflow::indicators::OrderBlockExtent
+pub fn taflow::indicators::OrderBlockExtent::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::OrderBlockExtent
+impl core::marker::StructuralPartialEq for taflow::indicators::OrderBlockExtent
+impl core::marker::Send for taflow::indicators::OrderBlockExtent
+impl core::marker::Sync for taflow::indicators::OrderBlockExtent
+impl core::marker::Unpin for taflow::indicators::OrderBlockExtent
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::OrderBlockExtent
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::OrderBlockExtent
+pub enum taflow::indicators::ProjectionCenter
+pub taflow::indicators::ProjectionCenter::Bands
+pub taflow::indicators::ProjectionCenter::Mean
+impl core::clone::Clone for taflow::indicators::ProjectionCenter
+pub fn taflow::indicators::ProjectionCenter::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::ProjectionCenter
+impl core::cmp::PartialEq for taflow::indicators::ProjectionCenter
+pub fn taflow::indicators::ProjectionCenter::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::ProjectionCenter
+pub fn taflow::indicators::ProjectionCenter::default() -> Self
+impl core::fmt::Debug for taflow::indicators::ProjectionCenter
+pub fn taflow::indicators::ProjectionCenter::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::ProjectionCenter
+impl core::marker::StructuralPartialEq for taflow::indicators::ProjectionCenter
+impl core::marker::Send for taflow::indicators::ProjectionCenter
+impl core::marker::Sync for taflow::indicators::ProjectionCenter
+impl core::marker::Unpin for taflow::indicators::ProjectionCenter
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::ProjectionCenter
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::ProjectionCenter
+pub enum taflow::indicators::RescaledRangeOf
+pub taflow::indicators::RescaledRangeOf::Prices
+pub taflow::indicators::RescaledRangeOf::Returns
+impl core::clone::Clone for taflow::indicators::RescaledRangeOf
+pub fn taflow::indicators::RescaledRangeOf::clone(&self) -> Self
+impl core::cmp::Eq for taflow::indicators::RescaledRangeOf
+impl core::cmp::PartialEq for taflow::indicators::RescaledRangeOf
+pub fn taflow::indicators::RescaledRangeOf::eq(&self, other: &Self) -> bool
+impl core::default::Default for taflow::indicators::RescaledRangeOf
+pub fn taflow::indicators::RescaledRangeOf::default() -> Self
+impl core::fmt::Debug for taflow::indicators::RescaledRangeOf
+pub fn taflow::indicators::RescaledRangeOf::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for taflow::indicators::RescaledRangeOf
+impl core::marker::StructuralPartialEq for taflow::indicators::RescaledRangeOf
+impl core::marker::Send for taflow::indicators::RescaledRangeOf
+impl core::marker::Sync for taflow::indicators::RescaledRangeOf
+impl core::marker::Unpin for taflow::indicators::RescaledRangeOf
+impl core::panic::unwind_safe::RefUnwindSafe for taflow::indicators::RescaledRangeOf
+impl core::panic::unwind_safe::UnwindSafe for taflow::indicators::RescaledRangeOf
 pub enum taflow::indicators::StructureFrom
 pub taflow::indicators::StructureFrom::Bars
 pub taflow::indicators::StructureFrom::Swings
@@ -2860,6 +2936,7 @@ pub fn taflow::indicators::FractalDimension::append(&mut self, input: f64) -> co
 pub fn taflow::indicators::FractalDimension::new(period: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::FractalDimension::reset(&mut self)
 pub fn taflow::indicators::FractalDimension::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::FractalDimension::with_rescaled_range_of(self, rescaled_range_of: taflow::indicators::RescaledRangeOf) -> Self
 impl core::clone::Clone for taflow::indicators::FractalDimension
 pub fn taflow::indicators::FractalDimension::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::FractalDimension
@@ -3064,6 +3141,7 @@ pub fn taflow::indicators::HighestSince::append(&mut self, condition: bool, inpu
 pub fn taflow::indicators::HighestSince::new() -> Self
 pub fn taflow::indicators::HighestSince::reset(&mut self)
 pub fn taflow::indicators::HighestSince::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::HighestSince::with_before_first(self, before_first: taflow::indicators::ExtremeBeforeFirst) -> Self
 impl core::clone::Clone for taflow::indicators::HighestSince
 pub fn taflow::indicators::HighestSince::clone(&self) -> Self
 impl core::default::Default for taflow::indicators::HighestSince
@@ -3701,6 +3779,7 @@ pub fn taflow::indicators::LowestSince::append(&mut self, condition: bool, input
 pub fn taflow::indicators::LowestSince::new() -> Self
 pub fn taflow::indicators::LowestSince::reset(&mut self)
 pub fn taflow::indicators::LowestSince::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::LowestSince::with_before_first(self, before_first: taflow::indicators::ExtremeBeforeFirst) -> Self
 impl core::clone::Clone for taflow::indicators::LowestSince
 pub fn taflow::indicators::LowestSince::clone(&self) -> Self
 impl core::default::Default for taflow::indicators::LowestSince
@@ -4815,6 +4894,7 @@ pub fn taflow::indicators::OrderBlock::append(&mut self, high: f64, low: f64, cl
 pub fn taflow::indicators::OrderBlock::new(swing_length: usize, internal_length: usize, atr_period: usize, threshold: f64) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::OrderBlock::reset(&mut self)
 pub fn taflow::indicators::OrderBlock::value(&self) -> core::option::Option<taflow::indicators::OrderBlockValue>
+pub fn taflow::indicators::OrderBlock::with_extent(self, extent: taflow::indicators::OrderBlockExtent) -> Self
 impl core::clone::Clone for taflow::indicators::OrderBlock
 pub fn taflow::indicators::OrderBlock::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::OrderBlock
@@ -5195,6 +5275,7 @@ pub fn taflow::indicators::ProjectionBands::append(&mut self, x: f64) -> core::o
 pub fn taflow::indicators::ProjectionBands::new(period: usize) -> taflow::error::TaResult<Self>
 pub fn taflow::indicators::ProjectionBands::reset(&mut self)
 pub fn taflow::indicators::ProjectionBands::value(&self) -> core::option::Option<f64>
+pub fn taflow::indicators::ProjectionBands::with_center(self, center: taflow::indicators::ProjectionCenter) -> Self
 impl core::clone::Clone for taflow::indicators::ProjectionBands
 pub fn taflow::indicators::ProjectionBands::clone(&self) -> Self
 impl core::fmt::Debug for taflow::indicators::ProjectionBands

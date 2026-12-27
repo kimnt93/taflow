@@ -1,7 +1,7 @@
 use crate::conversion::AlignedArray1;
 use numpy::PyArray1;
 use pyo3::prelude::*;
-use taflow::indicators::LowestSince;
+use taflow::indicators::{ExtremeBeforeFirst, LowestSince};
 
 #[pyclass]
 pub struct LowestSinceOperator {
@@ -12,9 +12,15 @@ pub struct LowestSinceOperator {
 #[pymethods]
 impl LowestSinceOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (nan_before_first=false))]
+    fn new(nan_before_first: bool) -> Self {
+        let before_first = if nan_before_first {
+            ExtremeBeforeFirst::Nan
+        } else {
+            ExtremeBeforeFirst::Start
+        };
         Self {
-            inner: LowestSince::new(),
+            inner: LowestSince::new().with_before_first(before_first),
             outputs: Vec::new(),
         }
     }

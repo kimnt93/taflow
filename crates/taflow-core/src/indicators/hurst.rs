@@ -11,6 +11,9 @@ pub struct Hurst {
     period: usize,
     chunks: usize,
     scratch: Box<[f64]>,
+    /// Equal values have no range, also when their mean is off by the last digit.
+    /// `Hurst` itself takes that digit for a range.
+    skips_equal: bool,
     value: Option<f64>,
 }
 
@@ -31,8 +34,22 @@ impl Hurst {
             period,
             chunks,
             scratch: vec![0.0; period].into_boxed_slice(),
+            skips_equal: false,
             value: None,
         })
+    }
+
+    /// Selects whether a stretch of equal values has no range, and starts anew.
+    pub(crate) fn with_equal_skipped(mut self, skips_equal: bool) -> Self {
+        self.skips_equal = skips_equal;
+        self.reset();
+        self
+    }
+
+    fn range_of(&self, bars: std::ops::Range<usize>) -> Option<f64> {
+        let values = &self.scratch[bars];
+        let is_equal = self.skips_equal && values.iter().all(|value| *value == values[0]);
+        (!is_equal).then(|| Self::rescaled_range(values)).flatten()
     }
 
     fn rescaled_range(values: &[f64]) -> Option<f64> {
@@ -78,7 +95,7 @@ impl Hurst {
             let mut used = 0;
             for chunk in 0..chunk_count {
                 let start = chunk * size;
-                if let Some(value) = Self::rescaled_range(&self.scratch[start..start + size]) {
+                if let Some(value) = self.range_of(start..start + size) {
                     average += value;
                     used += 1;
                 }
