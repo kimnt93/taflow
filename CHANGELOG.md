@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
 
 ## [Unreleased]
 
+### Added
+- A keyword gives the corrected definition of five more classes ([#34](https://github.com/kimnt93/taflow/issues/34)). Without it the result stays, and a `FutureWarning` names both values once per call site: the corrected one is the default from 1.0. Code that turns warnings into errors fails until it passes the keyword.
+  - `ProjectionBands(center="bands")`: the middle of the projection bands of the series. 101, 102, 103, 104, 105 with period 5 give 105. Today, `"mean"`: 103, the mean of the window.
+  - `OrderBlock(block="candle")`: a block is the candle from which the move starts, with its high, low and volume. A candle from 8.3 to 9.2 before a move to 14.2 gives 9.2 and 8.3. Today, `"leg"`: 14.2 and 8.3, the whole move.
+  - `FractalDimension(rescaled_range_of="returns")`: the rescaled range of the log returns. A random walk of 4,000 bars has a mean of 1.41. Today, `"prices"`: 1.11, and exactly 1 on 45 % of the bars.
+  - `HighestSince(before_first="nan")` and `LowestSince(before_first="nan")`: no value before the first true condition. False, False, True, False with 9, 5, 3, 4 give NaN, NaN, 3, 4 for the highest. Today, `"start"`: 9, 9, 3, 4.
+- The same choices in Rust, without a warning ([#34](https://github.com/kimnt93/taflow/issues/34)): `ProjectionBands::with_center`, `OrderBlock::with_extent`, `FractalDimension::with_rescaled_range_of`, `HighestSince::with_before_first` and `LowestSince::with_before_first`.
+- [Definitions of 77 classes](docs/DEFINITIONS.md): the published source of each class that no library of the correctness report has, and where the class differs from it ([#34](https://github.com/kimnt93/taflow/issues/34)).
+
+### Fixed
+- The first value of `RollSpread` counted a price change of 0 that did not happen. It is NaN now, and `value` is `None` on that bar. All later values stay as they were ([#34](https://github.com/kimnt93/taflow/issues/34)). 10, 12, 11, 13, 12, 14 with period 3 give NaN, NaN, NaN, NaN, 3.4641, 3.4641. Before: NaN, NaN, NaN, 3.1623, 3.4641, 3.4641.
+- A window in which all prices are equal could give one rounding error over another. Every other window stays as it was ([#34](https://github.com/kimnt93/taflow/issues/34)).
+  - Seven bars of 100.79 for `x` and 50.79 for `y` give a `HedgeRatio(7)` of 0, before -0.5. `SpreadZScore` gives 0 where `y` stands still, and takes a ratio of 0 where only `x` does. `RollingCoefficientOfDetermination` gives 0 for both, before 1 now and then.
+  - `OrnsteinUhlenbeckHalfLife` gives NaN there, before now and then a number.
+  - `GarmanKlassYangZhang` gives 0, before a rounding error or NaN.
+- The descriptions of `Retracements` and `SwingHighLow` name their outputs in the right order. Those of the candle classes and `HilbertTransformTrendMode` say that the output is `int32`, with 0 during the warm-up. Before, they promised NaN ([#34](https://github.com/kimnt93/taflow/issues/34)).
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

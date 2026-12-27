@@ -100,6 +100,8 @@ These give `None` again, and NaN in `compute()`:
 | `RollingConditionalValueAtRisk`, `RollingKellyCriterion`, `RollingOmegaRatio`, `RollingProfitFactor`, `RollingTreynorRatio`, `RollingValueAtRisk` | on a bar whose input is NaN or infinite |
 | `RollingPairwiseBeta` | on a bar with a price that is NaN, infinite or not above 0, and on the next bar |
 | `RollingCalmar` and `RollingRecoveryFactor` with `basis="fraction"`, `RollingVarianceRatio` with `ratio_of="horizons"` | while the window holds a NaN or an infinity |
+| `ProjectionBands` with `center="bands"` | while the window holds a NaN or an infinity |
+| `FractalDimension` with `rescaled_range_of="returns"` | while the window holds a price that is NaN, infinite or not above 0 |
 | `OrnsteinUhlenbeckHalfLife` | while the window holds a NaN or an infinity, and on clean prices when they do not return to a mean |
 | `ZigZag` | on each bar that does not confirm a swing, so on most bars |
 

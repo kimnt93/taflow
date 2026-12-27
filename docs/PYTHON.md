@@ -113,7 +113,7 @@ assert errors == [
 
 ## Definitions that change in 1.0
 
-Eight classes have a keyword that chooses between two definitions. Without it you get
+Thirteen classes have a keyword that chooses between two definitions. Without it you get
 the one of 0.1.2 and a `FutureWarning` that names both values. From 1.0 the corrected
 one is the default. Pass the keyword to choose now, without a warning:
 
@@ -125,6 +125,10 @@ one is the default. Pass the keyword to choose now, without a warning:
 | `RollingRecoveryFactor` | `basis="fraction"` | `"absolute"` | the return over the drawdown, not the change of the equity |
 | `BreakOfStructureChangeOfCharacter` | `structure_from="swings"` | `"bars"` | a structure of swings; with `"bars"` there is no event when `swing_length` is above 1 |
 | `RollingVarianceRatio` | `ratio_of="horizons"` | `"series"` | the changes of `a - b` over `q` bars against those over one, not the variance of `a` over that of `b` |
+| `ProjectionBands` | `center="bands"` | `"mean"` | the middle of the projection bands of the series, not its mean |
+| `OrderBlock` | `block="candle"` | `"leg"` | the candle before the move that breaks the structure, not the whole move |
+| `FractalDimension` | `rescaled_range_of="returns"` | `"prices"` | about 1.4 to 1.5 for a random walk, not 1.1; the first value comes one bar later |
+| `HighestSince`, `LowestSince` | `before_first="nan"` | `"start"` | NaN before the first true condition, not the extreme since the first bar |
 | `metrics.AverageDrawdown` | `peak_tolerance="rounding"` | `"zero"` | a drawdown ends also when rounding keeps the equity a last digit below its peak |
 | `metrics.ConditionalDrawdownAtRisk` | `peak_tolerance="rounding"` | `"zero"` | the same |
 
@@ -299,6 +303,10 @@ alphabetical order. Both references include complete Python parameters and
 defaults alongside their explicit Rust constructor parameters. Indicator
 classes are exported from both `taflow` and `taflow.indicators`; metric classes
 are exported from `taflow.metrics`.
+
+[Definitions of 77 classes](DEFINITIONS.md) names the published source of each class
+that has no counterpart in a library of the correctness report, and says where the
+class differs from it.
 
 ## Verification
 

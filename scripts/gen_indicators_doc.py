@@ -165,6 +165,8 @@ def main():
         "come from each canonical implementation file. Python defaults are shown "
         "verbatim. Rust has no default arguments, so every Rust constructor "
         "parameter is explicit.\n",
+        "[Definitions](DEFINITIONS.md) names the published source of each class that no "
+        "library of the correctness report has, and says where the class differs.\n",
         "## Python usage\n",
         """Every class behaves the same way:
 
