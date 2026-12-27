@@ -1,3 +1,4 @@
+use super::equal_values::all_equal;
 use super::input_contract::check_size;
 use crate::error::TaResult;
 use crate::stream::operator_states::*;
@@ -65,7 +66,8 @@ impl SpreadZScore {
                 covariance += delta_x * (y - mean_y);
                 variance += delta_x * delta_x;
             }
-            let beta = if variance > 0.0 {
+            let x_is_still = || all_equal(self.values.iter().map(|pair| pair.0));
+            let beta = if variance > 0.0 && !x_is_still() {
                 covariance / variance
             } else {
                 0.0
@@ -89,7 +91,8 @@ impl SpreadZScore {
                 spread_squared += delta * delta;
             }
             let std_spread = (spread_squared / n).sqrt();
-            Some(if std_spread > 0.0 {
+            let y_is_still = || all_equal(self.values.iter().map(|pair| pair.1));
+            Some(if std_spread > 0.0 && !y_is_still() {
                 (spread - mean_spread) / std_spread
             } else {
                 0.0

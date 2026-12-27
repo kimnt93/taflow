@@ -4,6 +4,9 @@ use crate::stream::operator_states::*;
 
 pub struct GarmanKlassYangZhang {
     mean: RollingMean,
+    timeperiod: usize,
+    /// The last terms that are all 0.
+    zeros: usize,
     previous_close: Option<f64>,
     value: Option<f64>,
 }
@@ -18,6 +21,8 @@ impl GarmanKlassYangZhang {
         check_size("timeperiod", timeperiod)?;
         Ok(Self {
             mean: RollingMean::new(timeperiod)?,
+            timeperiod,
+            zeros: 0,
             previous_close: None,
             value: None,
         })
@@ -39,10 +44,12 @@ impl GarmanKlassYangZhang {
                 } else {
                     0.0
                 };
-            self.value = self
-                .mean
-                .append(term)
-                .map(|mean| mean.sqrt() * 252.0_f64.sqrt() * 100.0);
+            self.zeros = if term == 0.0 { self.zeros + 1 } else { 0 };
+            // The sliding sum of a market that stands still ends beside 0, also below it.
+            let is_still = self.zeros >= self.timeperiod;
+            let mean = self.mean.append(term);
+            let mean = mean.map(|mean| if is_still { 0.0 } else { mean });
+            self.value = mean.map(|mean| mean.sqrt() * 252.0_f64.sqrt() * 100.0);
         }
         self.value
     }
@@ -59,6 +66,7 @@ impl GarmanKlassYangZhang {
     /// Reset the persistent state and clear the latest value.
     pub fn reset(&mut self) {
         self.mean.reset();
+        self.zeros = 0;
         self.previous_close = None;
         self.value = None;
     }

@@ -31,15 +31,13 @@ impl RollSpread {
     ///
     /// Returns the computed value, aligned history, or a validation error.
     pub fn append(&mut self, price: f64) -> Option<f64> {
-        let delta = if let Some(previous_price) = self.previous_price.replace(price) {
-            price - previous_price
-        } else {
-            0.0
-        };
-        if let Some(delta_previous) = self.delta_previous {
-            let _ = self.moments.append(delta, delta_previous);
+        // The first bar has no change, and the second none before its own.
+        if let Some(previous_price) = self.previous_price.replace(price) {
+            let delta = price - previous_price;
+            if let Some(delta_previous) = self.delta_previous.replace(delta) {
+                let _ = self.moments.append(delta, delta_previous);
+            }
         }
-        self.delta_previous = Some(delta);
         self.value = self
             .moments
             .value()

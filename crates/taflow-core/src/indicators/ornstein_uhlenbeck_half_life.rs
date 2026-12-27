@@ -38,7 +38,7 @@ impl OrnsteinUhlenbeckHalfLife {
             // same window with the same summation order as the scans this
             // replaced, so the result is bit-identical.
             let var_y = self.moments.var_y;
-            if var_y > 0.0 {
+            if var_y > 0.0 && !self.moments.y_is_still() {
                 let lambda = -cov / var_y;
                 (lambda > 0.0).then_some(2.0f64.ln() / lambda)
             } else {

@@ -1,3 +1,4 @@
+use super::equal_values::all_equal;
 use super::input_contract::check_size;
 use crate::error::TaResult;
 use std::collections::VecDeque;
@@ -33,7 +34,11 @@ impl RollingCoefficientOfDetermination {
                 a += u * u;
                 b += v * v;
             }
-            if a * b == 0.0 {
+            let is_still = || {
+                all_equal(self.pairs.iter().map(|pair| pair.0))
+                    || all_equal(self.pairs.iter().map(|pair| pair.1))
+            };
+            if a * b == 0.0 || ((a * b).is_finite() && is_still()) {
                 0.0
             } else {
                 (c / (a * b).sqrt()).powi(2)
