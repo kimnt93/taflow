@@ -112,7 +112,7 @@
       "id": "TAF18-R10",
       "rule": "A call that is refused leaves an object with a limit as it leaves one without: same error, same `value`, same `len()`, same newest outputs.",
       "source": "https://github.com/kimnt93/taflow/issues/35, Notes",
-      "allowed": "VolumePriceTrend(keep_history=5) after 9 bars, extend(3 closes, 2 volumes): ValueError, len() stays 9",
+      "allowed": "AccumulationDistributionOscillator(keep_history=5) after 9 bars, extend() with 3 highs, lows and closes and 2 volumes: ValueError, len() stays 9",
       "refused": "after the same call: len() is 10, or the outputs are gone",
       "tests": ["test_taf18_r10_a_refused_call_leaves_the_outputs"]
     },
@@ -191,9 +191,9 @@
     },
     {
       "id": "TAF18-F10",
-      "file": "../../../crates/taflow-python/src/indicators/volume_price_trend.rs",
+      "file": "../../../crates/taflow-python/src/indicators/accumulation_distribution_oscillator.rs",
       "find": "            return Err(PyValueError::new_err(\"inputs must have equal lengths\"));\n",
-      "replace": "            self.values.push(f64::NAN);\n            return Err(PyValueError::new_err(\"inputs must have equal lengths\"));\n",
+      "replace": "            self.outputs.push(f64::NAN);\n            return Err(PyValueError::new_err(\"inputs must have equal lengths\"));\n",
       "noticed_by": ["TAF18-R10"]
     },
     {

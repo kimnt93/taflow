@@ -512,10 +512,10 @@ def test_taf18_r8_a_large_limit_takes_no_memory_in_advance() -> None:
             state.extend(*series)
 
         heap_after(cls, 5, feed)
-        plain, _ = heap_after(cls, None, feed)
-        for limit in (10**7, 2**63, 10**30):
+        small, _ = heap_after(cls, 5, feed)
+        for limit in (None, 10**7, 2**63, 10**30):
             held, _ = heap_after(cls, limit, feed)
-            assert held <= plain + NOISE, f"TAF18-R8: {cls.__name__}: {held}, {plain}"
+            assert held <= small + NOISE, f"TAF18-R8: {cls.__name__}: {held}, {small}"
 
 
 RESIDENT = """
