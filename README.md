@@ -58,7 +58,33 @@ or another C library.
 
 ## Install
 
-Python 3.10 or newer:
+Python 3.10 or newer. From version 0.2.0 on, the
+[release on GitHub](https://github.com/kimnt93/taflow/releases) has a wheel for each
+of these systems. It needs no Rust. Take the line of yours:
+
+```bash
+# Linux on x86-64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+# Linux on ARM64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-manylinux_2_28_aarch64.whl"
+# Alpine and other Linux with musl on x86-64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-musllinux_1_2_x86_64.whl"
+# macOS on Apple silicon
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-macosx_11_0_arm64.whl"
+# macOS on Intel
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-macosx_10_12_x86_64.whl"
+# Windows on x86-64
+pip install "https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-win_amd64.whl"
+```
+
+With the Polars and Arrow adapters, put `taflow[adapters] @` before the address:
+
+```bash
+pip install "taflow[adapters] @ https://github.com/kimnt93/taflow/releases/download/v0.2.0/taflow-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+```
+
+Every other system builds the package, and so does the newest state of `main`. That
+needs a Rust toolchain, 1.87 or newer:
 
 ```bash
 pip install "git+https://github.com/kimnt93/taflow"
@@ -76,8 +102,7 @@ taflow = { git = "https://github.com/kimnt93/taflow" }
 taflow-metrics = { git = "https://github.com/kimnt93/taflow" }
 ```
 
-The packages are not yet published to PyPI or crates.io. Building the Python
-extension from source requires a Rust toolchain.
+The packages are not yet published to PyPI or crates.io.
 
 ## Short examples
 
