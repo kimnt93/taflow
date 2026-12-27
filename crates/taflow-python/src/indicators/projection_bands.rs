@@ -1,7 +1,7 @@
 use crate::conversion::AlignedArray1;
 use numpy::PyArray1;
 use pyo3::prelude::*;
-use taflow::indicators::ProjectionBands as State;
+use taflow::indicators::{ProjectionBands as State, ProjectionCenter};
 #[pyclass]
 pub struct ProjectionBands {
     inner: State,
@@ -10,10 +10,17 @@ pub struct ProjectionBands {
 #[pymethods]
 impl ProjectionBands {
     #[new]
-    fn new(period: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period, of_bands=false))]
+    fn new(period: usize, of_bands: bool) -> PyResult<Self> {
+        let center = if of_bands {
+            ProjectionCenter::Bands
+        } else {
+            ProjectionCenter::Mean
+        };
         Ok(Self {
             inner: State::new(period)
-                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
+                .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?
+                .with_center(center),
             output: Vec::new(),
         })
     }

@@ -864,6 +864,7 @@ pub(crate) mod equal_values;
 #[cfg(test)]
 mod equal_values_test;
 mod equity_basis;
+mod extreme_before_first;
 mod fair_value_gap;
 #[cfg(test)]
 mod fair_value_gap_test;
@@ -940,9 +941,10 @@ pub use detrended_price_oscillator::DetrendedPriceOscillator;
 pub use donchian::{Donchian, DonchianValue};
 pub use equal_highs_lows::EqualHighsLows;
 pub use equity_basis::EquityBasis;
+pub use extreme_before_first::ExtremeBeforeFirst;
 pub use fair_value_gap::{FairValueGap, FairValueGapValue};
 pub use falling::Falling;
-pub use fractal_dimension::FractalDimension;
+pub use fractal_dimension::{FractalDimension, RescaledRangeOf};
 pub use gap_down::GapDown;
 pub use gap_up::GapUp;
 pub use higher_high::HigherHigh;
@@ -950,7 +952,7 @@ pub use inside_bar::InsideBar;
 pub use keltner_channels::{KeltnerChannels, KeltnerValue};
 pub use lower_low::LowerLow;
 pub use negative_volume_index::NegativeVolumeIndex;
-pub use order_block::{OrderBlock, OrderBlockValue};
+pub use order_block::{OrderBlock, OrderBlockExtent, OrderBlockValue};
 pub use outside_bar::OutsideBar;
 pub use positive_volume_index::PositiveVolumeIndex;
 pub use rising::Rising;
@@ -1409,7 +1411,7 @@ pub use double_bollinger_bands::{DoubleBollingerBands, DoubleBollingerBandsValue
 pub use linear_regression_channel::{LinearRegressionChannel, LinearRegressionChannelValue};
 pub use market_facilitation_index::MarketFacilitationIndex;
 pub use moving_average_envelope::{MovingAverageEnvelope, MovingAverageEnvelopeValue};
-pub use projection_bands::ProjectionBands;
+pub use projection_bands::{ProjectionBands, ProjectionCenter};
 mod adaptive_cycle;
 #[cfg(test)]
 mod adaptive_cycle_test;

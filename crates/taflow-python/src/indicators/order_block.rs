@@ -3,7 +3,7 @@ use crate::conversion::Columns5;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use taflow::stream::OrderBlock;
+use taflow::indicators::{OrderBlock, OrderBlockExtent};
 
 #[pyclass]
 pub struct OrderBlockOperator {
@@ -18,16 +18,23 @@ pub struct OrderBlockOperator {
 #[pymethods]
 impl OrderBlockOperator {
     #[new]
-    #[pyo3(signature = (swing_length=50, internal_length=5, atr_period=200, threshold=2.0))]
+    #[pyo3(signature = (swing_length=50, internal_length=5, atr_period=200, threshold=2.0, is_candle=false))]
     fn new(
         swing_length: usize,
         internal_length: usize,
         atr_period: usize,
         threshold: f64,
+        is_candle: bool,
     ) -> PyResult<Self> {
+        let extent = if is_candle {
+            OrderBlockExtent::Candle
+        } else {
+            OrderBlockExtent::Leg
+        };
         Ok(Self {
             inner: OrderBlock::new(swing_length, internal_length, atr_period, threshold)
-                .map_err(|error| PyValueError::new_err(error.to_string()))?,
+                .map_err(|error| PyValueError::new_err(error.to_string()))?
+                .with_extent(extent),
             ob: Vec::new(),
             top: Vec::new(),
             bottom: Vec::new(),
