@@ -18,8 +18,11 @@ class PremiumDiscount:
     window : int, default 20
         Positive rolling window used by the native Rust state.
 
-    ``compute`` returns ``(zone, equilibrium)`` arrays in that order, with
-    Rust-owned causal values. ``value`` exposes the latest pair or ``None``
+    ``compute`` returns ``(zone, equilibrium)`` arrays in that order. The equilibrium
+    is the middle between the highest and the lowest close of the last ``window`` bars,
+    or of all bars while there are fewer: there is no warm-up. The zone is ``int32``:
+    1 for a close above the equilibrium, a premium, -1 for one below it, a discount,
+    and 0 at it or without a number. ``value`` exposes the latest pair or ``None``
     before the first bar. ``append``, ``extend``, and ``reset`` mutate and
     return this adapter. No independent external oracle is available; this is
     a TAFlow session-zone definition.

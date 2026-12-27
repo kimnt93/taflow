@@ -10,14 +10,19 @@ from .._series import as_float64_series
 
 
 class RollingRank:
-    """Compute the percentile rank of each value in a trailing window.
+    """Rank of the latest value in its window, as a share of the window.
 
-    ``_input`` is the required chronological series and may be empty for a
-    fresh stream. ``timeperiod`` defaults to 14 and must be positive. The
-    native state emits NaN until the window is full and uses the causal
-    latest-value rank definition. ``compute`` returns one aligned float array;
-    ``value`` is the latest scalar or ``None`` during warm-up; lifecycle
-    mutators return ``self``. The independent oracle is pandas rolling apply.
+    It is the number of values up to and including the latest one in size, over
+    ``timeperiod``: ``1 / timeperiod`` for the smallest, 1 for the largest. Equal values
+    take the highest of their ranks. That is ``rolling(n).rank(method="max", pct=True)``
+    of pandas; its default ``method="average"`` gives them the mean rank.
+
+    Input: one chronological series. ``timeperiod`` defaults to 14 and must be
+    positive. Output: NaN on the first ``timeperiod - 1`` bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
     """
 
     def __init__(self, timeperiod: int = 14) -> None:

@@ -15,8 +15,8 @@ class ParabolicMovingAverageStop:
     series; supply the aligned series through ``extend`` after construction. ``length`` defaults to 10 and
     ``multiplier`` to 3.0. Rust owns Wilder ATR/EMA seeding, PMAX band
     transitions, warm-up (``value`` is ``None`` until ``length - 1`` bars),
-    and aligned output. ``compute`` returns ``(stop, trend)`` arrays, while
-    lifecycle mutators return ``self``. The independent oracle is
+    and aligned output. ``compute`` returns ``(stop, trend)`` arrays; ``trend`` is
+    ``int32``: 1, -1, and 0 during the warm-up. The lifecycle mutators return ``self``. The independent oracle is
     ``pandas-ta-classic.pmax``.
     """
 

@@ -8,17 +8,28 @@ from .._series import as_float64_series
 
 
 class OrnsteinUhlenbeckHalfLife:
-    """Ornstein-Uhlenbeck mean-reversion half-life of a price series.
+    """Bars after which half of a distance from the mean is gone.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `price`. Warm-up positions are represented by `NaN` in history."""
+    It is ``-ln 2 / slope``, where ``slope`` is that of the least-squares line of each
+    price change on the price before it, over the last ``timeperiod`` changes. A slope
+    of 0 or above has no half-life, and so has a window in which the price stands
+    still: NaN in the history, ``None`` as ``value``.
+
+    Input: ``price``, a chronological series. Output: NaN on the first ``timeperiod``
+    bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, timeperiod: int = 20) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

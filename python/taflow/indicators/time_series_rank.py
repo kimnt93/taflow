@@ -8,7 +8,20 @@ from .._series import as_float64_series
 
 
 class TimeSeriesRank:
-    """WorldQuant rank of each value within a trailing window."""
+    """Rank of the latest value in its window, as a share of the window: ``ts_rank``.
+
+    It is the number of values up to and including the latest one in size, over
+    ``timeperiod``. Equal values take the highest of their ranks. Kakushadze names
+    ``ts_rank(x, d)`` the rank in the past d days; the scale from ``1 / d`` to 1 and the
+    rule for equal values are choices of this class. ``RollingRank`` is the same.
+
+    Input: one chronological series. ``timeperiod`` defaults to 14 and must be
+    positive. Output: NaN on the first ``timeperiod - 1`` bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, timeperiod: int = 14) -> None:
         self._state = _Native(int(timeperiod))

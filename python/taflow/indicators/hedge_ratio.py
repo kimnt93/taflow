@@ -8,9 +8,18 @@ from .._series import as_float64_series
 
 
 class HedgeRatio:
-    """Rolling OLS hedge ratio over price levels.
+    """Slope of the least-squares line of ``y`` on ``x`` over a window of prices.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `x`, `y`. Warm-up positions are represented by `NaN` in history."""
+    The line has a constant: ``y = a + ratio * x``. A window in which ``x`` stands still
+    gives 0.
+
+    Inputs, in this order: ``x`` and ``y``, of equal length. Output: NaN on the first
+    ``timeperiod - 1`` bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(
         self,
@@ -20,8 +29,8 @@ class HedgeRatio:
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

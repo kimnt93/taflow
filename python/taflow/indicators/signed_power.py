@@ -8,7 +8,17 @@ from .._series import as_float64_series
 
 
 class SignedPower:
-    """Pointwise sign(x) times abs(x) raised to exponent."""
+    """Raise the size of a value to a power and keep its sign: ``sign(x) * abs(x)**a``.
+
+    Input: one series. ``exponent`` defaults to 2 and is the ``a``. There is no
+    warm-up. Kakushadze lists the function ``signedpower(x, a)`` as ``x^a``, which loses
+    the sign for an even power and has no real value for a negative ``x`` and a
+    fraction; its name asks for the sign.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, exponent: float = 2.0) -> None:
         self._state = _Native(float(exponent))

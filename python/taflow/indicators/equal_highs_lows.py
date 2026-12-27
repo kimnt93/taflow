@@ -8,9 +8,28 @@ from .._series import as_float64_series
 
 
 class EqualHighsLows:
-    """Causal equal-high/equal-low detection.
+    """Two swings of one kind in a row at nearly the same price.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `high`, `low`, `close`. Warm-up positions are represented by `NaN` in history."""
+    A swing is a bar without a higher high, or a lower low, within ``eq_len`` bars; it
+    is confirmed ``eq_len`` bars later. It is equal to the swing of its kind before it
+    when their prices differ by less than ``eq_threshold`` times the average true range
+    of Wilder at the bar of the confirmation. That is the rule of the script Smart Money
+    Concepts of LuxAlgo.
+
+    Inputs, in this order: ``high``, ``low``, ``close``, of equal length. ``compute``
+    returns three arrays, NaN on a bar without such an event:
+
+    1. 1 on a bar that confirms an equal high;
+    2. 1 on a bar that confirms an equal low;
+    3. the price of the new swing.
+
+    There is no event before the average true range has its first value, at bar number
+    ``atr_period + 1``.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(
         self,
@@ -22,12 +41,12 @@ class EqualHighsLows:
 
         Parameters
         ----------
-        eq_len : object
-            Equal-high/low lookback in bars.
-        atr_period : object
-            ATR lookback used for normalization.
-        eq_threshold : object
-            Equality tolerance for level matching.
+        eq_len : int, default 3
+            Bars on each side of a swing.
+        atr_period : int, default 200
+            Bars of the average true range.
+        eq_threshold : float, default 0.1
+            Largest difference of two prices, as a part of that range.
 
         Returns
         -------

@@ -8,17 +8,31 @@ from .._series import as_float64_series
 
 
 class SpreadZScore:
-    """Pairs-trading z-score of the rolling OLS spread ``y - beta*x``.
+    """Z-score of the spread ``y - ratio * x`` of two prices over a window.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `x`, `y`. Warm-up positions are represented by `NaN` in history."""
+    ``ratio`` is the slope of the least-squares line of ``y`` on ``x`` in the window, as
+    in ``HedgeRatio``. The result is the last spread less the mean of the window's
+    spreads, over their standard deviation with the divisor ``timeperiod``. A window in
+    which ``y`` stands still gives 0; when only ``x`` does, the spread is ``y``.
+
+    When a line runs through all points of a window no spread is left, and the result
+    is a rounding error over another: a number near 1 or -1, or 0.
+
+    Inputs, in this order: ``x`` and ``y``, of equal length. Output: NaN on the first
+    ``timeperiod - 1`` bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, timeperiod: int = 20) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

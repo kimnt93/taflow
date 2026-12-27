@@ -5,7 +5,19 @@ from .._series import as_float64_series
 
 
 class RollingCoefficientOfDetermination:
-    """Rolling coefficient of determination for two aligned series."""
+    """Share of the variance of ``y`` that a line on ``x`` explains, over a window.
+
+    It is ``1 - (squares left by the least-squares line) / (squares about the mean)``,
+    which is the square of the correlation. A window in which ``x`` or ``y`` stands still
+    gives 0.
+
+    Inputs, in this order: ``x`` and ``y``, of equal length. ``period`` defaults to 20.
+    Output: NaN on the first ``period - 1`` bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, period: int = 20) -> None:
         self._state = _Native(period)

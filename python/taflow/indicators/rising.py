@@ -9,14 +9,20 @@ from .._series import as_float64_series
 
 
 class Rising:
-    """Emit one when the latest value rises over the trailing comparison.
+    """Emit one when a value is above the one ``timeperiod`` bars back.
 
-    ``_input`` is the required chronological series and may be empty for a
-    fresh stream. ``timeperiod`` defaults to 1 and must be positive. Rust owns
-    the causal comparison and warm-up; ``compute`` returns one aligned float
-    array, ``value`` is the latest flag or ``None`` during warm-up, and
-    lifecycle mutators return ``self``. The oracle is pandas rolling comparison
-    arithmetic.
+    Only these two values are compared, not the ones between them. That is
+    ``increasing`` of pandas-ta-classic with ``strict=False``. ``ta.rising`` of Pine is
+    stricter: there the value must be above each of the last ``length`` values. With
+    the default ``timeperiod`` of 1 both are the same. 10, 14, 11, 12 with a
+    ``timeperiod`` of 3 give 1 here, and false in Pine.
+
+    Input: one chronological series. Output: 1 or 0 as a float, NaN on the first
+    ``timeperiod`` bars. ``timeperiod`` must be positive.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
     """
 
     def __init__(self, timeperiod: int = 1) -> None:

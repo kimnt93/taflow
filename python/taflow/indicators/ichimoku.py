@@ -10,6 +10,11 @@ from .._series import as_float64_series
 class Ichimoku:
     """Causal Ichimoku Kinko Hyo over required high, low, and close series.
     tenkan, kijun, and senkou are rolling midpoint periods.
+
+    ``compute`` returns five arrays: the conversion line, the base line, the leading
+    spans A and B, and the close. Each stands on the bar whose prices it is made of.
+    A chart draws the leading spans ``kijun`` bars ahead and the close ``kijun`` bars
+    back; here nothing is moved, so no result uses a later bar.
     """
 
     def __init__(
