@@ -43,6 +43,26 @@ EXTRA_PARAMETERS: dict[str, dict[str, Parameters]] = {
         f"swings-{length}": {"structure_from": "swings", "swing_length": length}
         for length in (1, 2, 5)
     },
+    "FractalDimension": {
+        f"returns-{period}": {"rescaled_range_of": "returns", "timeperiod": period}
+        for period in (4, 20)
+    },
+    "HighestSince": {"nan": {"before_first": "nan"}},
+    "LowestSince": {"nan": {"before_first": "nan"}},
+    "OrderBlock": {
+        f"candle-{outer}-{inner}": {
+            "block": "candle",
+            "swing_length": outer,
+            "internal_length": inner,
+            "atr_period": period,
+            "threshold": threshold,
+        }
+        for outer, inner, period, threshold in ((50, 5, 200, 2.0), (3, 1, 5, 1.2))
+    },
+    "ProjectionBands": {
+        f"bands-{period}": {"center": "bands", "period": period}
+        for period in (1, 2, 20)
+    },
     "FairValueGap": {
         f"zones-{most}": {"max_zones": most} for most in (1, 3)
     },

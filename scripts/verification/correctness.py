@@ -772,20 +772,20 @@ def numpy_oracle(spec: Spec, arrays):
 
     def roll_spread():
         period = int(constructor_value(spec, "timeperiod"))
-        delta = np.diff(arrays[0], prepend=arrays[0][0])
-        if len(delta) <= period:
-            return np.full(len(delta), np.nan)
+        output = np.full(len(arrays[0]), np.nan)
+        if len(output) <= period + 1:
+            return output
+        delta = np.diff(arrays[0])
         left, right = (
             trailing_windows(delta[1:], period),
             trailing_windows(delta[:-1], period),
         )
-        output = np.full(len(delta), np.nan)
         covariance = np.sum(
             (left - left.mean(axis=1, keepdims=True))
             * (right - right.mean(axis=1, keepdims=True)),
             axis=1,
         ) / (period - 1)
-        output[period:] = 2.0 * np.sqrt(np.maximum(-covariance, 0.0))
+        output[period + 1 :] = 2.0 * np.sqrt(np.maximum(-covariance, 0.0))
         return output
 
     def rolling_percentile():
@@ -1592,6 +1592,88 @@ def structures_of_swings(high, low, close, structure_from: str, swing_length: in
     return bos, choch, level, broken
 
 
+def extreme_since_true(pick):
+    """Look back from each bar for the last true condition, and pick from there."""
+
+    def search(condition, values, before_first: str):
+        output = np.full(len(values), np.nan)
+        for bar in range(len(values)):
+            found = np.flatnonzero(condition[: bar + 1])
+            if len(found):
+                output[bar] = pick(values[found[-1] : bar + 1])
+        return output
+
+    return search
+
+
+def middle_of_projection_bands(values, center: str, period: int = 20):
+    """Fit a line to each window with NumPy and move its values to the last bar."""
+    output = np.full(len(values), np.nan)
+    bars = np.arange(period)
+    for bar, window in _windows(values, period):
+        slope = np.polyfit(bars, window - window.mean(), 1)[0]
+        moved = window + slope * (period - 1 - bars)
+        output[bar] = (moved.max() + moved.min()) / 2.0
+    return output
+
+
+def dimension_of_returns(prices, rescaled_range_of: str, timeperiod: int = 20):
+    """R/S of the log returns of each window and of its halves."""
+
+    def rescaled(returns):
+        sums = np.cumsum(returns - returns.mean())
+        return np.ptp(sums) / returns.std()
+
+    output = np.full(len(prices), np.nan)
+    half = timeperiod // 2
+    for bar, window in _windows(np.diff(np.log(prices)), timeperiod):
+        parts = [rescaled(window[:half]), rescaled(window[half : 2 * half])]
+        slope = np.log(rescaled(window) / np.mean(parts)) / np.log(timeperiod / half)
+        output[bar + 1] = 2.0 - np.clip(slope, 0.0, 1.0)
+    return output
+
+
+def candle_blocks(
+    high, low, close, volume, block: str, swing_length: int, internal_length: int
+):
+    """Name each swing by its own bar; a block is the bar where a move started."""
+
+    def swings(length):
+        found = {}
+        for bar, window in _windows(np.column_stack([high, low]), 2 * length + 1):
+            top, bottom = window[length]
+            is_high, is_low = top == window[:, 0].max(), bottom == window[:, 1].min()
+            if is_high != is_low:
+                found[bar] = 1.0 if is_high else -1.0, bar - length
+        return found
+
+    import talib
+
+    ranges = talib.ATR(high, low, close, 200)
+    inner, outer = swings(internal_length), swings(swing_length)
+    outputs = np.full((5, len(close)), np.nan)
+    last, level, waiting = {}, {}, []
+    for bar in range(len(close)):
+        if bar in inner:
+            sign, centre = inner[bar]
+            last[sign] = centre
+            price = high[centre] if sign > 0 else low[centre]
+            start = last.get(-sign)
+            if start is not None and (price - level.get(sign, np.nan)) * sign > 0.0:
+                if not high[start] - low[start] >= 2.0 * ranges[start]:
+                    outputs[:4, bar] = sign, high[start], low[start], volume[start]
+                    waiting.append((sign, start))
+                    level[sign] = price
+        if bar in outer:
+            sign, centre = outer[bar]
+            level[sign] = high[centre] if sign > 0 else low[centre]
+        for sign, start in list(waiting):
+            if low[bar] <= low[start] if sign > 0 else high[bar] >= high[start]:
+                outputs[4, bar] = sign
+                waiting.remove((sign, start))
+    return tuple(outputs)
+
+
 # For each class the keywords of its new definition and a search written from it.
 NEW_DEFINITIONS = {
     "BarsSince": ({"before_first": "nan"}, counts_since_true),
@@ -1606,6 +1688,14 @@ NEW_DEFINITIONS = {
         {"structure_from": "swings", "swing_length": 2},
         structures_of_swings,
     ),
+    "HighestSince": ({"before_first": "nan"}, extreme_since_true(np.max)),
+    "LowestSince": ({"before_first": "nan"}, extreme_since_true(np.min)),
+    "ProjectionBands": ({"center": "bands"}, middle_of_projection_bands),
+    "FractalDimension": ({"rescaled_range_of": "returns"}, dimension_of_returns),
+    "OrderBlock": (
+        {"block": "candle", "swing_length": 10, "internal_length": 3},
+        candle_blocks,
+    ),
 }
 
 
@@ -1618,6 +1708,8 @@ def verify_new_definition(spec: Spec, data: dict, bars: int, split: int) -> dict
     arrays = spec.arrays(data, bars)
     if name == "BarsSince":
         arrays = [np.arange(bars) % 11 == 5]
+    elif name in ("HighestSince", "LowestSince"):
+        arrays = [np.arange(bars) % 11 == 5, data["close"][:bars]]
     elif name == "RollingVarianceRatio":
         # The registry gives it the same series twice.
         arrays = [data["close"][:bars], data["close2"][:bars]]
