@@ -276,6 +276,10 @@ Some classes have a corrected definition beside the one of 0.1.2. The constructo
 | `RollingCalmar`, `RollingRecoveryFactor` | `with_basis` | `EquityBasis::Fraction` |
 | `BreakOfStructureChangeOfCharacter` | `with_structure_from` | `StructureFrom::Swings` |
 | `RollingVarianceRatio` | `with_ratio_of` | `VarianceRatioOf::Horizons` |
+| `ProjectionBands` | `with_center` | `ProjectionCenter::Bands` |
+| `OrderBlock` | `with_extent` | `OrderBlockExtent::Candle` |
+| `FractalDimension` | `with_rescaled_range_of` | `RescaledRangeOf::Returns` |
+| `HighestSince`, `LowestSince` | `with_before_first` | `ExtremeBeforeFirst::Nan` |
 | `AverageDrawdown`, `ConditionalDrawdownAtRisk` of `taflow-metrics` | `with_peak_tolerance` | `primitives::PeakTolerance::Rounding` |
 | `ActiveZoneList` | `advance_flags` in place of `advance` | a flag for each zone that was active before the bar |
 

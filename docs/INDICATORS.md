@@ -6,6 +6,8 @@
 
 Classes are sorted alphabetically by their full canonical names. Python signatures are introspected from the installed adapters; Rust signatures come from each canonical implementation file. Python defaults are shown verbatim. Rust has no default arguments, so every Rust constructor parameter is explicit.
 
+[Definitions](DEFINITIONS.md) names the published source of each class that no library of the correctness report has, and says where the class differs.
+
 ## Python usage
 
 Every class behaves the same way:
@@ -230,7 +232,7 @@ parameters. Passing Python data by keyword always works.
 | `ForceIndex` | — | `(close, volume)` | `(period: int = 13)` | `(close: float, volume: float)` | `(close: Any, volume: Any)` | `new(period: usize)` | `append(&mut self, close: f64, volume: f64)` |
 | `FourPointHarmonicPattern` | — | `(open, high, low, close)` | `()` | `(open: float, high: float, low: float, close: float)` | `(open: Any, high: Any, low: Any, close: Any)` | `new()` | `append(&mut self, _open: f64, high: f64, low: f64, _close: f64)` |
 | `FracDiff` | — | `(input)` | `(d: float = 0.5, threshold: float = 1e-05)` | `(input: float)` | `(input: Any)` | `new(d: f64, threshold: f64)` | `append(&mut self, input: f64)` |
-| `FractalDimension` | — | `(prices)` | `(timeperiod: int = 20)` | `(price: float)` | `(prices: Any)` | `new(period: usize)` | `append(&mut self, input: f64)` |
+| `FractalDimension` | — | `(prices)` | `(timeperiod: int = 20, *, rescaled_range_of: str \| None = None)` | `(price: float)` | `(prices: Any)` | `new(period: usize)` | `append(&mut self, input: f64)` |
 | `GapDown` | — | `(high, low)` | `()` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new()` | `append(&mut self, high: f64, low: f64)` |
 | `GapUp` | — | `(high, low)` | `()` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new()` | `append(&mut self, high: f64, low: f64)` |
 | `GarmanKlass` | — | `(_open, high, low, close)` | `(timeperiod: int = 20)` | `(_open: float, high: float, low: float, close: float)` | `(_open: Any, high: Any, low: Any, close: Any)` | `new(timeperiod: usize)` | `append(&mut self, open: f64, high: f64, low: f64, close: f64)` |
@@ -242,7 +244,7 @@ parameters. Passing Python data by keyword always works.
 | `HeikinAshi` | — | `(_open, high, low, close)` | `()` | `(_open: float, high: float, low: float, close: float)` | `(_open: Any, high: Any, low: Any, close: Any)` | `new()` | `append(&mut self, open: f64, high: f64, low: f64, close: f64)` |
 | `HighLowIndex` | — | `(new_highs, new_lows)` | `(period: int = 10)` | `(new_highs: float, new_lows: float)` | `(new_highs: Any, new_lows: Any)` | `new(period: usize)` | `append(&mut self, new_highs: f64, new_lows: f64)` |
 | `HigherHigh` | — | `(high, low)` | `()` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new()` | `append(&mut self, high: f64, low: f64)` |
-| `HighestSince` | — | `(condition, _input)` | `()` | `(condition: bool, _input: float)` | `(condition: Any, _input: Any)` | `new()` | `append(&mut self, condition: bool, input: f64)` |
+| `HighestSince` | — | `(condition, _input)` | `(*, before_first: str \| None = None)` | `(condition: bool, _input: float)` | `(condition: Any, _input: Any)` | `new()` | `append(&mut self, condition: bool, input: f64)` |
 | `HilbertDominantCycle` | — | `(prices)` | `()` | `(price: float)` | `(prices: Any)` | `new()` | `append(&mut self, input: f64)` |
 | `HilbertTransformDominantCyclePeriod` | HT_DCPERIOD | `(_input)` | `()` | `(value: float)` | `(_input: Any)` | `new()` | `append(&mut self, input: f64)` |
 | `HilbertTransformDominantCyclePhase` | HT_DCPHASE | `(_input)` | `()` | `(value: float)` | `(_input: Any)` | `new()` | `append(&mut self, input: f64)` |
@@ -272,7 +274,7 @@ parameters. Passing Python data by keyword always works.
 | `Liquidity` | — | `(high, low)` | `(swing_length: int = 50, range_percent: float = 0.01)` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new(swing_length: usize, range_percent: f64)` | `append(&mut self, high: f64, low: f64, _close: f64)` |
 | `LogReturn` | — | `(_input)` | `(timeperiod: int = 1)` | `(_input: float)` | `(_input: Any)` | `new(timeperiod: usize)` | `append(&mut self, input: f64)` |
 | `LowerLow` | — | `(high, low)` | `()` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new()` | `append(&mut self, high: f64, low: f64)` |
-| `LowestSince` | — | `(condition, _input)` | `()` | `(condition: bool, _input: float)` | `(condition: Any, _input: Any)` | `new()` | `append(&mut self, condition: bool, input: f64)` |
+| `LowestSince` | — | `(condition, _input)` | `(*, before_first: str \| None = None)` | `(condition: bool, _input: float)` | `(condition: Any, _input: Any)` | `new()` | `append(&mut self, condition: bool, input: f64)` |
 | `MarketFacilitationIndex` | — | `(high, low, volume)` | `()` | `(high: float, low: float, volume: float)` | `(high: Any, low: Any, volume: Any)` | `new()` | `append(&mut self, h: f64, l: f64, v: f64)` |
 | `MassIndex` | — | `(high, low)` | `(ema_period: int = 9, sum_period: int = 25)` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new(ema_period: usize, sum_period: usize)` | `append(&mut self, high: f64, low: f64)` |
 | `MathAbs` | — | `(_input)` | `()` | `(_input: float)` | `(_input: Any)` | `new()` | `append(&mut self, input: f64)` |
@@ -323,7 +325,7 @@ parameters. Passing Python data by keyword always works.
 | `NormalizedAverageTrueRange` | NATR | `(high, low, close)` | `(timeperiod: int = 14)` | `(high: float, low: float, close: float)` | `(high: Any, low: Any, close: Any)` | `new(period: usize)` | `append(&mut self, high: f64, low: f64, close: f64)` |
 | `OnBalanceVolume` | OBV | `(close, volume)` | `()` | `(close: float, volume: float)` | `(close: Any, volume: Any)` | `new()` | `append(&mut self, close: f64, volume: f64)` |
 | `OpeningRange` | — | `(high, low, close, anchor)` | `(bars: int = 30)` | `(high: float, low: float, close: float, anchor: bool)` | `(high: Any, low: Any, close: Any, anchor: Any)` | `try_new(bars: usize)` | `append(&mut self, high: f64, low: f64, close: f64, anchor: bool)` |
-| `OrderBlock` | — | `(high, low, close, volume)` | `(swing_length: int = 50, internal_length: int = 5, atr_period: int = 200, threshold: float = 2.0)` | `(high: float, low: float, close: float, volume: float)` | `(high: Any, low: Any, close: Any, volume: Any)` | `new(swing_length: usize, internal_length: usize, atr_period: usize, threshold: f64)` | `append(&mut self, high: f64, low: f64, close: f64, volume: f64)` |
+| `OrderBlock` | — | `(high, low, close, volume)` | `(swing_length: int = 50, internal_length: int = 5, atr_period: int = 200, threshold: float = 2.0, *, block: str \| None = None)` | `(high: float, low: float, close: float, volume: float)` | `(high: Any, low: Any, close: Any, volume: Any)` | `new(swing_length: usize, internal_length: usize, atr_period: usize, threshold: f64)` | `append(&mut self, high: f64, low: f64, close: f64, volume: f64)` |
 | `OrnsteinUhlenbeckHalfLife` | — | `(price)` | `(timeperiod: int = 20)` | `(price: float)` | `(price: Any)` | `new(timeperiod: usize)` | `append(&mut self, price: f64)` |
 | `OutsideBar` | — | `(high, low)` | `()` | `(high: float, low: float)` | `(high: Any, low: Any)` | `new()` | `append(&mut self, high: f64, low: f64)` |
 | `OvernightGap` | — | `(open, high, low, close, volume, timestamp)` | `(utc_offset_minutes: int = 0)` | `(open: float, high: float, low: float, close: float, volume: float, timestamp: int)` | `(open: Any, high: Any, low: Any, close: Any, volume: Any, timestamp: Any)` | `new(utc_offset_minutes: i32)` | `append(&mut self, open: f64, _high: f64, _low: f64, close: f64, _volume: f64, timestamp: i64)` |
@@ -341,7 +343,7 @@ parameters. Passing Python data by keyword always works.
 | `PositiveVolumeIndex` | — | `(close, volume)` | `()` | `(close: float, volume: float)` | `(close: Any, volume: Any)` | `new()` | `append(&mut self, close: f64, volume: f64)` |
 | `PremiumDiscount` | — | `(close)` | `(window: int = 20)` | `(close: float)` | `(close: Any)` | `new(period: usize)` | `append(&mut self, close: f64)` |
 | `PreviousHighLow` | — | `(new_session, high, low)` | `()` | `(new_session: bool, high: float, low: float)` | `(new_session: Any, high: Any, low: Any)` | `new()` | `append(&mut self, new_session: bool, high: f64, low: f64)` |
-| `ProjectionBands` | — | `(values)` | `(period: int = 20)` | `(value: float)` | `(values: Any)` | `new(period: usize)` | `append(&mut self, x: f64)` |
+| `ProjectionBands` | — | `(values)` | `(period: int = 20, *, center: str \| None = None)` | `(value: float)` | `(values: Any)` | `new(period: usize)` | `append(&mut self, x: f64)` |
 | `QuartileBands` | — | `(prices)` | `(period: int = 20)` | `(price: float)` | `(prices: Any)` | `new(period: usize)` | `append(&mut self, x: f64)` |
 | `RateOfChange` | ROC | `(values)` | `(timeperiod: int = 14)` | `(value: float)` | `(values: Any)` | `new(period: usize)` | `append(&mut self, input: f64)` |
 | `RateOfChangePercent` | ROCP | `(values)` | `(timeperiod: int = 14)` | `(value: float)` | `(values: Any)` | `new(period: usize)` | `append(&mut self, input: f64)` |
