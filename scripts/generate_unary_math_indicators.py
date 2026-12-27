@@ -144,6 +144,9 @@ class {class_name}(MathUnaryState):
     The output is a same-length ``float64`` array with no rolling warm-up.
     Domain behavior follows IEEE 754. The independent correctness oracle is
     ``{oracle_name}``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _Native{class_name}

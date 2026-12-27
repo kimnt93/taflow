@@ -137,10 +137,13 @@ class {class_name}:
     Construct with no arguments, then supply the chronological numeric series
     through ``extend`` or ``append``. There is no warm-up. Correctness maps to
     the Polars ``Series.{polars_method}`` expression.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _Native{class_name}()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native{class_name}(keep_history=keep_history)
 
     def append(self, _input: float) -> "{class_name}":
         """Append one observation and return this indicator."""
@@ -195,7 +198,8 @@ def test_{module}_matches_polars_and_lifecycle() -> None:
 '''
 
 
-NATIVE_ADAPTER = '''use numpy::{{PyArray1, PyReadonlyArray1}};
+NATIVE_ADAPTER = '''use crate::history::{{History, KeepHistory}};
+use numpy::{{PyArray1, PyReadonlyArray1}};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use taflow::stream::{class_name} as {class_name}State;
@@ -203,17 +207,18 @@ use taflow::stream::{class_name} as {class_name}State;
 #[pyclass]
 pub struct {class_name} {{
     inner: {class_name}State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }}
 
 #[pymethods]
 impl {class_name} {{
     #[new]
-    fn new() -> PyResult<Self> {{
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {{
         Ok(Self {{
             inner: {class_name}State::new()
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }})
     }}
 
@@ -225,12 +230,12 @@ impl {class_name} {{
 
     fn extend(&mut self, py: Python<'_>, input: PyReadonlyArray1<f64>) -> PyResult<()> {{
         let input = input.as_slice()?;
-        py.allow_threads(|| self.inner.extend_slice_into(input, &mut self.outputs));
+        py.allow_threads(|| self.inner.extend_slice_into(input, &mut self.outputs.lend()));
         Ok(())
     }}
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {{
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }}
 
     #[getter]

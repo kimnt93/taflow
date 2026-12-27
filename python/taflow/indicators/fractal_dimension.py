@@ -50,7 +50,10 @@ class FractalDimension:
     """
 
     def __init__(
-        self, timeperiod: int = 20, *, rescaled_range_of: str | None = None,
+        self,
+        timeperiod: int = 20,
+        *,
+        rescaled_range_of: str | None = None,
         keep_history: int | None = None,
     ) -> None:
         """Initialize an empty state; see the class for the parameters."""

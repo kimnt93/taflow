@@ -157,6 +157,9 @@ class {class_name}({base}):
     Construct with no arguments, then supply aligned chronological
     {", ".join(inputs)} series through ``extend`` or ``append``. Output has no
     rolling warm-up and maps to TA-Lib ``{oracle}``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _Native{class_name}
