@@ -68,6 +68,7 @@
       "refused": "after the same bars: 8,000,000 bytes",
       "tests": [
         "test_taf18_r5_the_buffer_is_bounded_by_the_limit",
+        "test_taf18_r5_bar_by_bar_holds_no_more_than_in_one_call",
         "test_taf18_r5_a_long_feed_keeps_the_process_small"
       ]
     },
