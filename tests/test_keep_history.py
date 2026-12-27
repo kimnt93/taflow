@@ -39,6 +39,22 @@ PARAMETERS = golden_series.PARAMETERS | {
 }
 # Classes that take a missing number for a period would refuse it.
 NO_NAN = ("periods", "timestamp", "new_session", "anchor", "condition", "entry", "exit")
+# Keywords beside `keep_history`, with the values to test together with it.
+CHOICES: dict[str, dict[str, list[Any]]] = {
+    "BarsSince": {"before_first": ["nan", "zero"]},
+    "BreakOfStructureChangeOfCharacter": {"structure_from": ["swings", "bars"]},
+    "CommodityChannelIndex": {},  # The names of the columns of a table.
+    "FairValueGap": {"max_zones": [1, 3]},
+    "FractalDimension": {"rescaled_range_of": ["returns", "prices"]},
+    "HighestSince": {"before_first": ["nan", "start"]},
+    "LowestSince": {"before_first": ["nan", "start"]},
+    "OrderBlock": {"block": ["candle", "leg"]},
+    "ProjectionBands": {"center": ["bands", "mean"]},
+    "RollingCalmar": {"basis": ["fraction", "absolute"]},
+    "RollingRecoveryFactor": {"basis": ["fraction", "absolute"]},
+    "RollingVarianceRatio": {"ratio_of": ["horizons", "series"]},
+    "SessionVolumeLevels": {"bin_size": [1.0, None]},
+}
 # Classes that store no output, and what they have instead.
 WITHOUT_HISTORY = {
     "ActiveZoneList": "has no compute(): it holds zones, at most `capacity`",
@@ -150,6 +166,9 @@ def test_taf18_r7_the_keyword_is_keyword_only_and_optional(cls: type) -> None:
     parameter = inspect.signature(cls).parameters["keep_history"]
     assert parameter.kind is parameter.KEYWORD_ONLY, f"TAF18-R7: {cls.__name__}"
     assert parameter.default is None, f"TAF18-R7: {cls.__name__}"
+    assert list(inspect.signature(cls).parameters)[-1] == "keep_history", (
+        f"TAF18-R7: {cls.__name__}: the other parameters stand before it"
+    )
 
 
 def test_taf18_r7_a_metric_gives_one_number_however_many_bars() -> None:
@@ -193,9 +212,8 @@ def warm_up(cls: type) -> int:
 WARM_UPS: dict[type, int] = {}
 
 
-def draw_case(number: int) -> tuple[Case, np.random.Generator]:
+def draw_case(number: int, cls: type) -> tuple[Case, np.random.Generator]:
     rng = np.random.default_rng(number)
-    cls = CLASSES[number % len(CLASSES)]
     if cls not in WARM_UPS:
         WARM_UPS[cls] = warm_up(cls)
     steps = []
@@ -223,11 +241,12 @@ def draw_series(cls: type, rng: np.random.Generator) -> list[np.ndarray]:
     return series
 
 
-def run_case(number: int, more: dict[str, Any] | None = None) -> None:
-    case, rng = draw_case(number)
-    limited, twin = build(case.cls, keep_history=case.limit), build(case.cls)
+def run_case(number: int, cls: type, **choice: Any) -> None:
+    case, rng = draw_case(number, cls)
+    limited = build(cls, **choice, keep_history=case.limit)
+    twin = build(cls, **choice)
     series = draw_series(case.cls, rng)
-    label = f"case {number}, {case.cls.__name__}(keep_history={case.limit})"
+    label = f"case {number}, {cls.__name__}({choice}, keep_history={case.limit})"
     bar = fed = 0
     for kind, count in case.steps:
         where = f"{label}: {kind} {count} after {fed} bars"
@@ -260,7 +279,26 @@ def test_taf18_r1_the_newest_outputs_are_those_of_an_unlimited_object() -> None:
     sma = taflow.SimpleMovingAverage(2, keep_history=2).extend([1.0, 3.0, 5.0, 7.0])
     assert sma.compute().tolist() == [4.0, 6.0], "TAF18-R1: its example"
     for number in range(max(CASES, len(CLASSES))):
-        run_case(number)
+        run_case(number, CLASSES[number % len(CLASSES)])
+
+
+def other_keywords(cls: type) -> set[str]:
+    parameters = inspect.signature(cls).parameters.values()
+    names = {one.name for one in parameters if one.kind is one.KEYWORD_ONLY}
+    return names - {"keep_history"}
+
+
+def test_taf18_r1_beside_every_other_keyword() -> None:
+    """The definitions that a keyword chooses, the new ones and those of today."""
+    tested = [cls for cls in CLASSES if other_keywords(cls)]
+    assert {cls.__name__ for cls in tested} == set(CHOICES), "add its values to CHOICES"
+    for cls in tested:
+        choices = CHOICES[cls.__name__]
+        assert not choices or set(choices) == other_keywords(cls), cls.__name__
+        for keyword, values in choices.items():
+            for value in values:
+                for number in range(max(CASES // 100, 30)):
+                    run_case(number, cls, **{keyword: value})
 
 
 def test_taf18_r3_reset_keeps_the_limit_and_starts_the_count_again() -> None:
@@ -616,12 +654,28 @@ def test_a_pipeline_takes_indicators_with_a_limit() -> None:
     assert_same(bands.compute(), tail(whole.compute(), 7), "pipeline")
 
 
+def warnings_of(cls: type, **keywords: Any) -> list[tuple[str, str]]:
+    """Return the text and the file of each warning that the constructor gives."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        cls(**keywords)
+    return [(str(one.message), one.filename) for one in caught]
+
+
 def test_a_warning_points_at_the_line_of_the_caller() -> None:
-    for name in ("BarsSince", "SessionVolumeLevels", "RollingCalmar"):
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            getattr(taflow, name)(keep_history=5)
-        assert [one.filename for one in caught] == [__file__], name
+    """The keyword changes no warning, and a choice silences it beside the keyword."""
+    warned = set()
+    for cls in CLASSES:
+        plain = warnings_of(cls)
+        limited = warnings_of(cls, keep_history=5)
+        assert limited == plain, cls.__name__
+        assert all(file == __file__ for _, file in limited), cls.__name__
+        warned |= {cls.__name__} if limited else set()
+        for keyword, values in CHOICES.get(cls.__name__, {}).items():
+            for value in values:
+                chosen = warnings_of(cls, **{keyword: value}, keep_history=5)
+                assert chosen == [], f"{cls.__name__}({keyword}={value!r})"
+    assert warned == set(CHOICES) - {"CommodityChannelIndex", "FairValueGap"}
 
 
 def test_a_subclass_with_the_arguments_of_before() -> None:
