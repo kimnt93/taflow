@@ -190,6 +190,19 @@ missing. This is the live path: the time for a bar does not grow with the histor
 the graph has seen, unless a node keeps [zones or bins without a
 limit](STREAMING.md#zone-lists).
 
+The graph stores no outputs, but each indicator in it does. For a feed that never
+ends, give them `keep_history`. The outputs of the graph stay the same:
+
+```python
+live = TAPipeline()
+fast = live.indicator(
+    "fast", SimpleMovingAverage(timeperiod=5, keep_history=1), live.source("close")
+)
+live.output("fast", fast)
+history = live.extend({"close": close})     # as long as the input
+tick = live.append({"close": 100.5})
+```
+
 `extend` is a loop of `append` over the columns — verified bitwise — so you can
 backfill with `extend` and then continue with `append` and get the same numbers you
 would have had feeding every bar individually. This holds for a large integer too,
