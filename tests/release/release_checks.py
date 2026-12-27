@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The decisions of the release workflow, as one command for each of its steps.
+"""The decisions of `release.yml` and `publish.yml`, one command for each step.
 
-`.github/workflows/release.yml` calls this file, and `test_release_checks.py`
-tests it. It needs only the standard library. A refusal is one plain sentence
-for each reason, and exit code 1.
+`test_release_checks.py` tests this file. It needs only the standard library, and
+some commands need `git` or `gh`. A refusal is one plain sentence for each
+reason, and exit code 1.
 
     python3 tests/release/release_checks.py versions
 """
@@ -28,6 +28,10 @@ except ModuleNotFoundError:  # Python 3.10, where pytest brings tomli
 
 ROOT = Path(__file__).resolve().parents[2]
 ENVIRONMENT = "release"
+MAIN = "refs/heads/main"
+# GitHub keeps this name for the token of a workflow run: no account can have it.
+UPLOADER = "github-actions[bot]"
+REGISTRIES = ("PyPI", "crates.io")
 CRATES = ("taflow", "taflow-metrics")
 WORKSPACE = (*CRATES, "taflow-python")
 # The wheels of one release, by the name of their target in the workflow.
@@ -45,6 +49,10 @@ RELATIVE_LINK = re.compile(r"\]\((?![a-z]+:|#)([^)]+)\)")
 
 class Refused(Exception):
     """The release must not go on; the text says why."""
+
+
+def _run(*command: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, text=True, check=False, cwd=cwd)
 
 
 # --- Versions and changelog ---------------------------------------------------
@@ -138,6 +146,47 @@ def release_notes(changelog: str, version: str, repository: str) -> str:
     return RELATIVE_LINK.sub(lambda link: f"]({base}{link[1]})", body) + "\n"
 
 
+# --- The tag of a version that is out -----------------------------------------
+
+
+def check_ref(ref: str) -> None:
+    """Refuse a run that was not started on the branch main."""
+    if ref != MAIN:
+        raise Refused(f"Start this workflow on the branch main, not on {ref!r}.")
+
+
+def commit_of_tag(tag: str, root: Path = ROOT) -> str:
+    """Return the commit of a tag `v<version>` that is on main.
+
+    The tag is a text that somebody typed: nothing uses it before its form is
+    right. The checkout is that of main, with every tag and commit.
+    """
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise Refused(f"{tag!r} is no tag of a release, such as v0.2.0.")
+    name = f"refs/tags/{tag}^{{commit}}"
+    found = _run("git", "rev-parse", "--verify", "--quiet", name, cwd=root)
+    if found.returncode:
+        raise Refused(f"The tag {tag} does not exist.")
+    commit = found.stdout.strip()
+    on_main = _run("git", "merge-base", "--is-ancestor", commit, "HEAD", cwd=root)
+    if on_main.returncode:
+        raise Refused(f"The commit {commit} of the tag {tag} is not on main.")
+    return commit
+
+
+def rust_of(root: Path) -> str:
+    """Return the Rust version that `release.yml` of a commit packs with."""
+    workflow = root / ".github/workflows/release.yml"
+    named = re.findall(
+        r'^  RUSTUP_TOOLCHAIN: "([0-9]+\.[0-9]+\.[0-9]+)"$',
+        workflow.read_text(encoding="utf-8"),
+        re.M,
+    )
+    if len(named) != 1:
+        raise Refused("release.yml of the tag names no single version of Rust.")
+    return named[0]
+
+
 # --- The approval -------------------------------------------------------------
 
 
@@ -225,8 +274,8 @@ def compare_files(found: dict[str, str], tested: dict[str, str]) -> None:
 # --- crates.io ----------------------------------------------------------------
 
 
-def crate_versions(crate: str) -> set[str] | None:
-    """Return the versions on crates.io, or None when the crate is not there."""
+def crate_versions(crate: str) -> dict[str, str] | None:
+    """Return the SHA-256 of each version on crates.io, or None without the crate."""
     url = f"https://index.crates.io/{crate[:2]}/{crate[2:4]}/{crate}"
     try:
         with urllib.request.urlopen(url, timeout=30) as answer:
@@ -235,34 +284,43 @@ def crate_versions(crate: str) -> set[str] | None:
         if error.code == 404:
             return None
         raise
-    return {json.loads(line)["vers"] for line in lines}
+    versions = (json.loads(line) for line in lines)
+    return {version["vers"]: version["cksum"] for version in versions}
 
 
 def crates_to_publish(
-    version: str, published: dict[str, set[str] | None]
-) -> tuple[list[str], list[str]]:
-    """Return the crates that the workflow uploads, and a message for the others."""
-    upload, messages = [], []
+    version: str, sums: dict[str, str], published: dict[str, dict[str, str] | None]
+) -> list[str]:
+    """Return the crates that crates.io does not have in this version.
+
+    `sums` are those of the release. Refuse for a crate that crates.io does not
+    know, because it trusts no workflow for it, and for another file.
+    """
+    upload, problems = [], []
     for crate, there in published.items():
+        file = f"{crate}-{version}.crate"
         if there is None:
-            messages.append(
-                f"::warning::{crate} is not on crates.io yet. Its first upload is "
-                "made by hand: see docs/RELEASING.md."
+            problems.append(
+                f"{crate} is not on crates.io yet. Its first upload is made by "
+                "hand: see docs/RELEASING.md."
             )
-        elif version in there:
-            messages.append(f"::notice::{crate} {version} is on crates.io already.")
-        else:
+        elif version not in there:
             upload.append(crate)
-    return upload, messages
+        elif there[version] != sums[file]:
+            problems.append(
+                f"crates.io has another {file} than the release: "
+                f"{there[version]}, not {sums[file]}. See docs/RELEASING.md."
+            )
+    if problems:
+        raise Refused("\n".join(problems))
+    return upload
 
 
 # --- The GitHub release -------------------------------------------------------
 
 
 def gh(*arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["gh", *arguments], capture_output=True, text=True, check=False
-    )
+    return _run("gh", *arguments)
 
 
 def _must(result: subprocess.CompletedProcess[str]) -> str:
@@ -306,6 +364,55 @@ def publish_release(tag: str, notes: Path, files: list[Path]) -> list[str]:
     return [path.name for path in missing]
 
 
+def published_files(repository: str, tag: str) -> dict[str, str]:
+    """Return the SHA-256 that GitHub shows for each file of a release.
+
+    Refuse a draft, a release that does not hold exactly the files of its
+    version, and a file that no workflow uploaded: somebody replaced it by hand.
+    """
+    answer = gh("api", f"repos/{repository}/releases/tags/{tag}")
+    if answer.returncode and "HTTP 404" in answer.stderr:
+        raise Refused(f"There is no published GitHub release {tag}.")
+    release = json.loads(_must(answer))
+    if release["draft"] or release["tag_name"] != tag:
+        raise Refused(f"There is no published GitHub release {tag}.")
+    files = {asset["name"]: asset for asset in release["assets"]}
+    expected = expected_files(tag.removeprefix("v"))
+    problems = [
+        f"{name} does not belong to the release {tag}."
+        for name in sorted(files.keys() - expected)
+    ]
+    problems += [
+        f"{name} is missing in the release {tag}."
+        for name in sorted(expected - files.keys())
+    ]
+    for name, asset in sorted(files.items()):
+        uploader = (asset["uploader"] or {}).get("login")
+        if uploader != UPLOADER:
+            problems.append(f"{name} was uploaded by {uploader}, not by {UPLOADER}.")
+        if asset["state"] != "uploaded":
+            problems.append(f"The upload of {name} did not end.")
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", asset["digest"] or ""):
+            problems.append(f"GitHub shows no SHA-256 for {name}.")
+    if problems:
+        raise Refused("\n".join(problems))
+    return {name: files[name]["digest"].removeprefix("sha256:") for name in files}
+
+
+def download_release(repository: str, tag: str, folder: Path) -> dict[str, str]:
+    """Download the files of a release and return their SHA-256."""
+    shown = published_files(repository, tag)
+    options = ["--repo", repository, "--dir", str(folder)]
+    _must(gh("release", "download", tag, *options))
+    found = checksums(files_below(folder))
+    if found != shown:
+        differ = sorted(n for n in found.keys() | shown if found.get(n) != shown.get(n))
+        raise Refused(
+            "The download differs from what GitHub shows: " + ", ".join(differ) + "."
+        )
+    return found
+
+
 # --- Commands -----------------------------------------------------------------
 
 
@@ -316,7 +423,41 @@ def set_output(name: str, value: str) -> None:
 
 
 def command_versions(options: argparse.Namespace) -> None:
-    print(f"Every place says {check_versions(tag=options.tag)}.")
+    print(f"Every place says {check_versions(options.source, options.tag)}.")
+
+
+def command_tag(options: argparse.Namespace) -> None:
+    check_ref(os.environ["GITHUB_REF"])
+    commit = commit_of_tag(options.tag)
+    set_output("commit", commit)
+    print(f"The tag {options.tag} is the commit {commit} of main.")
+
+
+def command_download(options: argparse.Namespace) -> None:
+    repository = os.environ["GITHUB_REPOSITORY"]
+    sums = write_sums(download_release(repository, options.tag, options.to))
+    set_output("sums", sums)
+    print(f"The files of the release {options.tag}:\n{sums}", end="")
+
+
+def command_registry(options: argparse.Namespace) -> None:
+    version = check_versions(options.source)
+    if options.registry == "PyPI":
+        print(
+            "::notice::Nobody can ask PyPI before the upload whether it trusts "
+            "this workflow. Look at the publisher before you approve: see "
+            "docs/RELEASING.md."
+        )
+        return
+    sums = read_sums(os.environ["SUMS"])
+    published = {crate: crate_versions(crate) for crate in CRATES}
+    upload = " ".join(crates_to_publish(version, sums, published))
+    if upload:
+        print(f"To publish: {upload}.")
+    else:
+        print(f"::notice::crates.io has {version} of every crate already.")
+    set_output("upload", upload)
+    set_output("rust", rust_of(options.source))
 
 
 def command_environment(options: argparse.Namespace) -> None:
@@ -365,14 +506,6 @@ def command_compare(options: argparse.Namespace) -> None:
     print(f"The {len(found)} files are those that were tested.")
 
 
-def command_crates(options: argparse.Namespace) -> None:
-    published = {crate: crate_versions(crate) for crate in CRATES}
-    upload, messages = crates_to_publish(check_versions(), published)
-    print(*messages, sep="\n")
-    print(f"To publish: {' '.join(upload) or 'nothing'}.")
-    set_output("upload", " ".join(upload))
-
-
 def command_github_release(options: argparse.Namespace) -> None:
     version = check_versions(tag=options.tag)
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -394,7 +527,21 @@ def main(arguments: list[str] | None = None) -> int:
         added.set_defaults(run=run)
         return added
 
-    command("versions", command_versions).add_argument("--tag")
+    def add_source(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--source", type=Path, default=ROOT, help="the checkout to read"
+        )
+
+    compared = command("versions", command_versions)
+    compared.add_argument("--tag")
+    add_source(compared)
+    command("tag", command_tag).add_argument("--tag", required=True)
+    download = command("download", command_download)
+    download.add_argument("--tag", required=True)
+    download.add_argument("--to", type=Path, required=True)
+    registry = command("registry", command_registry)
+    registry.add_argument("--registry", choices=REGISTRIES, required=True)
+    add_source(registry)
     command("environment", command_environment).add_argument(
         "--report", action="store_true", help="say what is wrong and go on"
     )
@@ -407,7 +554,6 @@ def main(arguments: list[str] | None = None) -> int:
     compare = command("compare", command_compare)
     compare.add_argument("--only", nargs="+", help="the endings that count here")
     compare.add_argument("--files", type=Path, nargs="+", required=True)
-    command("crates", command_crates)
     release = command("github-release", command_github_release)
     release.add_argument("--tag", required=True)
     release.add_argument("files", type=Path, nargs="+")

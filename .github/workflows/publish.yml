@@ -1,0 +1,170 @@
+# Sends the files of a GitHub release to one registry. docs/RELEASING.md explains it.
+# It builds nothing: release.yml built and tested these files. tests/release holds
+# the checks that this file calls, and test_workflow.py there the rules of this file.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a GitHub release, such as v0.2.0
+        type: string
+        required: true
+      registry:
+        description: Where its files go
+        type: choice
+        options: [PyPI, crates.io]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.registry }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Files of the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # to read the environment
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+      sums: ${{ steps.files.outputs.sums }}
+      upload: ${{ steps.registry.outputs.upload }}
+      rust: ${{ steps.registry.outputs.rust }}
+    steps:
+      # The checks are those of main, also for an old tag.
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tags, and whether their commits are on main
+      - name: Refuse another branch, another text than a tag, and a tag beside main
+        id: tag
+        run: python3 tests/release/release_checks.py tag --tag "$TAG"
+        env: &tag
+          TAG: ${{ inputs.tag }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ steps.tag.outputs.commit }}
+          path: source
+      - name: Compare the tag with the versions of its source
+        run: python3 tests/release/release_checks.py versions --tag "$TAG" --source source
+        env: *tag
+      - name: Ask whether the upload waits for an approval
+        run: python3 tests/release/release_checks.py environment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Download the files and compare them with what GitHub shows
+        id: files
+        run: python3 tests/release/release_checks.py download --tag "$TAG" --to dist
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Ask what the registry needs
+        id: registry
+        run: python3 tests/release/release_checks.py registry --registry "$REGISTRY" --source source
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          SUMS: ${{ steps.files.outputs.sums }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+          overwrite: true
+
+  pypi:
+    name: PyPI
+    if: inputs.registry == 'PyPI'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # trusted publishing
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Compare the files with those of the release
+        run: |
+          rm dist/*.crate
+          python3 tests/release/release_checks.py compare --only .whl .tar.gz --files dist/*
+        env:
+          SUMS: ${{ needs.check.outputs.sums }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist
+          # A second run after a half-finished upload sends only what is missing.
+          skip-existing: true
+          # They would go to the public log of Sigstore, too.
+          attestations: false
+
+  crates-io:
+    name: crates.io
+    if: inputs.registry == 'crates.io' && needs.check.outputs.upload
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # trusted publishing
+    env:
+      # Another cargo can pack another file. So this is the one of the tag.
+      RUSTUP_TOOLCHAIN: ${{ needs.check.outputs.rust }}
+    steps:
+      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.check.outputs.commit }}
+          path: source
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      # Again, because an earlier try of this job can have sent the first crate.
+      - name: Find the crates that wait for this version
+        id: crates
+        run: python3 tests/release/release_checks.py registry --registry crates.io --source source
+        env: &sums
+          SUMS: ${{ needs.check.outputs.sums }}
+      # crates.io takes no ready file from cargo, which packs the crate again. The same
+      # source and the same cargo give the same file, and this proves it.
+      - name: Compare the packages with those of the release
+        if: steps.crates.outputs.upload
+        working-directory: source
+        run: |
+          cargo package --locked --no-verify -p taflow -p taflow-metrics
+          python3 ../tests/release/release_checks.py compare \
+            --only .crate --files target/package/*.crate
+        env: *sums
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: steps.crates.outputs.upload
+      # --no-verify: no build script of a dependency runs beside the token.
+      - name: Publish
+        if: steps.crates.outputs.upload
+        working-directory: source
+        run: |
+          for crate in $CRATES; do
+            cargo publish --locked --no-verify -p "$crate"
+          done
+        env:
+          CRATES: ${{ steps.crates.outputs.upload }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

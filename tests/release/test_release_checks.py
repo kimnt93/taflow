@@ -1,10 +1,14 @@
 """The release stops for a wrong tag, manifest, changelog, approval or file."""
 
+import hashlib
 import http.server
+import io
 import json
+import re
 import shutil
 import subprocess
 import threading
+import urllib.error
 
 import pytest
 import release_checks as checks
@@ -288,16 +292,199 @@ def test_a_file_that_was_not_tested_is_refused(built, capsys, change):
     assert not (built / "output").exists()
 
 
+# --- The tag of a version that is out -----------------------------------------
+
+
+@pytest.fixture
+def clone(repository):
+    """A checkout of main with a tag there, and one on another branch."""
+
+    def git(*arguments):
+        name = ["-c", "user.name=a", "-c", "user.email=a@example.com"]
+        command = ["git", *name, "-c", "core.autocrlf=false", *arguments]
+        done = subprocess.run(command, cwd=repository, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+
+    git("init", "--quiet", "--initial-branch=main")
+    git("add", ".")
+    git("commit", "--quiet", "-m", "one")
+    git("tag", "-a", f"v{VERSION}", "-m", "with a text")
+    git("switch", "--quiet", "-c", "other")
+    git("commit", "--quiet", "--allow-empty", "-m", "beside main")
+    git("tag", "v7.0.0")
+    git("switch", "--quiet", "main")
+    git("commit", "--quiet", "--allow-empty", "-m", "months later")
+    return repository, git
+
+
+def test_the_tag_of_an_old_commit_of_main_is_found(clone):
+    folder, git = clone
+    commit = checks.commit_of_tag(f"v{VERSION}", folder)
+    assert commit == git("rev-parse", "HEAD~1")
+
+
+@pytest.mark.parametrize(
+    ("tag", "why"),
+    [
+        ("v7.0.0", "is not on main"),
+        ("v8.0.0", "does not exist"),
+        ("main", "is no tag"),
+        ("v1.2", "is no tag"),
+        ("v1.2.3-rc1", "is no tag"),
+        (f"{VERSION}", "is no tag"),
+        (f"v{VERSION}\n", "is no tag"),
+        (f"v{VERSION} v7.0.0", "is no tag"),
+        (f"refs/tags/v{VERSION}", "is no tag"),
+        ("--help", "is no tag"),
+        ("v1.2.3;id", "is no tag"),
+        ("v1.2.3$(id)", "is no tag"),
+        ("v１.2.3", "is no tag"),
+        ("", "is no tag"),
+    ],
+)
+def test_another_text_than_a_tag_on_main_is_refused(clone, tag, why):
+    with pytest.raises(Refused, match=why):
+        checks.commit_of_tag(tag, clone[0])
+
+
+def test_a_text_that_is_no_tag_reaches_no_command(monkeypatch):
+    monkeypatch.setattr(checks, "_run", lambda *_, **__: pytest.fail("it ran"))
+    with pytest.raises(Refused):
+        checks.commit_of_tag("v1.2.3;id")
+
+
+@pytest.mark.parametrize(
+    ("ref", "code"),
+    [
+        ("refs/heads/main", 0),
+        ("refs/heads/main2", 1),
+        ("refs/heads/other", 1),
+        (f"refs/tags/v{VERSION}", 1),
+        ("refs/tags/main", 1),
+        ("refs/pull/1/merge", 1),
+    ],
+)
+def test_only_main_may_publish(monkeypatch, tmp_path, capsys, ref, code):
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setattr(checks, "commit_of_tag", lambda _: "0" * 40)
+    assert checks.main(["tag", "--tag", f"v{VERSION}"]) == code
+    assert (tmp_path / "output").exists() is (code == 0)
+    assert ("on the branch main, not" in capsys.readouterr().out) is (code == 1)
+
+
+def test_the_versions_of_another_checkout_are_compared(repository, capsys):
+    edit(repository, "Cargo.toml", f'version = "{VERSION}"', 'version = "9.9.9"')
+    command = ["versions", "--tag", f"v{VERSION}", "--source", str(repository)]
+    assert checks.main(command) == 1
+    assert "::error::Cargo.toml says 9.9.9" in capsys.readouterr().out
+
+
 # --- crates.io ----------------------------------------------------------------
 
+SUMS = {"taflow-0.2.0.crate": "a" * 64, "taflow-metrics-0.2.0.crate": "b" * 64}
 
-def test_a_crate_is_skipped_unless_it_waits_for_this_version():
-    published = {"taflow": None, "taflow-metrics": {"0.1.0", "0.2.0"}, "c": {"0.1.0"}}
-    upload, (first, second) = checks.crates_to_publish("0.2.0", published)
-    assert upload == ["c"]
-    assert first.startswith("::warning::taflow is not on crates.io yet.")
-    assert "by hand: see docs/RELEASING.md" in first
-    assert second == "::notice::taflow-metrics 0.2.0 is on crates.io already."
+
+@pytest.mark.parametrize(
+    ("there", "upload"),
+    [
+        ([{"0.1.0": "0"}, {"0.1.0": "0"}], ["taflow", "taflow-metrics"]),
+        ([{"0.1.0": "0", "0.2.0": "a" * 64}, {"0.1.0": "0"}], ["taflow-metrics"]),
+        ([{"0.2.0": "a" * 64}, {"0.2.0": "b" * 64}], []),
+        # An old version after a newer one.
+        ([{"0.3.0": "0"}, {"0.3.0": "0"}], ["taflow", "taflow-metrics"]),
+    ],
+)
+def test_only_the_missing_crates_are_uploaded(there, upload):
+    published = dict(zip(checks.CRATES, there))
+    assert checks.crates_to_publish("0.2.0", SUMS, published) == upload
+
+
+def test_a_crate_that_the_registry_does_not_know_is_refused():
+    published = {"taflow": {"0.2.0": "a" * 64}, "taflow-metrics": None}
+    with pytest.raises(Refused) as refusal:
+        checks.crates_to_publish("0.2.0", SUMS, published)
+    assert str(refusal.value) == (
+        "taflow-metrics is not on crates.io yet. Its first upload is made by "
+        "hand: see docs/RELEASING.md."
+    )
+
+
+def test_another_crate_under_the_same_version_is_refused():
+    published = {"taflow": {"0.2.0": "c" * 64}, "taflow-metrics": {}}
+    with pytest.raises(Refused, match="another taflow-0.2.0.crate than the release"):
+        checks.crates_to_publish("0.2.0", SUMS, published)
+
+
+@pytest.fixture
+def ask(monkeypatch, tmp_path):
+    """Run the command `registry` and return its exit code and its outputs."""
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    sums = {name: "a" * 64 for name in checks.expected_files(VERSION)}
+    monkeypatch.setenv("SUMS", checks.write_sums(sums))
+
+    def run(registry, there):
+        monkeypatch.setattr(checks, "crate_versions", there)
+        code = checks.main(["registry", "--registry", registry])
+        path = tmp_path / "output"
+        return code, path.read_text() if path.exists() else ""
+
+    return run
+
+
+def test_the_registry_crates_io_is_asked_before_the_approval(ask, capsys):
+    code, output = ask("crates.io", lambda crate: {})
+    assert code == 0
+    assert "upload<<END_OF_VALUE\ntaflow taflow-metrics\n" in output
+    assert re.search(r"^rust<<END_OF_VALUE\n\d+\.\d+\.\d+\nEND_OF_VALUE$", output, re.M)
+    code, output = ask("crates.io", lambda crate: None)
+    assert code == 1
+    assert "hand: see docs/RELEASING.md" in capsys.readouterr().out
+
+
+def test_nothing_to_upload_is_no_error(ask, capsys):
+    code, output = ask("crates.io", lambda crate: {VERSION: "a" * 64})
+    assert code == 0
+    assert "upload<<END_OF_VALUE\n\nEND_OF_VALUE\n" in output
+    assert "has " + VERSION + " of every crate already" in capsys.readouterr().out
+
+
+def test_pypi_is_not_asked_and_the_owner_is_told_so(ask, capsys):
+    code, output = ask("PyPI", lambda crate: pytest.fail("it asked crates.io"))
+    assert (code, output) == (0, "")
+    text = capsys.readouterr().out
+    assert "::notice::Nobody can ask PyPI" in text
+    assert "docs/RELEASING.md" in text
+
+
+def test_the_index_of_crates_io_is_read(monkeypatch):
+    lines = [{"vers": "0.1.0", "cksum": "a"}, {"vers": "0.2.0", "cksum": "b"}]
+    asked = []
+
+    def urlopen(url, timeout):
+        asked.append(url)
+        if url.endswith("/taflow-metrics"):
+            raise urllib.error.HTTPError(url, 404, "not found", {}, None)
+        return io.BytesIO("\n".join(map(json.dumps, lines)).encode())
+
+    monkeypatch.setattr(checks.urllib.request, "urlopen", urlopen)
+    assert checks.crate_versions("taflow") == {"0.1.0": "a", "0.2.0": "b"}
+    assert checks.crate_versions("taflow-metrics") is None
+    assert asked[0] == "https://index.crates.io/ta/fl/taflow"
+
+
+def test_an_old_tag_is_packed_with_its_own_rust(tmp_path):
+    path = tmp_path / ".github/workflows/release.yml"
+    path.parent.mkdir(parents=True)
+    text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    now = checks.rust_of(ROOT)
+    path.write_text(text.replace(now, "1.99.0"), encoding="utf-8")
+    assert checks.rust_of(tmp_path) == "1.99.0"
+    for wrong in ("stable", "1.98.1 $(id)", ""):
+        path.write_text(text.replace(now, wrong), encoding="utf-8")
+        with pytest.raises(Refused, match="no single version of Rust"):
+            checks.rust_of(tmp_path)
 
 
 # --- The GitHub release -------------------------------------------------------
@@ -403,3 +590,126 @@ def test_another_answer_than_not_found_makes_no_release(github, files, monkeypat
     with pytest.raises(Refused, match="HTTP 502"):
         publish(files)
     assert github.release is None
+
+
+# --- The files of a release that is out ---------------------------------------
+
+
+class PublishedRelease:
+    """What `gh` answers about one release, with small files."""
+
+    def __init__(self):
+        self.contents = {n: n.encode() for n in checks.expected_files(VERSION)}
+        self.release = {
+            "tag_name": f"v{VERSION}",
+            "draft": False,
+            "assets": [
+                {
+                    "name": name,
+                    "state": "uploaded",
+                    "digest": f"sha256:{hashlib.sha256(data).hexdigest()}",
+                    "uploader": {"login": "github-actions[bot]"},
+                }
+                for name, data in self.contents.items()
+            ],
+        }
+        self.error = ""
+
+    def __call__(self, *arguments):
+        if self.error:
+            return subprocess.CompletedProcess([], 1, "", self.error)
+        if arguments[0] == "api":
+            assert arguments == ("api", f"repos/a/b/releases/tags/v{VERSION}")
+            return subprocess.CompletedProcess([], 0, json.dumps(self.release), "")
+        *command, folder = arguments
+        tag = f"v{VERSION}"
+        assert command == ["release", "download", tag, "--repo", "a/b", "--dir"]
+        checks.Path(folder).mkdir()
+        for name, data in self.contents.items():
+            (checks.Path(folder) / name).write_bytes(data)
+        return subprocess.CompletedProcess([], 0, "", "")
+
+
+@pytest.fixture
+def published(monkeypatch, tmp_path):
+    release = PublishedRelease()
+    monkeypatch.setattr(checks, "gh", release)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "a/b")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    return release
+
+
+def download(folder):
+    command = ["download", "--tag", f"v{VERSION}", "--to", str(folder / "dist")]
+    return checks.main(command)
+
+
+def test_the_files_of_the_release_reach_the_upload(
+    published, tmp_path, monkeypatch, capsys
+):
+    assert download(tmp_path) == 0
+    text = capsys.readouterr().out
+    for name, data in published.contents.items():
+        assert f"{hashlib.sha256(data).hexdigest()}  {name}\n" in text
+    output = (tmp_path / "output").read_text()
+    sums = output.split("<<END_OF_VALUE\n")[1].split("\nEND_OF_VALUE")[0]
+    monkeypatch.setenv("SUMS", sums)
+    files = [str(path) for path in checks.files_below(tmp_path / "dist")]
+    assert checks.main(["compare", "--files", *files]) == 0
+    checks.Path(files[0]).write_text("changed after the approval")
+    assert checks.main(["compare", "--files", *files]) == 1
+
+
+FIRST = min(checks.expected_files(VERSION))
+
+
+def change(release, **values):
+    (asset,) = (a for a in release.release["assets"] if a["name"] == FIRST)
+    asset.update(values)
+
+
+@pytest.mark.parametrize(
+    ("fault", "why"),
+    [
+        (lambda r: r.release.update(draft=True), "no published GitHub release"),
+        (lambda r: r.release.update(tag_name="v0.1.0"), "no published GitHub release"),
+        (lambda r: r.release["assets"].pop(), "is missing in the release"),
+        (lambda r: r.release.update(assets=[]), "is missing in the release"),
+        (lambda r: change(r, name="extra.whl"), "extra.whl does not belong"),
+        (
+            lambda r: change(r, uploader={"login": "somebody"}),
+            f"{FIRST} was uploaded by somebody, not by github-actions",
+        ),
+        (lambda r: change(r, uploader=None), "was uploaded by None"),
+        (lambda r: change(r, state="starter"), f"upload of {FIRST} did not end"),
+        (lambda r: change(r, digest=None), f"no SHA-256 for {FIRST}"),
+        (lambda r: change(r, digest="md5:" + "0" * 32), "no SHA-256"),
+        (
+            lambda r: change(r, digest="sha256:" + "0" * 64),
+            f"differs from what GitHub shows: {FIRST}.",
+        ),
+        (
+            lambda r: r.contents.update({FIRST: b"other"}),
+            f"differs from what GitHub shows: {FIRST}.",
+        ),
+        (lambda r: r.contents.pop(FIRST), f"differs from what GitHub shows: {FIRST}."),
+        (
+            lambda r: r.contents.update(more=b""),
+            "differs from what GitHub shows: more.",
+        ),
+        (
+            lambda r: setattr(r, "error", "gh: Not Found (HTTP 404)"),
+            "no published GitHub release",
+        ),
+        (lambda r: setattr(r, "error", "HTTP 502"), "gh failed: HTTP 502"),
+    ],
+)
+def test_a_release_that_is_not_the_one_of_the_workflow_is_refused(
+    published, tmp_path, capsys, fault, why
+):
+    fault(published)
+    assert download(tmp_path) == 1
+    text = capsys.readouterr().out
+    assert "::error::" in text
+    assert why in text
+    assert not (tmp_path / "output").exists()
