@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{FibonacciFan as State, FibonacciFanValue};
@@ -7,21 +8,22 @@ use taflow::indicators::{FibonacciFan as State, FibonacciFanValue};
 #[pyclass]
 pub struct FibonacciFan {
     inner: State,
-    fan_382: Vec<f64>,
-    fan_500: Vec<f64>,
-    fan_618: Vec<f64>,
+    fan_382: History<f64>,
+    fan_500: History<f64>,
+    fan_618: History<f64>,
 }
 
 #[pymethods]
 impl FibonacciFan {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new()
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            fan_382: Vec::new(),
-            fan_500: Vec::new(),
-            fan_618: Vec::new(),
+            fan_382: History::new(keep_history),
+            fan_500: History::new(keep_history),
+            fan_618: History::new(keep_history),
         })
     }
 
@@ -61,9 +63,9 @@ impl FibonacciFan {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.fan_382.clone()),
-            PyArray1::from_vec(py, self.fan_500.clone()),
-            PyArray1::from_vec(py, self.fan_618.clone()),
+            PyArray1::from_vec(py, self.fan_382.newest().to_vec()),
+            PyArray1::from_vec(py, self.fan_500.newest().to_vec()),
+            PyArray1::from_vec(py, self.fan_618.newest().to_vec()),
         )
     }
 

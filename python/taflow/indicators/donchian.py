@@ -17,10 +17,18 @@ class Donchian:
     ``(upper, lower, middle)`` arrays. Lifecycle mutators return ``self`` and
     ``value`` exposes the latest tuple or ``None``. The oracle is pandas
     rolling max/min.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 20) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 20,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "Donchian":
         """Append one high/low bar and return this adapter."""

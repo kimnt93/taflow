@@ -12,6 +12,9 @@ class AveragePrice(OhlcPriceState):
     Construction creates a fresh empty state. Supply aligned chronological open,
     high, low, and close series through ``extend`` or ``append``. Output has no
     rolling warm-up and maps to TA-Lib ``AVGPRICE``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _NativeAveragePrice

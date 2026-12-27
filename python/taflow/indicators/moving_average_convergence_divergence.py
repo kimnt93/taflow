@@ -18,6 +18,9 @@ class MovingAverageConvergenceDivergence:
     All lifecycle methods mutate and return this adapter. The independent
     oracle mapping is ``MovingAverageConvergenceDivergence`` ⇔ TA-Lib
     ``MACD``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -25,9 +28,12 @@ class MovingAverageConvergenceDivergence:
         fast_period: int = 12,
         slow_period: int = 26,
         signal_period: int = 9,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         self._state = _NativeMovingAverageConvergenceDivergence(
-            fast_period, slow_period, signal_period
+            fast_period, slow_period, signal_period,
+            keep_history=keep_history,
         )
 
     def append(self, value: float) -> "MovingAverageConvergenceDivergence":

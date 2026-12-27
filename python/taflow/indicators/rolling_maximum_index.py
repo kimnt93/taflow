@@ -14,6 +14,8 @@ class RollingMaximumIndex(UnaryStateAdapter):
         Number of observations in each trailing window.
     input_values : array-like
         Chronological values processed by the native state.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -23,10 +25,15 @@ class RollingMaximumIndex(UnaryStateAdapter):
 
     _native_cls = RollingMaximumIndex
 
-    def __init__(self, timeperiod: int = 14) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = self._native_cls(timeperiod)
+        self._state = self._native_cls(timeperiod, keep_history=keep_history)
 
     def append(self, _input: float) -> "RollingMaximumIndex":
         """Append one observation and return this indicator."""

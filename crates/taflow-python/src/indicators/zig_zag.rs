@@ -1,23 +1,24 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{ZigZag as State, ZigZagValue};
 #[pyclass]
 pub struct ZigZag {
     inner: State,
-    swing: Vec<f64>,
-    direction: Vec<f64>,
+    swing: History<f64>,
+    direction: History<f64>,
 }
 #[pymethods]
 impl ZigZag {
     #[new]
-    #[pyo3(signature=(threshold=0.05))]
-    fn new(threshold: f64) -> PyResult<Self> {
+    #[pyo3(signature = (threshold=0.05, *, keep_history=None))]
+    fn new(threshold: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(threshold)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            swing: Vec::new(),
-            direction: Vec::new(),
+            swing: History::new(keep_history),
+            direction: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64) -> Option<(f64, f64)> {
@@ -54,8 +55,8 @@ impl ZigZag {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.swing.clone()),
-            PyArray1::from_vec(py, self.direction.clone()),
+            PyArray1::from_vec(py, self.swing.newest().to_vec()),
+            PyArray1::from_vec(py, self.direction.newest().to_vec()),
         )
     }
     #[getter]

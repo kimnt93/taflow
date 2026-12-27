@@ -16,10 +16,18 @@ class WilliamsPercentR:
     to 14 and must be at least 2. The first ``timeperiod - 1`` aligned outputs
     are NaN; a zero trailing range produces ``0.0``. This maps to TA-Lib
     ``WILLR``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeWilliamsPercentR(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeWilliamsPercentR(timeperiod, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "WilliamsPercentR":
         """Append one high/low/close tuple and return this indicator."""

@@ -17,6 +17,8 @@ class PremiumDiscount:
         Chronological close series supplied through ``extend``.
     window : int, default 20
         Positive rolling window used by the native Rust state.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     ``compute`` returns ``(zone, equilibrium)`` arrays in that order. The equilibrium
     is the middle between the highest and the lowest close of the last ``window`` bars,
@@ -28,8 +30,8 @@ class PremiumDiscount:
     a TAFlow session-zone definition.
     """
 
-    def __init__(self, window: int = 20) -> None:
-        self._state = _NativePremiumDiscount(int(window))
+    def __init__(self, window: int = 20, *, keep_history: int | None = None) -> None:
+        self._state = _NativePremiumDiscount(int(window), keep_history=keep_history)
 
     def append(self, close: float) -> "PremiumDiscount":
         """Append one chronological close and return this adapter."""

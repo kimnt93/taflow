@@ -18,6 +18,9 @@ class KnowSureThing:
     ``append``, ``extend``, and ``reset`` mutate and return this adapter. The
     pandas-ta-classic oracle is ``know_sure_thing``; TAFlow preserves the
     bukosabino/ta KST scaling variant.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -31,6 +34,8 @@ class KnowSureThing:
         sma3: int = 10,
         sma4: int = 15,
         signal: int = 9,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         self._state = _Native(
             int(roc1),
@@ -42,6 +47,7 @@ class KnowSureThing:
             int(sma3),
             int(sma4),
             int(signal),
+            keep_history=keep_history,
         )
 
     def append(self, close: float) -> "KnowSureThing":

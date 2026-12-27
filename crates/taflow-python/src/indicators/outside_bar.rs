@@ -1,19 +1,21 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::OutsideBar;
 #[pyclass]
 pub struct OutsideBarOperator {
     inner: OutsideBar,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 #[pymethods]
 impl OutsideBarOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: OutsideBar::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     fn append(&mut self, high: f64, low: f64) -> Option<f64> {
@@ -34,13 +36,13 @@ impl OutsideBarOperator {
             ));
         }
         let inner = &mut self.inner;
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         py.detach(|| inner.extend_slices_into(high, low, outputs))
             .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

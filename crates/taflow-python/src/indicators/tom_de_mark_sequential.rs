@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{TomDeMarkSequential as State, TomDeMarkSequentialValue};
@@ -7,18 +8,19 @@ use taflow::indicators::{TomDeMarkSequential as State, TomDeMarkSequentialValue}
 #[pyclass]
 pub struct TomDeMarkSequential {
     inner: State,
-    buy: Vec<i32>,
-    sell: Vec<i32>,
+    buy: History<i32>,
+    sell: History<i32>,
 }
 
 #[pymethods]
 impl TomDeMarkSequential {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: State::new(),
-            buy: Vec::new(),
-            sell: Vec::new(),
+            buy: History::new(keep_history),
+            sell: History::new(keep_history),
         }
     }
 
@@ -31,8 +33,11 @@ impl TomDeMarkSequential {
     }
 
     fn extend(&mut self, close: AlignedArray1<f64>) -> PyResult<()> {
-        self.inner
-            .extend_slice_into(close.as_slice()?, &mut self.buy, &mut self.sell);
+        self.inner.extend_slice_into(
+            close.as_slice()?,
+            &mut self.buy.lend(),
+            &mut self.sell.lend(),
+        );
         Ok(())
     }
 
@@ -41,8 +46,8 @@ impl TomDeMarkSequential {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<i32>>, Bound<'py, PyArray1<i32>>) {
         (
-            PyArray1::from_vec(py, self.buy.clone()),
-            PyArray1::from_vec(py, self.sell.clone()),
+            PyArray1::from_vec(py, self.buy.newest().to_vec()),
+            PyArray1::from_vec(py, self.sell.newest().to_vec()),
         )
     }
 

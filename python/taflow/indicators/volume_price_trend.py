@@ -24,12 +24,15 @@ class VolumePriceTrend:
     Raises:
         ValueError: If the two histories have different lengths or cannot be
             converted to contiguous one-dimensional float64 arrays.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "VolumePriceTrend":
         """Append one close/volume observation and return this adapter."""

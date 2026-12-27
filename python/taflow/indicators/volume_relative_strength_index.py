@@ -22,12 +22,15 @@ class VolumeRelativeStrengthIndex:
 
     Raises:
         ValueError: If ``period`` is zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 14) -> None:
+    def __init__(self, period: int = 14, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(int(period))
+        self._state = _Native(int(period), keep_history=keep_history)
 
     def append(self, volume: float) -> "VolumeRelativeStrengthIndex":
         """Append one volume observation and return this instance."""

@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,14 +8,18 @@ use taflow::indicators::{FractalDimension, RescaledRangeOf};
 #[pyclass]
 pub struct FractalDimensionOperator {
     inner: FractalDimension,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl FractalDimensionOperator {
     #[new]
-    #[pyo3(signature = (timeperiod, of_returns=false))]
-    fn new(timeperiod: usize, of_returns: bool) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod, of_returns=false, *, keep_history=None))]
+    fn new(
+        timeperiod: usize,
+        of_returns: bool,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         let rescaled_range_of = if of_returns {
             RescaledRangeOf::Returns
         } else {
@@ -24,7 +29,7 @@ impl FractalDimensionOperator {
             inner: FractalDimension::new(timeperiod)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?
                 .with_rescaled_range_of(rescaled_range_of),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
 
@@ -45,7 +50,7 @@ impl FractalDimensionOperator {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
 
     #[getter]

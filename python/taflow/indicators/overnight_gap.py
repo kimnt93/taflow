@@ -27,12 +27,20 @@ class OvernightGap:
 
     Raises:
         ValueError: If the six histories have different lengths.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, utc_offset_minutes: int = 0) -> None:
+    def __init__(
+        self,
+        utc_offset_minutes: int = 0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(utc_offset_minutes)
+        self._state = _Native(utc_offset_minutes, keep_history=keep_history)
 
     def append(
         self,

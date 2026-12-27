@@ -16,10 +16,13 @@ class TomDeMarkSequential:
     outputs. ``compute`` returns ``(buy, sell)`` arrays of ``int32``, with 0 during the
     warm-up; lifecycle mutators are
     fluent. The independent oracle is ``pandas-ta-classic.td_sequential``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeTomDeMarkSequential()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeTomDeMarkSequential(keep_history=keep_history)
 
     def append(self, close: float) -> "TomDeMarkSequential":
         """Append one chronological close and return this adapter."""

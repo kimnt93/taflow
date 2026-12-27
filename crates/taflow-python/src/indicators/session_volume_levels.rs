@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use pyo3::sync::MutexExt;
@@ -14,9 +15,9 @@ pub struct SessionVolumeLevels(Mutex<Levels>);
 
 struct Levels {
     inner: State,
-    point_of_control: Vec<f64>,
-    value_area_high: Vec<f64>,
-    value_area_low: Vec<f64>,
+    point_of_control: History<f64>,
+    value_area_high: History<f64>,
+    value_area_low: History<f64>,
 }
 
 impl Levels {
@@ -37,9 +38,9 @@ impl Levels {
             close,
             volume,
             anchor,
-            &mut self.point_of_control,
-            &mut self.value_area_high,
-            &mut self.value_area_low,
+            &mut self.point_of_control.lend(),
+            &mut self.value_area_high.lend(),
+            &mut self.value_area_low.lend(),
         )
     }
 }
@@ -56,8 +57,13 @@ impl SessionVolumeLevels {
 #[pymethods]
 impl SessionVolumeLevels {
     #[new]
-    #[pyo3(signature = (bins=24, value_area=0.7, bin_size=None))]
-    fn new(bins: usize, value_area: f64, bin_size: Option<f64>) -> PyResult<Self> {
+    #[pyo3(signature = (bins=24, value_area=0.7, bin_size=None, *, keep_history=None))]
+    fn new(
+        bins: usize,
+        value_area: f64,
+        bin_size: Option<f64>,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         let state = match bin_size {
             Some(bin_size) => State::with_bin_size(bin_size, value_area),
             None => State::new(bins, value_area),
@@ -65,9 +71,9 @@ impl SessionVolumeLevels {
         Ok(Self(Mutex::new(Levels {
             inner: state
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            point_of_control: Vec::new(),
-            value_area_high: Vec::new(),
-            value_area_low: Vec::new(),
+            point_of_control: History::new(keep_history),
+            value_area_high: History::new(keep_history),
+            value_area_low: History::new(keep_history),
         })))
     }
     fn append(
@@ -117,9 +123,9 @@ impl SessionVolumeLevels {
         let (point_of_control, value_area_high, value_area_low) = {
             let levels = self.lock(py);
             (
-                levels.point_of_control.clone(),
-                levels.value_area_high.clone(),
-                levels.value_area_low.clone(),
+                levels.point_of_control.newest().to_vec(),
+                levels.value_area_high.newest().to_vec(),
+                levels.value_area_low.newest().to_vec(),
             )
         };
         (

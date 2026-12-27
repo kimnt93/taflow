@@ -16,10 +16,18 @@ class Aroon:
     window with latest-equal extrema winning. Both outputs contain NaN for the
     first ``timeperiod`` bars and are returned in ``(down, up)`` order, matching
     TA-Lib ``AROON``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeAroon(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeAroon(int(timeperiod), keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "Aroon":
         """Append one high/low pair and return this indicator."""

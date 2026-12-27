@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,19 +8,19 @@ use taflow::indicators::Vortex;
 #[pyclass]
 pub struct VortexOperator {
     inner: Vortex,
-    vp: Vec<f64>,
-    vn: Vec<f64>,
+    vp: History<f64>,
+    vn: History<f64>,
 }
 
 #[pymethods]
 impl VortexOperator {
     #[new]
-    #[pyo3(signature = (window=14))]
-    fn new(window: usize) -> PyResult<Self> {
+    #[pyo3(signature = (window=14, *, keep_history=None))]
+    fn new(window: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: Vortex::new(window).map_err(|error| PyValueError::new_err(error.to_string()))?,
-            vp: Vec::new(),
-            vn: Vec::new(),
+            vp: History::new(keep_history),
+            vn: History::new(keep_history),
         })
     }
 
@@ -54,8 +55,8 @@ impl VortexOperator {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.vp.clone()),
-            PyArray1::from_vec(py, self.vn.clone()),
+            PyArray1::from_vec(py, self.vp.newest().to_vec()),
+            PyArray1::from_vec(py, self.vn.newest().to_vec()),
         )
     }
 
@@ -68,5 +69,8 @@ impl VortexOperator {
         self.inner.reset();
         self.vp.clear();
         self.vn.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.vp.len()
     }
 }

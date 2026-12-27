@@ -18,10 +18,18 @@ class HullMovingAverage:
     one float array, ``value`` is the latest scalar or ``None`` while warming
     up, and lifecycle mutators return ``self``. The oracle is pandas-ta-classic
     ``hma``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 10) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 10,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, _input: float) -> "HullMovingAverage":
         """Append one observation and return this adapter."""

@@ -16,10 +16,13 @@ class Crossover:
     prior pair exists. ``compute`` returns one aligned float array, ``value`` is
     the latest scalar or ``None`` for an empty stream, and lifecycle mutators
     return ``self``. Input length mismatches are rejected before mutation.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _Native()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, left: float, right: float) -> "Crossover":
         """Append one pair and return this adapter."""

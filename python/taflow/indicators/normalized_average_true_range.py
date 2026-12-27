@@ -16,10 +16,21 @@ class NormalizedAverageTrueRange:
     TA-Lib's historical period-1 contract returns raw True Range without
     normalization; this adapter preserves that special case. This maps to
     TA-Lib ``NATR``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeNormalizedAverageTrueRange(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeNormalizedAverageTrueRange(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(
         self, high: float, low: float, close: float

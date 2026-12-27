@@ -11,6 +11,9 @@ class RollingLinearRegressionSlope(UnaryStateAdapter):
 
     ``timeperiod`` defaults to 14. History is aligned and contains NaN
     until the trailing window is complete.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _NativeRollingLinearRegressionSlope

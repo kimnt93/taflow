@@ -25,12 +25,15 @@ class RectangleRange:
 
     Raises:
         ValueError: If the four OHLC histories have different lengths.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(
         self, open: float, high: float, low: float, close: float

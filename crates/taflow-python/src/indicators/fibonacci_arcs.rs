@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{FibonacciArcs as State, FibonacciArcsValue};
@@ -7,21 +8,22 @@ use taflow::indicators::{FibonacciArcs as State, FibonacciArcsValue};
 #[pyclass]
 pub struct FibonacciArcs {
     inner: State,
-    radius_382: Vec<f64>,
-    radius_500: Vec<f64>,
-    radius_618: Vec<f64>,
+    radius_382: History<f64>,
+    radius_500: History<f64>,
+    radius_618: History<f64>,
 }
 
 #[pymethods]
 impl FibonacciArcs {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new()
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            radius_382: Vec::new(),
-            radius_500: Vec::new(),
-            radius_618: Vec::new(),
+            radius_382: History::new(keep_history),
+            radius_500: History::new(keep_history),
+            radius_618: History::new(keep_history),
         })
     }
 
@@ -61,9 +63,9 @@ impl FibonacciArcs {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.radius_382.clone()),
-            PyArray1::from_vec(py, self.radius_500.clone()),
-            PyArray1::from_vec(py, self.radius_618.clone()),
+            PyArray1::from_vec(py, self.radius_382.newest().to_vec()),
+            PyArray1::from_vec(py, self.radius_500.newest().to_vec()),
+            PyArray1::from_vec(py, self.radius_618.newest().to_vec()),
         )
     }
 

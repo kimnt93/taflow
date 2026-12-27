@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
@@ -8,17 +9,17 @@ use taflow::indicators::PlusDirectionalIndicator as NativePlusDirectionalIndicat
 #[pyclass]
 pub struct PlusDirectionalIndicator {
     inner: NativePlusDirectionalIndicator,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 #[pymethods]
 impl PlusDirectionalIndicator {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: NativePlusDirectionalIndicator::new(timeperiod)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
@@ -39,13 +40,13 @@ impl PlusDirectionalIndicator {
         if h.len() != l.len() || h.len() != c.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         let inner = &mut self.inner;
         py.detach(|| inner.try_extend_slices_into(h, l, c, outputs))
             .map_err(py_value_error)
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {
@@ -54,5 +55,8 @@ impl PlusDirectionalIndicator {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

@@ -1,17 +1,18 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{ProjectionBands as State, ProjectionCenter};
 #[pyclass]
 pub struct ProjectionBands {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl ProjectionBands {
     #[new]
-    #[pyo3(signature = (period, of_bands=false))]
-    fn new(period: usize, of_bands: bool) -> PyResult<Self> {
+    #[pyo3(signature = (period, of_bands=false, *, keep_history=None))]
+    fn new(period: usize, of_bands: bool, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         let center = if of_bands {
             ProjectionCenter::Bands
         } else {
@@ -21,7 +22,7 @@ impl ProjectionBands {
             inner: State::new(period)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?
                 .with_center(center),
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, x: f64) -> Option<f64> {
@@ -39,7 +40,7 @@ impl ProjectionBands {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

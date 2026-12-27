@@ -30,20 +30,30 @@ class RelativeStrengthIndex:
     ``reset`` mutate and return this adapter.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
         timeperiod : int, default 14
             Wilder smoothing period.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The instance is initialized in place.
         """
-        self._state = _NativeRelativeStrengthIndex(timeperiod)
+        self._state = _NativeRelativeStrengthIndex(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, close: float) -> "RelativeStrengthIndex":
         """Append one close and update the native RSI state.

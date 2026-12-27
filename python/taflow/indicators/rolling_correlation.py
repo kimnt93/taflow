@@ -10,6 +10,9 @@ class RollingCorrelation(BivariateState):
     """Compute RollingCorrelation from two required aligned series in native Rust state.
 
     ``timeperiod`` defaults to 5; history is NaN until warm-up completes.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _NativeRollingCorrelation

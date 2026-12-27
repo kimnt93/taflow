@@ -16,6 +16,9 @@ class UnaryStateAdapter:
     -------
     UnaryStateAdapter
         A persistent native-backed indicator adapter.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = None
@@ -23,11 +26,13 @@ class UnaryStateAdapter:
     def __init__(
         self,
         timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Create an empty native state for the configured time period."""
         if self._native_cls is None:
             raise TypeError("a native state class must be configured")
-        self._state = self._native_cls(timeperiod)
+        self._state = self._native_cls(timeperiod, keep_history=keep_history)
 
     def append(self, _input: float) -> "Self":
         """Append one chronological observation to the native Rust state.

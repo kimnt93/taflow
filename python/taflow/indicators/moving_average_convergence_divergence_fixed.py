@@ -16,10 +16,21 @@ class MovingAverageConvergenceDivergenceFixed:
     MACD/signal/histogram arrays, with NaN warm-up positions, and ``value`` is
     the latest tuple or ``None`` during warm-up. ``append``, ``extend``, and
     ``reset`` mutate and return this adapter. Oracle: ``MACDFIX``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, signal_period: int = 9) -> None:
-        self._state = _NativeMovingAverageConvergenceDivergenceFixed(signal_period)
+    def __init__(
+        self,
+        signal_period: int = 9,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeMovingAverageConvergenceDivergenceFixed(
+            signal_period,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "MovingAverageConvergenceDivergenceFixed":
         self._state.append(float(value))

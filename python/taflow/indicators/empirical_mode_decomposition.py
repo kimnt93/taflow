@@ -24,12 +24,21 @@ class EmpiricalModeDecomposition:
 
     Raises:
         ValueError: If ``period`` or ``fraction`` is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 20, fraction: float = 0.5) -> None:
+    def __init__(
+        self,
+        period: int = 20,
+        fraction: float = 0.5,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, fraction)
+        self._state = _Native(period, fraction, keep_history=keep_history)
 
     def append(self, price: float) -> "EmpiricalModeDecomposition":
         """Append one price and return this adapter."""

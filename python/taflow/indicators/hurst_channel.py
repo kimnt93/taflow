@@ -23,16 +23,21 @@ class HurstChannel:
 
     Raises:
         ValueError: If histories differ in length or configuration is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         period: int = 10,
         multiplier: float = 0.5,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, multiplier)
+        self._state = _Native(period, multiplier, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "HurstChannel":
         """Append one high/low/close bar and return this adapter."""

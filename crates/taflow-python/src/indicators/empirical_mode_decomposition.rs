@@ -1,21 +1,22 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::EmpiricalModeDecomposition as State;
 #[pyclass]
 pub struct EmpiricalModeDecomposition {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl EmpiricalModeDecomposition {
     #[new]
-    #[pyo3(signature=(period=20,fraction=0.5))]
-    fn new(period: usize, fraction: f64) -> PyResult<Self> {
+    #[pyo3(signature = (period=20,fraction=0.5, *, keep_history=None))]
+    fn new(period: usize, fraction: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period, fraction)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, value: f64) -> Option<f64> {
@@ -33,7 +34,7 @@ impl EmpiricalModeDecomposition {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

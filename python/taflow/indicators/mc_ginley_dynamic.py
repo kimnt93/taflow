@@ -20,7 +20,13 @@ class McGinleyDynamic:
     ``McGinleyDynamic``. Lifecycle mutators return this adapter.
     """
 
-    def __init__(self, length: int = 10, c: float = 0.6) -> None:
+    def __init__(
+        self,
+        length: int = 10,
+        c: float = 0.6,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
 
         Parameters
@@ -29,8 +35,10 @@ class McGinleyDynamic:
             Positive recurrence length.
         c : float, default 0.6
             Positive adjustment constant; ``0.6`` matches Wickra.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
         """
-        self._state = _Native(int(length), float(c))
+        self._state = _Native(int(length), float(c), keep_history=keep_history)
 
     def append(self, close: float) -> "McGinleyDynamic":
         """Append one close price and return this adapter."""

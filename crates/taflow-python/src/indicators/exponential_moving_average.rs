@@ -1,6 +1,7 @@
 //! Python lifecycle for the Exponential Moving Average (EMA).
 
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -13,19 +14,19 @@ use crate::conversion::to_py_array;
 #[pyclass]
 pub struct ExponentialMovingAverage {
     inner: NativeExponentialMovingAverage,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
     timeperiod: usize,
 }
 
 #[pymethods]
 impl ExponentialMovingAverage {
     #[new]
-    #[pyo3(signature = (timeperiod=30))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=30, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: NativeExponentialMovingAverage::new(timeperiod)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
             timeperiod,
         })
     }
@@ -40,7 +41,7 @@ impl ExponentialMovingAverage {
     /// Processes a contiguous chunk and retains both state and aligned output.
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         let inner = &mut self.inner;
         py.detach(|| {
             inner.extend_slice_into(input, outputs);
@@ -50,7 +51,7 @@ impl ExponentialMovingAverage {
 
     /// Materializes all accumulated values without recomputing them.
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     #[getter]

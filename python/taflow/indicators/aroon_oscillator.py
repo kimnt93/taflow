@@ -14,10 +14,18 @@ class AroonOscillator:
     ``extend`` accepts aligned chronological high and low series. Supply the aligned series through ``extend`` after construction. ``timeperiod`` defaults to 14
     and must be at least 2. Output contains NaN for the first ``timeperiod``
     bars and maps to TA-Lib ``AROONOSC``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeAroonOscillator(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeAroonOscillator(timeperiod, keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "AroonOscillator":
         """Append one high/low pair and return this indicator."""

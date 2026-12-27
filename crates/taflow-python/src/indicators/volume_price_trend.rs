@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,16 +8,17 @@ use taflow::stream::VolumePriceTrend;
 #[pyclass]
 pub struct VolumePriceTrendOperator {
     inner: VolumePriceTrend,
-    values: Vec<f64>,
+    values: History<f64>,
 }
 
 #[pymethods]
 impl VolumePriceTrendOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: VolumePriceTrend::new(),
-            values: Vec::new(),
+            values: History::new(keep_history),
         }
     }
     fn append(&mut self, close: f64, volume: f64) -> Option<f64> {
@@ -42,7 +44,7 @@ impl VolumePriceTrendOperator {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.values.clone())
+        PyArray1::from_vec(py, self.values.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

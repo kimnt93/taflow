@@ -22,6 +22,8 @@ class HighestSince(ConditionValueAdapter):
         input since the first bar, as if its condition were true. Without it, or with
         ``None``, the class starts at the first bar and gives a ``FutureWarning``:
         ``"nan"`` is the default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -31,7 +33,12 @@ class HighestSince(ConditionValueAdapter):
 
     _native_cls = HighestSinceOperator
 
-    def __init__(self, *, before_first: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        before_first: str | None = None,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty state; see the class for ``before_first``."""
         chosen = choose(
             "before_first",
@@ -41,7 +48,10 @@ class HighestSince(ConditionValueAdapter):
             new="nan",
             kept="start",
         )
-        self._state = self._native_cls(nan_before_first=chosen == "nan")
+        self._state = self._native_cls(
+            nan_before_first=chosen == "nan",
+            keep_history=keep_history,
+        )
 
     def append(self, condition: bool, _input: float) -> "HighestSince":
         super().append(condition, _input)

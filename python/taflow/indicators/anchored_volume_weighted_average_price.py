@@ -28,6 +28,8 @@ class AnchoredVolumeWeightedAveragePrice:
         accumulation at the current bar.
     standard_deviation_multiplier : float, default 1.0
         Non-negative finite multiplier for the upper and lower bands.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -44,9 +46,12 @@ class AnchoredVolumeWeightedAveragePrice:
     def __init__(
         self,
         standard_deviation_multiplier: float = 1.0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         self._state = _NativeAnchoredVolumeWeightedAveragePrice(
-            float(standard_deviation_multiplier)
+            float(standard_deviation_multiplier),
+            keep_history=keep_history,
         )
 
     def append(

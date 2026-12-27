@@ -21,12 +21,22 @@ class VolumeWeightedMovingAverageConvergenceDivergence:
 
     Raises:
         ValueError: If inputs differ in length or periods are invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, fast: int = 12, slow: int = 26, signal: int = 9) -> None:
+    def __init__(
+        self,
+        fast: int = 12,
+        slow: int = 26,
+        signal: int = 9,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(fast, slow, signal)
+        self._state = _Native(fast, slow, signal, keep_history=keep_history)
 
     def append(
         self, close: float, volume: float

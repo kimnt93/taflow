@@ -7,10 +7,14 @@ from .._series import as_float64_series
 
 
 class RollingDrawdownDuration:
-    """Cumulative bars since the latest running equity peak."""
+    """Cumulative bars since the latest running equity peak.
 
-    def __init__(self) -> None:
-        self._state = _Native()
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, value: float) -> "RollingDrawdownDuration":
         self._state.append(float(value))

@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,18 +9,18 @@ use taflow::indicators::MinusDirectionalMovement as NativeMinusDirectionalMoveme
 #[pyclass]
 pub struct MinusDirectionalMovement {
     inner: NativeMinusDirectionalMovement,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl MinusDirectionalMovement {
     #[new]
-    #[pyo3(signature=(timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: NativeMinusDirectionalMovement::new(timeperiod)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
 
@@ -40,7 +41,7 @@ impl MinusDirectionalMovement {
         if high.len() != low.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         let inner = &mut self.inner;
         py.detach(|| {
             outputs.extend(
@@ -53,7 +54,7 @@ impl MinusDirectionalMovement {
     }
 
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     #[getter]
@@ -64,5 +65,8 @@ impl MinusDirectionalMovement {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear()
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

@@ -23,12 +23,21 @@ class MovingAverageEnvelope:
 
     Raises:
         ValueError: If ``period`` or ``percent`` is not positive.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 20, percent: float = 0.025) -> None:
+    def __init__(
+        self,
+        period: int = 20,
+        percent: float = 0.025,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, percent)
+        self._state = _Native(period, percent, keep_history=keep_history)
 
     def append(self, value: float) -> "MovingAverageEnvelope":
         """Append one price and return ``self``."""

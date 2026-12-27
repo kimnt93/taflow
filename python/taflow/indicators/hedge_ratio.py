@@ -24,6 +24,8 @@ class HedgeRatio:
     def __init__(
         self,
         timeperiod: int = 20,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -31,13 +33,15 @@ class HedgeRatio:
         ----------
         timeperiod : int, default 20
             Bars of the window.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native(timeperiod)
+        self._state = _Native(timeperiod, keep_history=keep_history)
 
     def append(self, x: float, y: float) -> "HedgeRatio":
         """Append one observation or aligned bar to the native Rust state.

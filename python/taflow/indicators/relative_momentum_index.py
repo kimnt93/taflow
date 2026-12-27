@@ -34,7 +34,13 @@ class RelativeMomentumIndex:
     ``extend``, and ``reset`` mutate and return this adapter.
     """
 
-    def __init__(self, timeperiod: int = 14, momentum: int = 5) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        momentum: int = 5,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
 
         Parameters
@@ -43,8 +49,14 @@ class RelativeMomentumIndex:
             Wilder smoothing period.
         momentum : int, default 5
             Momentum comparison lag in bars.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
         """
-        self._state = _NativeRelativeMomentumIndex(timeperiod, momentum)
+        self._state = _NativeRelativeMomentumIndex(
+            timeperiod,
+            momentum,
+            keep_history=keep_history,
+        )
 
     def append(self, close: float) -> "RelativeMomentumIndex":
         """Append one close and update the native RMI state.

@@ -28,6 +28,8 @@ class FractalDimension:
         1.1, and exactly 1 on nearly half of the bars. Without it, or with ``None``, the
         class takes the prices and gives a ``FutureWarning``: ``"returns"`` is the
         default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Raises
     ------
@@ -48,7 +50,8 @@ class FractalDimension:
     """
 
     def __init__(
-        self, timeperiod: int = 20, *, rescaled_range_of: str | None = None
+        self, timeperiod: int = 20, *, rescaled_range_of: str | None = None,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty state; see the class for the parameters."""
         chosen = choose(
@@ -59,7 +62,11 @@ class FractalDimension:
             new="returns",
             kept="prices",
         )
-        self._state = _Native(timeperiod, of_returns=chosen == "returns")
+        self._state = _Native(
+            timeperiod,
+            of_returns=chosen == "returns",
+            keep_history=keep_history,
+        )
 
     def append(self, price: float) -> "FractalDimension":
         """Append one price and return this adapter for method chaining."""

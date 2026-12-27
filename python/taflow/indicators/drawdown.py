@@ -18,9 +18,12 @@ class Drawdown:
     array and ``value`` is the latest scalar or ``None`` before the first bar.
     Lifecycle mutators return ``self``. The independent oracle is pandas
     ``Series.cummax``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
 
         Returns
@@ -28,7 +31,7 @@ class Drawdown:
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, _input: float) -> "Drawdown":
         """Append one observation or aligned bar to the native Rust state.

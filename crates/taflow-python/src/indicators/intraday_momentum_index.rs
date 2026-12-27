@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,18 +8,18 @@ use taflow::indicators::IntradayMomentumIndex as State;
 #[pyclass]
 pub struct IntradayMomentumIndex {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl IntradayMomentumIndex {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, open: f64, close: f64) -> Option<f64> {
@@ -33,7 +34,7 @@ impl IntradayMomentumIndex {
         close: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (open, close) = (open.as_slice()?, close.as_slice()?);
-        let (inner, output) = (&mut self.inner, &mut self.output);
+        let (inner, output) = (&mut self.inner, &mut self.output.lend());
         py.detach(|| {
             inner
                 .extend_slice_into(open, close, output)
@@ -41,7 +42,7 @@ impl IntradayMomentumIndex {
         })
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

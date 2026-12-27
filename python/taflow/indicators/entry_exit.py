@@ -17,10 +17,13 @@ class EntryExit:
     position. ``compute`` returns one aligned float array, ``value`` is the
     latest position or ``None`` for an empty stream, and lifecycle mutators
     return ``self``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _Native()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, entry: bool, exit: bool) -> "EntryExit":
         """Append one entry/exit pair and return this adapter."""

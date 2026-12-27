@@ -16,10 +16,13 @@ class HilbertTransformTrendline:
     before the first trendline, while scalar ``value`` is ``None``. Lifecycle
     mutators are fluent. Oracle mapping: ``HilbertTransformTrendline`` ⇔
     TA-Lib ``HT_TRENDLINE``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeHilbertTransformTrendline()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeHilbertTransformTrendline(keep_history=keep_history)
 
     def append(self, value: float) -> "HilbertTransformTrendline":
         self._state.append(float(value))

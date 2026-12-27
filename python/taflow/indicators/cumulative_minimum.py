@@ -14,10 +14,13 @@ class CumulativeMinimum:
     Supply the chronological numeric ``_input`` series through ``extend``. There is no warm-up.
     A NaN gives NaN on its own bar and is left out after it. Correctness maps to the
     Polars ``Series.cum_min`` expression.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeCumulativeMinimum()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeCumulativeMinimum(keep_history=keep_history)
 
     def append(self, _input: float) -> "CumulativeMinimum":
         """Append one observation and return this indicator."""

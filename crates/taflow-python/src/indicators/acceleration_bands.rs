@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
@@ -11,22 +12,22 @@ type Bands = (Py<PyArray1<f64>>, Py<PyArray1<f64>>, Py<PyArray1<f64>>);
 #[pyclass]
 pub struct AccelerationBands {
     inner: taflow::indicators::AccelerationBands,
-    uppers: Vec<f64>,
-    middles: Vec<f64>,
-    lowers: Vec<f64>,
+    uppers: History<f64>,
+    middles: History<f64>,
+    lowers: History<f64>,
 }
 
 #[pymethods]
 impl AccelerationBands {
     #[new]
-    #[pyo3(signature = (timeperiod=20))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=20, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: taflow::indicators::AccelerationBands::new(timeperiod)
                 .map_err(py_value_error)?,
-            uppers: Vec::new(),
-            middles: Vec::new(),
-            lowers: Vec::new(),
+            uppers: History::new(keep_history),
+            middles: History::new(keep_history),
+            lowers: History::new(keep_history),
         })
     }
 
@@ -55,7 +56,11 @@ impl AccelerationBands {
         if high.len() != low.len() || high.len() != close.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        let (uppers, middles, lowers) = (&mut self.uppers, &mut self.middles, &mut self.lowers);
+        let (uppers, middles, lowers) = (
+            &mut self.uppers.lend(),
+            &mut self.middles.lend(),
+            &mut self.lowers.lend(),
+        );
         py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, uppers, middles, lowers)
@@ -66,9 +71,9 @@ impl AccelerationBands {
 
     fn compute(&self, py: Python<'_>) -> Bands {
         (
-            to_py_array(py, self.uppers.clone()),
-            to_py_array(py, self.middles.clone()),
-            to_py_array(py, self.lowers.clone()),
+            to_py_array(py, self.uppers.newest().to_vec()),
+            to_py_array(py, self.middles.newest().to_vec()),
+            to_py_array(py, self.lowers.newest().to_vec()),
         )
     }
 

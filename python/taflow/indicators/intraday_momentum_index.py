@@ -6,9 +6,21 @@ from .._series import as_float64_series
 
 
 class IntradayMomentumIndex:
-    """Compute rolling intraday gains divided by total candle movement."""
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeIntradayMomentumIndex(timeperiod)
+    """Compute rolling intraday gains divided by total candle movement.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeIntradayMomentumIndex(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, open: float, close: float) -> "IntradayMomentumIndex":
         self._state.append(float(open), float(close)); return self

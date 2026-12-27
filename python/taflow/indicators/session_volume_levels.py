@@ -35,6 +35,8 @@ class SessionVolumeLevels:
         volume of a bar stays at its close. ``None`` keeps ``bins``. Without
         ``bin_size`` the class uses ``bins`` and gives a ``FutureWarning``: from
         taflow 1.0 a ``bin_size`` is needed.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -60,6 +62,7 @@ class SessionVolumeLevels:
         value_area: float = 0.7,
         *,
         bin_size: float | None = NOT_GIVEN,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty profile; see the class for the parameters."""
         if bin_size is NOT_GIVEN:
@@ -76,6 +79,7 @@ class SessionVolumeLevels:
             int(bins),
             float(value_area),
             None if bin_size is None else float(bin_size),
+            keep_history=keep_history,
         )
 
     def append(

@@ -19,14 +19,23 @@ class KeltnerChannels:
     ``(upper, middle, lower)`` arrays. Lifecycle mutators return ``self`` and
     ``value`` exposes the latest tuple or ``None``. The formula, output order,
     and warm-up match Wickra ``Keltner``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         timeperiod: int = 20,
         multiplier: float = 2.0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(timeperiod), float(multiplier))
+        self._state = _Native(
+            int(timeperiod),
+            float(multiplier),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "KeltnerChannels":
         """Append one OHLC bar and return this adapter."""

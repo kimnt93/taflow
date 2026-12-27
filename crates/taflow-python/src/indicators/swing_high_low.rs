@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,21 +9,22 @@ use taflow::stream::SwingHighLow;
 #[pyclass]
 pub struct SwingHighLowOperator {
     inner: SwingHighLow,
-    signal: Vec<f64>,
-    level: Vec<f64>,
-    bars_since: Vec<f64>,
+    signal: History<f64>,
+    level: History<f64>,
+    bars_since: History<f64>,
 }
 
 #[pymethods]
 impl SwingHighLowOperator {
     #[new]
-    fn new(swing_length: usize) -> PyResult<Self> {
+    #[pyo3(signature = (swing_length, *, keep_history=None))]
+    fn new(swing_length: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: SwingHighLow::new(swing_length)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            signal: Vec::new(),
-            level: Vec::new(),
-            bars_since: Vec::new(),
+            signal: History::new(keep_history),
+            level: History::new(keep_history),
+            bars_since: History::new(keep_history),
         })
     }
 
@@ -59,9 +61,9 @@ impl SwingHighLowOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.signal.clone()),
-            PyArray1::from_vec(py, self.level.clone()),
-            PyArray1::from_vec(py, self.bars_since.clone()),
+            PyArray1::from_vec(py, self.signal.newest().to_vec()),
+            PyArray1::from_vec(py, self.level.newest().to_vec()),
+            PyArray1::from_vec(py, self.bars_since.newest().to_vec()),
         )
     }
 

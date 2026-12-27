@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::MathDivide as State;
@@ -6,16 +7,17 @@ use taflow::indicators::MathDivide as State;
 #[pyclass]
 pub struct MathDivide {
     inner: State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl MathDivide {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new().map_err(crate::state_api::py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, left: f64, right: f64) -> f64 {
@@ -31,7 +33,7 @@ impl MathDivide {
     ) -> PyResult<()> {
         let (l, r) = (left.as_slice()?, right.as_slice()?);
         let inner = &mut self.inner;
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         py.detach(|| inner.extend_slices_into(l, r, outputs))
             .map_err(crate::state_api::py_value_error)
     }
@@ -40,7 +42,7 @@ impl MathDivide {
         self.inner.value()
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     fn __len__(&self) -> usize {
         self.outputs.len()

@@ -17,6 +17,8 @@ class TripleExponentialMovingAverage:
         Chronological input values; supply the series through ``extend`` after construction.
     timeperiod : int, default 30
         EMA period. Values below 2 are rejected by the native state.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -31,8 +33,16 @@ class TripleExponentialMovingAverage:
     warm-up, and bulk processing; this adapter only converts input series.
     """
 
-    def __init__(self, timeperiod: int = 30) -> None:
-        self._state = _NativeTripleExponentialMovingAverage(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 30,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeTripleExponentialMovingAverage(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "TripleExponentialMovingAverage":
         """Append one value and return this indicator for fluent chaining."""

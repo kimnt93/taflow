@@ -14,6 +14,8 @@ class OhlcvStateAdapter:
     ----------
     Configuration values are accepted by the constructor; series are supplied
     to ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -27,9 +29,10 @@ class OhlcvStateAdapter:
     def __init__(
         self,
         *parameters,
+        keep_history: int | None = None,
     ) -> None:
         """Create an empty configured native state."""
-        self._state = self._native_cls(*parameters)
+        self._state = self._native_cls(*parameters, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float, volume: float) -> "Self":
         """Append one chronological observation to the native Rust state.
@@ -117,6 +120,8 @@ class CloseVolumeStateAdapter:
     Parameters
     ----------
     Construction creates an empty state; series are supplied to ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -126,9 +131,9 @@ class CloseVolumeStateAdapter:
 
     _native_cls = None
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Create an empty configured native state."""
-        self._state = self._native_cls()
+        self._state = self._native_cls(keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "Self":
         """Append one chronological observation to the native Rust state.

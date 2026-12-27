@@ -7,10 +7,14 @@ from .._series import as_float64_series
 
 
 class RollingGainLossRatio:
-    """Rolling sum of positive inputs divided by absolute negative inputs."""
+    """Rolling sum of positive inputs divided by absolute negative inputs.
 
-    def __init__(self, period: int = 14) -> None:
-        self._state = _Native(period)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, period: int = 14, *, keep_history: int | None = None) -> None:
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, value: float) -> "RollingGainLossRatio":
         self._state.append(float(value))

@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,22 +9,23 @@ use taflow::indicators::PreviousHighLow;
 #[pyclass]
 pub struct PreviousHighLowOperator {
     inner: PreviousHighLow,
-    prev_high: Vec<f64>,
-    prev_low: Vec<f64>,
-    broken_high: Vec<f64>,
-    broken_low: Vec<f64>,
+    prev_high: History<f64>,
+    prev_low: History<f64>,
+    broken_high: History<f64>,
+    broken_low: History<f64>,
 }
 
 #[pymethods]
 impl PreviousHighLowOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: PreviousHighLow::new(),
-            prev_high: Vec::new(),
-            prev_low: Vec::new(),
-            broken_high: Vec::new(),
-            broken_low: Vec::new(),
+            prev_high: History::new(keep_history),
+            prev_low: History::new(keep_history),
+            broken_high: History::new(keep_history),
+            broken_low: History::new(keep_history),
         }
     }
 
@@ -62,10 +64,10 @@ impl PreviousHighLowOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.prev_high.clone()),
-            PyArray1::from_vec(py, self.prev_low.clone()),
-            PyArray1::from_vec(py, self.broken_high.clone()),
-            PyArray1::from_vec(py, self.broken_low.clone()),
+            PyArray1::from_vec(py, self.prev_high.newest().to_vec()),
+            PyArray1::from_vec(py, self.prev_low.newest().to_vec()),
+            PyArray1::from_vec(py, self.broken_high.newest().to_vec()),
+            PyArray1::from_vec(py, self.broken_low.newest().to_vec()),
         )
     }
 
@@ -87,5 +89,8 @@ impl PreviousHighLowOperator {
         self.prev_low.clear();
         self.broken_high.clear();
         self.broken_low.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.prev_high.len()
     }
 }

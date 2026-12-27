@@ -27,6 +27,8 @@ class RollingRecoveryFactor:
         twice the equity gives twice the ratio. Without it, or with ``None``, the
         class uses ``"absolute"`` and gives a ``FutureWarning``: ``"fraction"`` is the
         default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -40,7 +42,13 @@ class RollingRecoveryFactor:
         If the window or another configuration value is invalid.
     """
 
-    def __init__(self, timeperiod: int = 14, *, basis: str | None = None) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        basis: str | None = None,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty window; see the class for the parameters."""
         chosen = choose(
             "basis",
@@ -51,7 +59,11 @@ class RollingRecoveryFactor:
             new="fraction",
             kept="absolute",
         )
-        self._state = _Native(int(timeperiod), fraction=chosen == "fraction")
+        self._state = _Native(
+            int(timeperiod),
+            fraction=chosen == "fraction",
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "RollingRecoveryFactor":
         """Append one observation and return this instance."""

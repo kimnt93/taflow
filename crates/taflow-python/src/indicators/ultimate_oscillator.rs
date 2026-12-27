@@ -2,6 +2,7 @@
 
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -10,17 +11,22 @@ use taflow::indicators::UltimateOscillator as NativeUltimateOscillator;
 #[pyclass]
 pub struct UltimateOscillator {
     inner: NativeUltimateOscillator,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 #[pymethods]
 impl UltimateOscillator {
     #[new]
-    #[pyo3(signature = (timeperiod1=7, timeperiod2=14, timeperiod3=28))]
-    fn new(timeperiod1: usize, timeperiod2: usize, timeperiod3: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod1=7, timeperiod2=14, timeperiod3=28, *, keep_history=None))]
+    fn new(
+        timeperiod1: usize,
+        timeperiod2: usize,
+        timeperiod3: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: NativeUltimateOscillator::new(timeperiod1, timeperiod2, timeperiod3)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
@@ -38,13 +44,13 @@ impl UltimateOscillator {
         let high = high.as_slice()?;
         let low = low.as_slice()?;
         let close = close.as_slice()?;
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         py.detach(|| self.inner.extend_slices_into(high, low, close, outputs))
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         Ok(())
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

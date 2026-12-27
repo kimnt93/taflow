@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
@@ -7,19 +8,19 @@ use pyo3::prelude::*;
 #[pyclass]
 pub struct RollingMinMax {
     inner: taflow::indicators::RollingMinMax,
-    minimums: Vec<f64>,
-    maximums: Vec<f64>,
+    minimums: History<f64>,
+    maximums: History<f64>,
 }
 
 #[pymethods]
 impl RollingMinMax {
     #[new]
-    #[pyo3(signature = (timeperiod=30))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=30, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: taflow::indicators::RollingMinMax::new(timeperiod).map_err(py_value_error)?,
-            minimums: Vec::new(),
-            maximums: Vec::new(),
+            minimums: History::new(keep_history),
+            maximums: History::new(keep_history),
         })
     }
 
@@ -36,15 +37,15 @@ impl RollingMinMax {
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        let (minimums, maximums) = (&mut self.minimums, &mut self.maximums);
+        let (minimums, maximums) = (&mut self.minimums.lend(), &mut self.maximums.lend());
         py.detach(|| self.inner.extend_slices_into(input, minimums, maximums));
         Ok(())
     }
 
     fn compute(&self, py: Python<'_>) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
         (
-            to_py_array(py, self.minimums.clone()),
-            to_py_array(py, self.maximums.clone()),
+            to_py_array(py, self.minimums.newest().to_vec()),
+            to_py_array(py, self.maximums.newest().to_vec()),
         )
     }
 

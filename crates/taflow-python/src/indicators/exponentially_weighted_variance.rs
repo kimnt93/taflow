@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,16 +7,17 @@ use taflow::indicators::ExponentiallyWeightedVariance;
 #[pyclass]
 pub struct ExponentiallyWeightedVarianceOperator {
     inner: ExponentiallyWeightedVariance,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 #[pymethods]
 impl ExponentiallyWeightedVarianceOperator {
     #[new]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: ExponentiallyWeightedVariance::new(timeperiod)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, input: f64) -> f64 {
@@ -33,7 +35,7 @@ impl ExponentiallyWeightedVarianceOperator {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {
@@ -42,5 +44,8 @@ impl ExponentiallyWeightedVarianceOperator {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

@@ -23,12 +23,20 @@ class TradeVolumeIndex:
 
     Raises:
         ValueError: If inputs are misaligned or ``min_tick`` is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, min_tick: float = 0.25) -> None:
+    def __init__(
+        self,
+        min_tick: float = 0.25,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(min_tick)
+        self._state = _Native(min_tick, keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "TradeVolumeIndex":
         """Append one close/volume sample and return this instance."""

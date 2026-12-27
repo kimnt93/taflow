@@ -19,6 +19,8 @@ class FibonacciRetracement:
         Chronological close prices. Supply the series through ``extend`` after construction.
     window : int, default 120
         Positive trailing window used for the rolling high and low.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -31,10 +33,10 @@ class FibonacciRetracement:
     ``append``, ``extend``, and ``reset`` mutate and return this adapter.
     """
 
-    def __init__(self, window: int = 120) -> None:
+    def __init__(self, window: int = 120, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _NativeFibonacciRetracement(window)
+        self._state = _NativeFibonacciRetracement(window, keep_history=keep_history)
 
     def append(self, close: float) -> "FibonacciRetracement":
         """Append one chronological close and return this indicator.

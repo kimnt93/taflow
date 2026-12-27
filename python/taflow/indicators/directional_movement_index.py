@@ -14,6 +14,8 @@ class DirectionalMovementIndex:
     Parameters
     ----------
     Construct with configuration values only; supply input series through ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -24,9 +26,11 @@ class DirectionalMovementIndex:
     def __init__(
         self,
         period: int = 14,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Create an empty configured DX state."""
-        self._state = _NativeDirectionalMovementIndex(period)
+        self._state = _NativeDirectionalMovementIndex(period, keep_history=keep_history)
 
     def append(self, high: object, low: object, close: object) -> "DirectionalMovementIndex":
         """Append one observation or aligned bar to the native Rust state.

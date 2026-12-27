@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,24 +9,28 @@ use taflow::indicators::Supertrend;
 #[pyclass]
 pub struct SupertrendOperator {
     inner: Supertrend,
-    trend: Vec<f64>,
-    direction: Vec<f64>,
-    long: Vec<f64>,
-    short: Vec<f64>,
+    trend: History<f64>,
+    direction: History<f64>,
+    long: History<f64>,
+    short: History<f64>,
 }
 
 #[pymethods]
 impl SupertrendOperator {
     #[new]
-    #[pyo3(signature = (timeperiod=7, multiplier=3.0))]
-    fn new(timeperiod: usize, multiplier: f64) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=7, multiplier=3.0, *, keep_history=None))]
+    fn new(
+        timeperiod: usize,
+        multiplier: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: Supertrend::new(timeperiod, multiplier)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            trend: Vec::new(),
-            direction: Vec::new(),
-            long: Vec::new(),
-            short: Vec::new(),
+            trend: History::new(keep_history),
+            direction: History::new(keep_history),
+            long: History::new(keep_history),
+            short: History::new(keep_history),
         })
     }
 
@@ -70,10 +75,10 @@ impl SupertrendOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.trend.clone()),
-            PyArray1::from_vec(py, self.direction.clone()),
-            PyArray1::from_vec(py, self.long.clone()),
-            PyArray1::from_vec(py, self.short.clone()),
+            PyArray1::from_vec(py, self.trend.newest().to_vec()),
+            PyArray1::from_vec(py, self.direction.newest().to_vec()),
+            PyArray1::from_vec(py, self.long.newest().to_vec()),
+            PyArray1::from_vec(py, self.short.newest().to_vec()),
         )
     }
 
@@ -90,5 +95,8 @@ impl SupertrendOperator {
         self.direction.clear();
         self.long.clear();
         self.short.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.trend.len()
     }
 }

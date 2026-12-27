@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::{push_option, py_value_error};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
@@ -8,13 +9,13 @@ use pyo3::prelude::*;
 #[pyclass]
 pub struct ParabolicSarExtended {
     inner: taflow::indicators::ParabolicSarExtended,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl ParabolicSarExtended {
     #[new]
-    #[pyo3(signature = (startvalue=0.0, offsetonreverse=0.0, accelerationinitlong=0.02, accelerationlong=0.02, accelerationmaxlong=0.2, accelerationinitshort=0.02, accelerationshort=0.02, accelerationmaxshort=0.2))]
+    #[pyo3(signature = (startvalue=0.0, offsetonreverse=0.0, accelerationinitlong=0.02, accelerationlong=0.02, accelerationmaxlong=0.2, accelerationinitshort=0.02, accelerationshort=0.02, accelerationmaxshort=0.2, *, keep_history=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         startvalue: f64,
@@ -25,6 +26,7 @@ impl ParabolicSarExtended {
         accelerationinitshort: f64,
         accelerationshort: f64,
         accelerationmaxshort: f64,
+        keep_history: Option<KeepHistory>,
     ) -> PyResult<Self> {
         Ok(Self {
             inner: taflow::indicators::ParabolicSarExtended::try_new(
@@ -38,7 +40,7 @@ impl ParabolicSarExtended {
                 accelerationmaxshort,
             )
             .map_err(py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
 
@@ -59,7 +61,7 @@ impl ParabolicSarExtended {
         }
         py.detach(|| {
             self.inner
-                .try_extend_slice_into(high, low, &mut self.outputs)
+                .try_extend_slice_into(high, low, &mut self.outputs.lend())
         })
         .map_err(py_value_error)
     }
@@ -70,7 +72,7 @@ impl ParabolicSarExtended {
     }
 
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     fn __len__(&self) -> usize {

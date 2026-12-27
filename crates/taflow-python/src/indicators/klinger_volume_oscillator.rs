@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,20 +9,25 @@ use taflow::indicators::{KlingerVolumeOscillator as State, KlingerVolumeOscillat
 #[pyclass]
 pub struct KlingerVolumeOscillator {
     inner: State,
-    oscillator: Vec<f64>,
-    signal: Vec<f64>,
+    oscillator: History<f64>,
+    signal: History<f64>,
 }
 
 #[pymethods]
 impl KlingerVolumeOscillator {
     #[new]
-    #[pyo3(signature = (fast=34, slow=55, signal=13))]
-    fn new(fast: usize, slow: usize, signal: usize) -> PyResult<Self> {
+    #[pyo3(signature = (fast=34, slow=55, signal=13, *, keep_history=None))]
+    fn new(
+        fast: usize,
+        slow: usize,
+        signal: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(fast, slow, signal)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            oscillator: Vec::new(),
-            signal: Vec::new(),
+            oscillator: History::new(keep_history),
+            signal: History::new(keep_history),
         })
     }
 
@@ -47,7 +53,11 @@ impl KlingerVolumeOscillator {
             close.as_slice()?,
             volume.as_slice()?,
         );
-        let (inner, oscillator, signal) = (&mut self.inner, &mut self.oscillator, &mut self.signal);
+        let (inner, oscillator, signal) = (
+            &mut self.inner,
+            &mut self.oscillator.lend(),
+            &mut self.signal.lend(),
+        );
         py.detach(|| {
             inner
                 .extend_slice_into(high, low, close, volume, oscillator, signal)
@@ -60,8 +70,8 @@ impl KlingerVolumeOscillator {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.oscillator.clone()),
-            PyArray1::from_vec(py, self.signal.clone()),
+            PyArray1::from_vec(py, self.oscillator.newest().to_vec()),
+            PyArray1::from_vec(py, self.signal.newest().to_vec()),
         )
     }
 

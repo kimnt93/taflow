@@ -13,10 +13,23 @@ class MesaAdaptiveMovingAverage:
 
     ``_input`` is required. ``fastlimit`` and ``slowlimit`` default to 0.5 and
     0.05, matching TA-Lib ``MAMA``. History contains both aligned outputs.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, fastlimit: float = 0.5, slowlimit: float = 0.05) -> None:
-        self._state = _NativeMesaAdaptiveMovingAverage(fastlimit, slowlimit)
+    def __init__(
+        self,
+        fastlimit: float = 0.5,
+        slowlimit: float = 0.05,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeMesaAdaptiveMovingAverage(
+            fastlimit,
+            slowlimit,
+            keep_history=keep_history,
+        )
 
     def append(self, _input: float) -> "MesaAdaptiveMovingAverage":
         """Append one value and return this indicator."""

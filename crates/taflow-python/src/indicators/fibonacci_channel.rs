@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{FibonacciChannel as State, FibonacciChannelValue};
@@ -7,23 +8,24 @@ use taflow::indicators::{FibonacciChannel as State, FibonacciChannelValue};
 #[pyclass]
 pub struct FibonacciChannel {
     inner: State,
-    lower: Vec<f64>,
-    retracement_382: Vec<f64>,
-    retracement_618: Vec<f64>,
-    upper: Vec<f64>,
+    lower: History<f64>,
+    retracement_382: History<f64>,
+    retracement_618: History<f64>,
+    upper: History<f64>,
 }
 
 #[pymethods]
 impl FibonacciChannel {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new()
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            lower: Vec::new(),
-            retracement_382: Vec::new(),
-            retracement_618: Vec::new(),
-            upper: Vec::new(),
+            lower: History::new(keep_history),
+            retracement_382: History::new(keep_history),
+            retracement_618: History::new(keep_history),
+            upper: History::new(keep_history),
         })
     }
 
@@ -72,10 +74,10 @@ impl FibonacciChannel {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.lower.clone()),
-            PyArray1::from_vec(py, self.retracement_382.clone()),
-            PyArray1::from_vec(py, self.retracement_618.clone()),
-            PyArray1::from_vec(py, self.upper.clone()),
+            PyArray1::from_vec(py, self.lower.newest().to_vec()),
+            PyArray1::from_vec(py, self.retracement_382.newest().to_vec()),
+            PyArray1::from_vec(py, self.retracement_618.newest().to_vec()),
+            PyArray1::from_vec(py, self.upper.newest().to_vec()),
         )
     }
 

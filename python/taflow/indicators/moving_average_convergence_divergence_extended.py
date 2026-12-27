@@ -17,6 +17,9 @@ class MovingAverageConvergenceDivergenceExtended:
     ``value`` is the latest tuple or ``None``. Lifecycle mutators are fluent.
     Oracle mapping: ``MovingAverageConvergenceDivergenceExtended`` ⇔
     ``MACDEXT``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -27,6 +30,8 @@ class MovingAverageConvergenceDivergenceExtended:
         slow_average_type: int = 1,
         signal_period: int = 9,
         signal_average_type: int = 1,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         self._state = _NativeMovingAverageConvergenceDivergenceExtended(
             fast_period,
@@ -35,6 +40,7 @@ class MovingAverageConvergenceDivergenceExtended:
             slow_average_type,
             signal_period,
             signal_average_type,
+            keep_history=keep_history,
         )
 
     def append(self, value: float) -> "MovingAverageConvergenceDivergenceExtended":

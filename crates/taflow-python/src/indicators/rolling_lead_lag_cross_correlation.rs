@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{
@@ -8,19 +9,20 @@ use taflow::indicators::{
 #[pyclass]
 pub struct RollingLeadLagCrossCorrelation {
     inner: State,
-    lag: Vec<f64>,
-    correlation: Vec<f64>,
+    lag: History<f64>,
+    correlation: History<f64>,
 }
 
 #[pymethods]
 impl RollingLeadLagCrossCorrelation {
     #[new]
-    fn new(window: usize, max_lag: usize) -> PyResult<Self> {
+    #[pyo3(signature = (window, max_lag, *, keep_history=None))]
+    fn new(window: usize, max_lag: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(window, max_lag)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            lag: Vec::new(),
-            correlation: Vec::new(),
+            lag: History::new(keep_history),
+            correlation: History::new(keep_history),
         })
     }
     fn append(&mut self, left: f64, right: f64) -> Option<(f64, f64)> {
@@ -57,8 +59,8 @@ impl RollingLeadLagCrossCorrelation {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.lag.clone()),
-            PyArray1::from_vec(py, self.correlation.clone()),
+            PyArray1::from_vec(py, self.lag.newest().to_vec()),
+            PyArray1::from_vec(py, self.correlation.newest().to_vec()),
         )
     }
     #[getter]

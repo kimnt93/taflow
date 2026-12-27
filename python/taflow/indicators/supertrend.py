@@ -11,10 +11,23 @@ class Supertrend:
     """Causal pandas-ta Supertrend over required high, low, and close series.
     timeperiod controls ATR warm-up and multiplier scales bands. compute returns
     trend, direction, long, short.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 7, multiplier: float = 3.0) -> None:
-        self._state = _Native(int(timeperiod), float(multiplier))
+    def __init__(
+        self,
+        timeperiod: int = 7,
+        multiplier: float = 3.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(
+            int(timeperiod),
+            float(multiplier),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "Supertrend":
         self._state.append(float(high), float(low), float(close))

@@ -1,21 +1,22 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::TradeVolumeIndex as State;
 #[pyclass]
 pub struct TradeVolumeIndex {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl TradeVolumeIndex {
     #[new]
-    #[pyo3(signature = (min_tick=0.25))]
-    fn new(min_tick: f64) -> PyResult<Self> {
+    #[pyo3(signature = (min_tick=0.25, *, keep_history=None))]
+    fn new(min_tick: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(min_tick)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, c: f64, v: f64) -> Option<f64> {
@@ -43,7 +44,7 @@ impl TradeVolumeIndex {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

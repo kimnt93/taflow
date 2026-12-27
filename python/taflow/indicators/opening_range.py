@@ -19,6 +19,8 @@ class OpeningRange:
         Required session-anchor flags aligned with the OHLC histories.
     bars : int, default 30
         Positive maximum number of bars used to form each opening range.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     ``compute`` returns ``(high, low, direction)`` arrays in that order. The first bar
     starts a session too. ``direction`` is ``int32``: 0 on the bars of the opening range
@@ -27,8 +29,8 @@ class OpeningRange:
     ``self``; unequal input lengths are rejected before native mutation.
     """
 
-    def __init__(self, bars: int = 30) -> None:
-        self._state = _NativeOpeningRange(int(bars))
+    def __init__(self, bars: int = 30, *, keep_history: int | None = None) -> None:
+        self._state = _NativeOpeningRange(int(bars), keep_history=keep_history)
 
     def append(
         self, high: float, low: float, close: float, anchor: bool

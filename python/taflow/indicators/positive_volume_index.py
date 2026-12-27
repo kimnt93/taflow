@@ -6,9 +6,13 @@ from .._series import as_float64_series
 
 
 class PositiveVolumeIndex:
-    """Causal index updated when volume increases."""
-    def __init__(self) -> None:
-        self._state = _Native()
+    """Causal index updated when volume increases.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "PositiveVolumeIndex":
         self._state.append(float(close), float(volume)); return self

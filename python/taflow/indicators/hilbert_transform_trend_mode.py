@@ -9,9 +9,13 @@ from .._series import as_float64_series
 class HilbertTransformTrendMode:
     """Persistent Hilbert Transform trend/cycle mode (HT_TRENDMODE).
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_input`. The history is `int32`, with 0 during the warm-up, where `value` is `None`."""
+    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_input`. The history is `int32`, with 0 during the warm-up, where `value` is `None`.
 
-    def __init__(self) -> None:
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
 
         Returns
@@ -19,7 +23,7 @@ class HilbertTransformTrendMode:
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, value: float) -> "HilbertTransformTrendMode":
         """Append one observation or aligned bar to the native Rust state.
@@ -76,7 +80,7 @@ class HilbertTransformTrendMode:
 
     def __len__(self) -> int:
         """Return the number of processed input bars."""
-        return len(self._state.compute())
+        return len(self._state)
 
     def reset(self) -> "HilbertTransformTrendMode":
         """Execute the reset operation through the native Rust implementation.

@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,20 +9,21 @@ use taflow::indicators::Sessions;
 #[pyclass]
 pub struct SessionsOperator {
     inner: Sessions,
-    active: Vec<f64>,
-    session_high: Vec<f64>,
-    session_low: Vec<f64>,
+    active: History<f64>,
+    session_high: History<f64>,
+    session_low: History<f64>,
 }
 
 #[pymethods]
 impl SessionsOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: Sessions::new(),
-            active: Vec::new(),
-            session_high: Vec::new(),
-            session_low: Vec::new(),
+            active: History::new(keep_history),
+            session_high: History::new(keep_history),
+            session_low: History::new(keep_history),
         }
     }
 
@@ -54,9 +56,9 @@ impl SessionsOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.active.clone()),
-            PyArray1::from_vec(py, self.session_high.clone()),
-            PyArray1::from_vec(py, self.session_low.clone()),
+            PyArray1::from_vec(py, self.active.newest().to_vec()),
+            PyArray1::from_vec(py, self.session_high.newest().to_vec()),
+            PyArray1::from_vec(py, self.session_low.newest().to_vec()),
         )
     }
 
@@ -72,5 +74,8 @@ impl SessionsOperator {
         self.active.clear();
         self.session_high.clear();
         self.session_low.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.active.len()
     }
 }

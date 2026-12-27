@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,18 +8,22 @@ use taflow::indicators::KalmanHedgeRatio;
 #[pyclass]
 pub struct KalmanHedgeRatioOperator {
     inner: KalmanHedgeRatio,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl KalmanHedgeRatioOperator {
     #[new]
-    #[pyo3(signature = (delta=1e-4, observation_variance=1e-3))]
-    fn new(delta: f64, observation_variance: f64) -> PyResult<Self> {
+    #[pyo3(signature = (delta=1e-4, observation_variance=1e-3, *, keep_history=None))]
+    fn new(
+        delta: f64,
+        observation_variance: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: KalmanHedgeRatio::new(delta, observation_variance)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -47,7 +52,7 @@ impl KalmanHedgeRatioOperator {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

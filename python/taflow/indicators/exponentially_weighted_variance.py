@@ -20,15 +20,22 @@ class ExponentiallyWeightedVariance:
     variance with ``bias=True``. Lifecycle mutators return ``self``.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
         timeperiod : int, default 14
             Positive EWM span in bars.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
         """
-        self._state = _Native(int(timeperiod))
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, _input: float) -> "ExponentiallyWeightedVariance":
         """Append one observation and return this adapter."""

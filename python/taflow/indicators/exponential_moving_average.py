@@ -7,10 +7,22 @@ from .._series import as_float64_series
 
 
 class ExponentialMovingAverage:
-    """Compute EMA from required ``values``; Rust owns seed and warm-up."""
+    """Compute EMA from required ``values``; Rust owns seed and warm-up.
 
-    def __init__(self, timeperiod: int = 30) -> None:
-        self._state = _NativeExponentialMovingAverage(timeperiod)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 30,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeExponentialMovingAverage(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "ExponentialMovingAverage":
         self._state.append(float(value))

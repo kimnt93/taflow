@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,22 +10,22 @@ use taflow::indicators::MovingAverageConvergenceDivergenceFixed as State;
 #[pyclass]
 pub struct MovingAverageConvergenceDivergenceFixed {
     inner: State,
-    macds: Vec<f64>,
-    signals: Vec<f64>,
-    histograms: Vec<f64>,
+    macds: History<f64>,
+    signals: History<f64>,
+    histograms: History<f64>,
 }
 
 #[pymethods]
 impl MovingAverageConvergenceDivergenceFixed {
     #[new]
-    #[pyo3(signature = (signalperiod=9))]
-    fn new(signalperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (signalperiod=9, *, keep_history=None))]
+    fn new(signalperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(signalperiod)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            macds: Vec::new(),
-            signals: Vec::new(),
-            histograms: Vec::new(),
+            macds: History::new(keep_history),
+            signals: History::new(keep_history),
+            histograms: History::new(keep_history),
         })
     }
 
@@ -41,8 +42,11 @@ impl MovingAverageConvergenceDivergenceFixed {
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        let (macds, signals, histograms) =
-            (&mut self.macds, &mut self.signals, &mut self.histograms);
+        let (macds, signals, histograms) = (
+            &mut self.macds.lend(),
+            &mut self.signals.lend(),
+            &mut self.histograms.lend(),
+        );
         py.detach(|| {
             self.inner
                 .extend_slices_into(input, macds, signals, histograms)
@@ -52,9 +56,9 @@ impl MovingAverageConvergenceDivergenceFixed {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.macds.clone()),
-            PyArray1::from_vec(py, self.signals.clone()),
-            PyArray1::from_vec(py, self.histograms.clone()),
+            PyArray1::from_vec(py, self.macds.newest().to_vec()),
+            PyArray1::from_vec(py, self.signals.newest().to_vec()),
+            PyArray1::from_vec(py, self.histograms.newest().to_vec()),
         )
     }
 

@@ -15,10 +15,13 @@ class Lag:
     ``timeperiod`` defaults to 1 and must be positive. The first
     ``timeperiod`` history positions are ``NaN``. Correctness maps to pandas
     ``Series.shift``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 1) -> None:
-        self._state = _NativeLag(timeperiod)
+    def __init__(self, timeperiod: int = 1, *, keep_history: int | None = None) -> None:
+        self._state = _NativeLag(timeperiod, keep_history=keep_history)
 
     def append(self, _input: float) -> "Lag":
         """Append one observation and return this indicator."""

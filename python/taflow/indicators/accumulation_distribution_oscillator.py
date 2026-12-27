@@ -16,14 +16,23 @@ class AccumulationDistributionOscillator:
     and ``slowperiod`` default to 3 and 10 and must both be at least 2. Outputs
     are NaN for ``max(fastperiod, slowperiod) - 1`` warm-up bars. The definition
     and first-value EMA seeds map to TA-Lib ``ADOSC``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         fastperiod: int = 3,
         slowperiod: int = 10,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _NativeAccumulationDistributionOscillator(fastperiod, slowperiod)
+        self._state = _NativeAccumulationDistributionOscillator(
+            fastperiod,
+            slowperiod,
+            keep_history=keep_history,
+        )
 
     def append(
         self, high: float, low: float, close: float, volume: float

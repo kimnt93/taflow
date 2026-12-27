@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::{push_option, py_value_error};
 use numpy::PyArray1;
 use pyo3::prelude::*;
@@ -8,17 +9,17 @@ use taflow::indicators::RollingBeta as State;
 #[pyclass]
 pub struct RollingBeta {
     inner: State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl RollingBeta {
     #[new]
-    #[pyo3(signature = (timeperiod=5))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=5, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod).map_err(py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, input0: f64, input1: f64) -> Option<f64> {
@@ -39,12 +40,12 @@ impl RollingBeta {
         }
         py.detach(|| {
             self.inner
-                .extend_slices_into(input0, input1, &mut self.outputs)
+                .extend_slices_into(input0, input1, &mut self.outputs.lend())
         })
         .map_err(py_value_error)
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

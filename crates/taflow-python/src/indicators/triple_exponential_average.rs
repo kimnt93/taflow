@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,18 +10,22 @@ use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct TripleExponentialAverage {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl TripleExponentialAverage {
     #[new]
-    #[pyo3(signature = (timeperiod=5, volume_factor=0.7))]
-    fn new(timeperiod: usize, volume_factor: f64) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=5, volume_factor=0.7, *, keep_history=None))]
+    fn new(
+        timeperiod: usize,
+        volume_factor: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod, volume_factor)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -32,12 +37,12 @@ impl TripleExponentialAverage {
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(input, &mut self.output));
+        py.detach(|| self.inner.extend_slice_into(input, &mut self.output.lend()));
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

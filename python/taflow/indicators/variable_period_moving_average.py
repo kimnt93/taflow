@@ -26,6 +26,8 @@ class VariablePeriodMovingAverage:
         Largest permitted period and the basis of global warm-up.
     average_type : int, default 0
         TA-Lib moving-average type code from 0 through 8.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -39,11 +41,14 @@ class VariablePeriodMovingAverage:
         min_period: int = 2,
         max_period: int = 30,
         average_type: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
         self._state = _NativeVariablePeriodMovingAverage(
-            min_period, max_period, average_type
+            min_period, max_period, average_type,
+            keep_history=keep_history,
         )
 
     def append(self, value: float, period: float) -> "VariablePeriodMovingAverage":

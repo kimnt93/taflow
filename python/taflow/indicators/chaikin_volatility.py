@@ -17,14 +17,23 @@ class ChaikinVolatility:
     aligned output; ``compute`` returns one float array and ``value`` is the
     latest scalar or ``None`` during warm-up. Lifecycle mutators return
     ``self``. The oracle is pandas-ta-classic ``cvol``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         timeperiod: int = 10,
         roc_period: int = 10,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(timeperiod), int(roc_period))
+        self._state = _Native(
+            int(timeperiod),
+            int(roc_period),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float) -> "ChaikinVolatility":
         """Append one high/low bar and return this adapter."""

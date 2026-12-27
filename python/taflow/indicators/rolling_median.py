@@ -7,9 +7,18 @@ from .._series import as_float64_series
 
 
 class RollingMedian:
-    """Compute a causal trailing median with NaN warm-up values."""
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeRollingMedian(timeperiod)
+    """Compute a causal trailing median with NaN warm-up values.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeRollingMedian(timeperiod, keep_history=keep_history)
     def append(self, _input: float) -> "RollingMedian": self._state.append(float(_input)); return self
     def extend(self, _input: Any) -> "RollingMedian": self._state.extend(as_float64_series(_input)); return self
     def compute(self) -> np.ndarray: return self._state.compute()

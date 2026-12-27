@@ -29,6 +29,8 @@ class ProjectionBands:
         ``SimpleMovingAverage`` and projects nothing. Without it, or with ``None``, the
         class gives the mean and a ``FutureWarning``: ``"bands"`` is the default from
         taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -38,7 +40,13 @@ class ProjectionBands:
     ``append``, ``extend`` and ``reset`` return the adapter.
     """
 
-    def __init__(self, period: int = 20, *, center: str | None = None) -> None:
+    def __init__(
+        self,
+        period: int = 20,
+        *,
+        center: str | None = None,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty state; see the class for the parameters."""
         chosen = choose(
             "center",
@@ -48,7 +56,11 @@ class ProjectionBands:
             new="bands",
             kept="mean",
         )
-        self._state = _Native(period, of_bands=chosen == "bands")
+        self._state = _Native(
+            period,
+            of_bands=chosen == "bands",
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "ProjectionBands":
         """Append one value and return this adapter."""

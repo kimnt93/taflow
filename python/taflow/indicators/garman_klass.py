@@ -24,6 +24,8 @@ class GarmanKlass:
     def __init__(
         self,
         timeperiod: int = 20,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -31,8 +33,10 @@ class GarmanKlass:
         ----------
         timeperiod : int, default 20
             Positive trailing window length in bars.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
         """
-        self._state = _Native(int(timeperiod))
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(
         self, _open: float, high: float, low: float, close: float

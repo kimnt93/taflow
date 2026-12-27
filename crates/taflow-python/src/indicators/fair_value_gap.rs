@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,27 +9,27 @@ use taflow::stream::FairValueGap;
 #[pyclass]
 pub struct FairValueGapOperator {
     inner: FairValueGap,
-    signal: Vec<f64>,
-    top: Vec<f64>,
-    bottom: Vec<f64>,
-    mitigated: Vec<f64>,
+    signal: History<f64>,
+    top: History<f64>,
+    bottom: History<f64>,
+    mitigated: History<f64>,
 }
 
 #[pymethods]
 impl FairValueGapOperator {
     #[new]
-    #[pyo3(signature = (max_zones=None))]
-    fn new(max_zones: Option<usize>) -> PyResult<Self> {
+    #[pyo3(signature = (max_zones=None, *, keep_history=None))]
+    fn new(max_zones: Option<usize>, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         let state = match max_zones {
             Some(max_zones) => FairValueGap::with_max_zones(max_zones),
             None => Ok(FairValueGap::new()),
         };
         Ok(Self {
             inner: state.map_err(|error| PyValueError::new_err(error.to_string()))?,
-            signal: Vec::new(),
-            top: Vec::new(),
-            bottom: Vec::new(),
-            mitigated: Vec::new(),
+            signal: History::new(keep_history),
+            top: History::new(keep_history),
+            bottom: History::new(keep_history),
+            mitigated: History::new(keep_history),
         })
     }
 
@@ -71,10 +72,10 @@ impl FairValueGapOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.signal.clone()),
-            PyArray1::from_vec(py, self.top.clone()),
-            PyArray1::from_vec(py, self.bottom.clone()),
-            PyArray1::from_vec(py, self.mitigated.clone()),
+            PyArray1::from_vec(py, self.signal.newest().to_vec()),
+            PyArray1::from_vec(py, self.top.newest().to_vec()),
+            PyArray1::from_vec(py, self.bottom.newest().to_vec()),
+            PyArray1::from_vec(py, self.mitigated.newest().to_vec()),
         )
     }
 

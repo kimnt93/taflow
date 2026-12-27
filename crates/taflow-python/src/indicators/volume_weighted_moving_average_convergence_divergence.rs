@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{
@@ -10,21 +11,27 @@ use taflow::indicators::{
 #[pyclass]
 pub struct VolumeWeightedMovingAverageConvergenceDivergence {
     inner: State,
-    convergence_divergence: Vec<f64>,
-    signal: Vec<f64>,
-    histogram: Vec<f64>,
+    convergence_divergence: History<f64>,
+    signal: History<f64>,
+    histogram: History<f64>,
 }
 
 #[pymethods]
 impl VolumeWeightedMovingAverageConvergenceDivergence {
     #[new]
-    fn new(fast: usize, slow: usize, signal: usize) -> PyResult<Self> {
+    #[pyo3(signature = (fast, slow, signal, *, keep_history=None))]
+    fn new(
+        fast: usize,
+        slow: usize,
+        signal: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(fast, slow, signal)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            convergence_divergence: Vec::new(),
-            signal: Vec::new(),
-            histogram: Vec::new(),
+            convergence_divergence: History::new(keep_history),
+            signal: History::new(keep_history),
+            histogram: History::new(keep_history),
         })
     }
     fn append(&mut self, close: f64, volume: f64) -> Option<(f64, f64, f64)> {
@@ -61,9 +68,9 @@ impl VolumeWeightedMovingAverageConvergenceDivergence {
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.convergence_divergence.clone()),
-            PyArray1::from_vec(py, self.signal.clone()),
-            PyArray1::from_vec(py, self.histogram.clone()),
+            PyArray1::from_vec(py, self.convergence_divergence.newest().to_vec()),
+            PyArray1::from_vec(py, self.signal.newest().to_vec()),
+            PyArray1::from_vec(py, self.histogram.newest().to_vec()),
         )
     }
     #[getter]

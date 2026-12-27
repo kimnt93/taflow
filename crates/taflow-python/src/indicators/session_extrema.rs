@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,18 +8,19 @@ use taflow::indicators::SessionExtrema;
 #[pyclass]
 pub struct SessionExtremaOperator {
     inner: SessionExtrema,
-    highs: Vec<f64>,
-    lows: Vec<f64>,
+    highs: History<f64>,
+    lows: History<f64>,
 }
 
 #[pymethods]
 impl SessionExtremaOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: SessionExtrema::new(),
-            highs: Vec::new(),
-            lows: Vec::new(),
+            highs: History::new(keep_history),
+            lows: History::new(keep_history),
         }
     }
 
@@ -53,8 +55,8 @@ impl SessionExtremaOperator {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.highs.clone()),
-            PyArray1::from_vec(py, self.lows.clone()),
+            PyArray1::from_vec(py, self.highs.newest().to_vec()),
+            PyArray1::from_vec(py, self.lows.newest().to_vec()),
         )
     }
 
@@ -67,5 +69,8 @@ impl SessionExtremaOperator {
         self.inner.reset();
         self.highs.clear();
         self.lows.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.highs.len()
     }
 }

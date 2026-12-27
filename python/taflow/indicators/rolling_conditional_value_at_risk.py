@@ -22,12 +22,25 @@ class RollingConditionalValueAtRisk:
 
     Raises:
         ValueError: If the window or another configuration value is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14, confidence: float = 0.95) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        confidence: float = 0.95,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(int(timeperiod), float(confidence))
+        self._state = _Native(
+            int(timeperiod),
+            float(confidence),
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "RollingConditionalValueAtRisk":
         """Append one observation and return this instance."""

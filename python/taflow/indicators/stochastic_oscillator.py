@@ -7,7 +7,11 @@ from .._series import as_float64_series
 
 
 class StochasticOscillator:
-    """Compute slow %K and %D from aligned high, low, and close series."""
+    """Compute slow %K and %D from aligned high, low, and close series.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
 
     def __init__(
         self,
@@ -16,8 +20,17 @@ class StochasticOscillator:
         slow_k_average_type: int = 0,
         slow_d_period: int = 3,
         slow_d_average_type: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _NativeStochasticOscillator(fast_k_period, slow_k_period, slow_k_average_type, slow_d_period, slow_d_average_type)
+        self._state = _NativeStochasticOscillator(
+            fast_k_period,
+            slow_k_period,
+            slow_k_average_type,
+            slow_d_period,
+            slow_d_average_type,
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "StochasticOscillator":
         self._state.append(float(high), float(low), float(close)); return self

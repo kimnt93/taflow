@@ -24,6 +24,8 @@ class RollingVarianceRatio:
         0.9.9. ``"series"``: the variance of ``a`` over that of ``b``; ``q`` has no
         effect. Without it, or with ``None``, the class uses ``"series"`` and gives a
         ``FutureWarning``: ``"horizons"`` is the default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -37,7 +39,8 @@ class RollingVarianceRatio:
     """
 
     def __init__(
-        self, period: int = 60, q: int = 2, *, ratio_of: str | None = None
+        self, period: int = 60, q: int = 2, *, ratio_of: str | None = None,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty window; see the class for the parameters."""
         chosen = choose(
@@ -49,7 +52,12 @@ class RollingVarianceRatio:
             new="horizons",
             kept="series",
         )
-        self._state = _Native(period, q, horizons=chosen == "horizons")
+        self._state = _Native(
+            period,
+            q,
+            horizons=chosen == "horizons",
+            keep_history=keep_history,
+        )
 
     def append(self, a: float, b: float) -> "RollingVarianceRatio":
         self._state.append(float(a), float(b))

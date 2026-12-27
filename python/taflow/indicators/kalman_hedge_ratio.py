@@ -24,12 +24,22 @@ class KalmanHedgeRatio:
 
     Raises:
         ValueError: If inputs are misaligned or configuration is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
     def __init__(self, delta: float = 1e-4,
-                 observation_variance: float = 1e-3) -> None:
+                 observation_variance: float = 1e-3,
+                 *,
+                 keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(float(delta), float(observation_variance))
+        self._state = _Native(
+            float(delta),
+            float(observation_variance),
+            keep_history=keep_history,
+        )
     def append(self, x: float, y: float) -> "KalmanHedgeRatio":
         """Append one regressor/target pair and return this adapter."""
         self._state.append(float(x), float(y))

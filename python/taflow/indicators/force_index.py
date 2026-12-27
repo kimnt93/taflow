@@ -17,12 +17,15 @@ class ForceIndex:
     force observations seed the EMA. Wickra ``ForceIndex`` is the oracle.
     ``compute`` returns one aligned float array, ``value`` is the latest scalar
     or ``None`` during warm-up, and lifecycle mutators return ``self``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 13) -> None:
+    def __init__(self, period: int = 13, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period)
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "ForceIndex":
         """Append one close/volume pair and return this adapter."""

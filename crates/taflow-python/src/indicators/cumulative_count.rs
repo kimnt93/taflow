@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::CumulativeCount as CumulativeCountState;
@@ -7,16 +8,17 @@ use taflow::indicators::CumulativeCount as CumulativeCountState;
 #[pyclass]
 pub struct CumulativeCount {
     inner: CumulativeCountState,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl CumulativeCount {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: CumulativeCountState::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
 
@@ -28,12 +30,15 @@ impl CumulativeCount {
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(input, &mut self.outputs));
+        py.detach(|| {
+            self.inner
+                .extend_slice_into(input, &mut self.outputs.lend())
+        });
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
 
     #[getter]

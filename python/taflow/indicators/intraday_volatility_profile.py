@@ -28,16 +28,21 @@ class IntradayVolatilityProfile:
 
     Raises:
         ValueError: If inputs differ in length or ``buckets`` is zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         buckets: int = 24,
         utc_offset_minutes: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(buckets, utc_offset_minutes)
+        self._state = _Native(buckets, utc_offset_minutes, keep_history=keep_history)
 
     def append(
         self,

@@ -8,12 +8,21 @@ from .._series import as_float64_series
 
 
 class AverageDailyDollarValue:
-    """Rolling simple average of aligned ``close * volume`` values."""
+    """Rolling simple average of aligned ``close * volume`` values.
 
-    def __init__(self, timeperiod: int = 20) -> None:
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 20,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(timeperiod)
+        self._state = _Native(timeperiod, keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "AverageDailyDollarValue":
         """Append one bar and return this adapter."""

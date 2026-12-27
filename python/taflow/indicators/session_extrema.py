@@ -17,10 +17,13 @@ class SessionExtrema:
     A true flag resets the extrema at that bar. ``compute`` returns
     ``(session_high, session_low)`` arrays, ``value`` exposes the latest tuple
     or ``None`` for an empty stream, and lifecycle mutators return ``self``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _Native()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, new_session: bool, high: float, low: float) -> "SessionExtrema":
         """Append one session/high/low bar and return this adapter."""

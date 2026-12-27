@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,15 +7,16 @@ use taflow::indicators::RollingKendallRankCorrelation as State;
 #[pyclass]
 pub struct RollingKendallRankCorrelation {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RollingKendallRankCorrelation {
     #[new]
-    fn new(period: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period, *, keep_history=None))]
+    fn new(period: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period).map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, x: f64, y: f64) -> Option<f64> {
@@ -32,12 +34,12 @@ impl RollingKendallRankCorrelation {
         if x.len() != y.len() {
             return Err(PyValueError::new_err("x and y must have equal lengths"));
         }
-        py.detach(|| self.inner.extend_slices_into(x, y, &mut self.output))
+        py.detach(|| self.inner.extend_slices_into(x, y, &mut self.output.lend()))
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

@@ -26,12 +26,21 @@ class RollingGrangerCausality:
     Raises:
         ValueError: If inputs differ in length, lag is zero, or period is less
             than ``3 * lag + 2``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 60, lag: int = 1) -> None:
+    def __init__(
+        self,
+        period: int = 60,
+        lag: int = 1,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, lag)
+        self._state = _Native(period, lag, keep_history=keep_history)
 
     def append(self, dependent: float, predictor: float) -> "RollingGrangerCausality":
         """Append one aligned observation pair and return this instance."""

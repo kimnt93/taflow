@@ -14,10 +14,18 @@ class RateOfChange:
     ``values`` is required; supply the series through ``extend`` after construction. ``timeperiod`` defaults to 14 and must be positive. The first
     ``timeperiod`` outputs are NaN; a warmed zero denominator produces zero,
     matching TA-Lib ``ROC``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeRateOfChange(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeRateOfChange(timeperiod, keep_history=keep_history)
 
     def append(self, value: float) -> "RateOfChange":
         """Append one chronological value and return this indicator."""

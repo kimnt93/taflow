@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,22 +10,25 @@ use taflow::indicators::AnchoredVolumeWeightedAveragePrice as AnchoredVolumeWeig
 #[pyclass]
 pub struct AnchoredVolumeWeightedAveragePrice {
     inner: AnchoredVolumeWeightedAveragePriceState,
-    average: Vec<f64>,
-    upper: Vec<f64>,
-    lower: Vec<f64>,
+    average: History<f64>,
+    upper: History<f64>,
+    lower: History<f64>,
 }
 
 #[pymethods]
 impl AnchoredVolumeWeightedAveragePrice {
     #[new]
-    #[pyo3(signature = (standard_deviation_multiplier=1.0))]
-    fn new(standard_deviation_multiplier: f64) -> PyResult<Self> {
+    #[pyo3(signature = (standard_deviation_multiplier=1.0, *, keep_history=None))]
+    fn new(
+        standard_deviation_multiplier: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: AnchoredVolumeWeightedAveragePriceState::new(standard_deviation_multiplier)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            average: Vec::new(),
-            upper: Vec::new(),
-            lower: Vec::new(),
+            average: History::new(keep_history),
+            upper: History::new(keep_history),
+            lower: History::new(keep_history),
         })
     }
 
@@ -64,9 +68,9 @@ impl AnchoredVolumeWeightedAveragePrice {
             anchor.as_slice()?,
         );
         let inner = &mut self.inner;
-        let average = &mut self.average;
-        let upper = &mut self.upper;
-        let lower = &mut self.lower;
+        let average = &mut self.average.lend();
+        let upper = &mut self.upper.lend();
+        let lower = &mut self.lower.lend();
         py.detach(|| {
             inner.extend_slices_into(high, low, close, volume, anchor, average, upper, lower)
         })
@@ -75,9 +79,9 @@ impl AnchoredVolumeWeightedAveragePrice {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.average.clone()),
-            PyArray1::from_vec(py, self.upper.clone()),
-            PyArray1::from_vec(py, self.lower.clone()),
+            PyArray1::from_vec(py, self.average.newest().to_vec()),
+            PyArray1::from_vec(py, self.upper.newest().to_vec()),
+            PyArray1::from_vec(py, self.lower.newest().to_vec()),
         )
     }
 

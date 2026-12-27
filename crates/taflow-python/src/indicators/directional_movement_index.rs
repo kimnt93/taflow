@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::{push_option, py_value_error};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
@@ -9,17 +10,17 @@ use taflow::indicators::DirectionalMovementIndex as State;
 #[pyclass]
 pub struct DirectionalMovementIndex {
     inner: State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl DirectionalMovementIndex {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod).map_err(py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
 
@@ -44,7 +45,7 @@ impl DirectionalMovementIndex {
         }
         py.detach(|| {
             self.inner
-                .extend_slices_into(high, low, close, &mut self.outputs)
+                .extend_slices_into(high, low, close, &mut self.outputs.lend())
         })
         .map_err(py_value_error)?;
         Ok(())
@@ -56,7 +57,7 @@ impl DirectionalMovementIndex {
     }
 
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     fn __len__(&self) -> usize {

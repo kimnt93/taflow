@@ -17,6 +17,8 @@ class LaguerreRelativeStrengthIndex:
         Chronological close prices. Supply the series through ``extend`` after construction.
     gamma : float, default 0.5
         Laguerre smoothing coefficient in the interval ``[0, 1]``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -30,8 +32,11 @@ class LaguerreRelativeStrengthIndex:
     ``extend``, and ``reset`` mutate and return this adapter.
     """
 
-    def __init__(self, gamma: float = 0.5) -> None:
-        self._state = _NativeLaguerreRelativeStrengthIndex(float(gamma))
+    def __init__(self, gamma: float = 0.5, *, keep_history: int | None = None) -> None:
+        self._state = _NativeLaguerreRelativeStrengthIndex(
+            float(gamma),
+            keep_history=keep_history,
+        )
 
     def append(self, close: float) -> "LaguerreRelativeStrengthIndex":
         """Append one chronological close price.

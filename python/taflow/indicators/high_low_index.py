@@ -20,12 +20,15 @@ class HighLowIndex:
 
     Raises:
         ValueError: If histories differ in length or ``period`` is zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 10) -> None:
+    def __init__(self, period: int = 10, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period)
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, new_highs: float, new_lows: float) -> "HighLowIndex":
         """Append one aggregate-extremes tick and return this adapter."""

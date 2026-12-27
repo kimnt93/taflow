@@ -19,6 +19,8 @@ class TripleExponentialAverage:
         Period for each of the six seeded EMAs; values below 2 are rejected.
     volume_factor : float, default 0.7
         T3 volume factor used for the four cascade coefficients.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -33,8 +35,18 @@ class TripleExponentialAverage:
     recurrence, warm-up, and bulk processing.
     """
 
-    def __init__(self, timeperiod: int = 5, volume_factor: float = 0.7) -> None:
-        self._state = _NativeTripleExponentialAverage(timeperiod, volume_factor)
+    def __init__(
+        self,
+        timeperiod: int = 5,
+        volume_factor: float = 0.7,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeTripleExponentialAverage(
+            timeperiod,
+            volume_factor,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "TripleExponentialAverage":
         """Append one value and return this indicator for fluent chaining."""

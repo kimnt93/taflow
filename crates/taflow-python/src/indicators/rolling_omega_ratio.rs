@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,17 +7,17 @@ use taflow::indicators::RollingOmegaRatio as State;
 #[pyclass]
 pub struct RollingOmegaRatio {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RollingOmegaRatio {
     #[new]
-    #[pyo3(signature=(timeperiod=14,threshold=0.0))]
-    fn new(timeperiod: usize, threshold: f64) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14,threshold=0.0, *, keep_history=None))]
+    fn new(timeperiod: usize, threshold: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod, threshold)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, input: f64) -> Option<f64> {
@@ -34,7 +35,7 @@ impl RollingOmegaRatio {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

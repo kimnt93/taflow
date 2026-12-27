@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,22 +9,26 @@ use taflow::indicators::Liquidity;
 #[pyclass]
 pub struct LiquidityOperator {
     inner: Liquidity,
-    liquidity: Vec<f64>,
-    level: Vec<f64>,
-    swept: Vec<f64>,
+    liquidity: History<f64>,
+    level: History<f64>,
+    swept: History<f64>,
 }
 
 #[pymethods]
 impl LiquidityOperator {
     #[new]
-    #[pyo3(signature = (swing_length=50, range_percent=0.01))]
-    fn new(swing_length: usize, range_percent: f64) -> PyResult<Self> {
+    #[pyo3(signature = (swing_length=50, range_percent=0.01, *, keep_history=None))]
+    fn new(
+        swing_length: usize,
+        range_percent: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: Liquidity::new(swing_length, range_percent)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            liquidity: Vec::new(),
-            level: Vec::new(),
-            swept: Vec::new(),
+            liquidity: History::new(keep_history),
+            level: History::new(keep_history),
+            swept: History::new(keep_history),
         })
     }
 
@@ -55,9 +60,9 @@ impl LiquidityOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.liquidity.clone()),
-            PyArray1::from_vec(py, self.level.clone()),
-            PyArray1::from_vec(py, self.swept.clone()),
+            PyArray1::from_vec(py, self.liquidity.newest().to_vec()),
+            PyArray1::from_vec(py, self.level.newest().to_vec()),
+            PyArray1::from_vec(py, self.swept.newest().to_vec()),
         )
     }
 
@@ -73,5 +78,8 @@ impl LiquidityOperator {
         self.liquidity.clear();
         self.level.clear();
         self.swept.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.liquidity.len()
     }
 }

@@ -27,6 +27,8 @@ class RollingWinsorize:
         timeperiod: int = 14,
         lower: float = 0.05,
         upper: float = 0.95,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -36,13 +38,20 @@ class RollingWinsorize:
             Number of observations in the trailing quantile window.
         lower, upper : float, default=0.05, 0.95
             Inclusive lower and upper quantile bounds.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes native state and returns no value.
         """
-        self._state = _Native(int(timeperiod), float(lower), float(upper))
+        self._state = _Native(
+            int(timeperiod),
+            float(lower),
+            float(upper),
+            keep_history=keep_history,
+        )
 
     def append(self, _input: float) -> "RollingWinsorize":
         """Append one observation and return this adapter."""

@@ -11,6 +11,9 @@ class ValueWhen(ConditionValueAdapter):
 
     ``condition`` and ``_input`` are required, aligned histories. Output is
     ``NaN`` until the first true condition. The persistent calculation is Rust.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = ValueWhenOperator

@@ -22,6 +22,8 @@ class VariableIndexDynamicAverage:
     alpha : float or None, default None
         Exponential smoothing factor in ``(0, 1]``. ``None`` selects
         ``2 / (length + 1)``, matching Wickra ``VIDYA``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -37,10 +39,17 @@ class VariableIndexDynamicAverage:
         length: int = 14,
         cmo_period: int = 9,
         alpha: float | None = None,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _NativeVariableIndexDynamicAverage(length, cmo_period, alpha)
+        self._state = _NativeVariableIndexDynamicAverage(
+            length,
+            cmo_period,
+            alpha,
+            keep_history=keep_history,
+        )
 
     def append(self, close: float) -> "VariableIndexDynamicAverage":
         """Append one chronological close price.

@@ -23,10 +23,12 @@ class OnBalanceVolume:
         Chronological closing-price series.
     volume : Any
         Chronological volume series aligned with ``close``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeOnBalanceVolume()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeOnBalanceVolume(keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "OnBalanceVolume":
         """Append one close/volume pair and return this indicator."""

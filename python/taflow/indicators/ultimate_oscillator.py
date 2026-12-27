@@ -15,6 +15,9 @@ class UltimateOscillator:
     all warm-up and recurrence arithmetic; history contains ``NaN`` until the
     longest period is available.  ``append``, ``extend``, and ``reset`` mutate
     and return this instance, while ``value`` exposes the latest scalar.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -22,10 +25,13 @@ class UltimateOscillator:
         timeperiod1: int = 7,
         timeperiod2: int = 14,
         timeperiod3: int = 28,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Create a state and consume the supplied aligned OHLC histories."""
         self._state = _NativeUltimateOscillator(
-            timeperiod1, timeperiod2, timeperiod3
+            timeperiod1, timeperiod2, timeperiod3,
+            keep_history=keep_history,
         )
 
     def append(self, high: float, low: float, close: float) -> "UltimateOscillator":

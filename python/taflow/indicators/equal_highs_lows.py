@@ -36,6 +36,8 @@ class EqualHighsLows:
         eq_len: int = 3,
         atr_period: int = 200,
         eq_threshold: float = 0.1,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -47,13 +49,20 @@ class EqualHighsLows:
             Bars of the average true range.
         eq_threshold : float, default 0.1
             Largest difference of two prices, as a part of that range.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native(eq_len, atr_period, eq_threshold)
+        self._state = _Native(
+            eq_len,
+            atr_period,
+            eq_threshold,
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "EqualHighsLows":
         """Append one observation or aligned bar to the native Rust state.

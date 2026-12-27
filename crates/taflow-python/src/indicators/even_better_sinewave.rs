@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,17 +10,17 @@ use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct EvenBetterSinewave {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl EvenBetterSinewave {
     #[new]
-    #[pyo3(signature = (length=40))]
-    fn new(length: usize) -> PyResult<Self> {
+    #[pyo3(signature = (length=40, *, keep_history=None))]
+    fn new(length: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(length).map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -31,12 +32,12 @@ impl EvenBetterSinewave {
 
     fn extend(&mut self, py: Python<'_>, close: AlignedArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(close, &mut self.output));
+        py.detach(|| self.inner.extend_slice_into(close, &mut self.output.lend()));
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

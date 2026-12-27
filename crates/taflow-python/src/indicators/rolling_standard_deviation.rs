@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,18 +9,18 @@ use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct RollingStandardDeviation {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl RollingStandardDeviation {
     #[new]
-    #[pyo3(signature = (timeperiod=14, nbdev=1.0))]
-    fn new(timeperiod: usize, nbdev: f64) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, nbdev=1.0, *, keep_history=None))]
+    fn new(timeperiod: usize, nbdev: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod, nbdev)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, input: f64) -> Option<f64> {
@@ -29,11 +30,11 @@ impl RollingStandardDeviation {
     }
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(input, &mut self.output));
+        py.detach(|| self.inner.extend_slice_into(input, &mut self.output.lend()));
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

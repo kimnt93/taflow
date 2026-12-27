@@ -31,6 +31,8 @@ class ParabolicSarExtended:
         acceleration_init_short: object = 0.02,
         acceleration_short: object = 0.02,
         acceleration_max_short: object = 0.2,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -52,6 +54,8 @@ class ParabolicSarExtended:
             Input parameter or configuration value for this operation.
         acceleration_max_short : object
             Input parameter or configuration value for this operation.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
@@ -67,6 +71,7 @@ class ParabolicSarExtended:
             acceleration_init_short,
             acceleration_short,
             acceleration_max_short,
+            keep_history=keep_history,
         )
 
     def append(self, high: float, low: float) -> "ParabolicSarExtended":
