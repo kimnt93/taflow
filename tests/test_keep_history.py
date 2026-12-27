@@ -206,7 +206,7 @@ def draw_case(number: int) -> tuple[Case, np.random.Generator]:
     bars = sum(count for kind, count in steps if kind != "reset")
     warm = WARM_UPS[cls]
     choices = [1, 2, warm - 1, warm, warm + 1, bars - 1, bars, bars + 1]
-    choices += [SPARE, int(rng.integers(1, 100)), 10**7, 2**64, 10**30]
+    choices += [SPARE, int(rng.integers(1, 100)), 10**7, 2**63, 10**30]
     return Case(cls, max(1, int(choices[rng.integers(len(choices))])), steps), rng
 
 
@@ -324,6 +324,7 @@ ALLOWED = [1, 2, 2**63, 2**64 - 1, 2**64, 10**30, np.int8(2), np.uint64(2**64 - 
 ALLOWED += [np.array(2), Index()]
 REFUSED = [0, -1, -(2**70), True, False, np.True_, np.int64(0), np.int32(-5), 2.0]
 REFUSED += [0.5, float("nan"), np.float64(2.0), "2", b"2", [2], np.array([2]), object()]
+REFUSED += ["9" * 200]
 
 
 @pytest.mark.parametrize("cls", CLASSES, ids=NAMES)
@@ -471,6 +472,24 @@ def test_taf18_r5_the_buffer_is_bounded_by_the_limit() -> None:
 
 
 @needs_heap
+def test_taf18_r5_bar_by_bar_holds_no_more_than_in_one_call() -> None:
+    """A buffer that doubles must stop at the bound, here 2,200 and not 4,096 rows."""
+    for cls in CLASSES:
+        series = long_series(cls, 2_300)
+        rows = list(zip(*(one.tolist() for one in series)))
+
+        def bar_by_bar(state: Any) -> None:
+            for row in rows:
+                state.append(*row)
+
+        for feed in (bar_by_bar, lambda state: state.extend(*series)):
+            heap_after(cls, 1_100, feed)
+        slow, _ = heap_after(cls, 1_100, bar_by_bar)
+        fast, _ = heap_after(cls, 1_100, lambda state: state.extend(*series))
+        assert slow <= fast + NOISE, f"TAF18-R5: {cls.__name__}: {slow}, {fast} bytes"
+
+
+@needs_heap
 def test_taf18_r6_a_long_backfill_gives_its_memory_back() -> None:
     for cls in CLASSES:
         series = long_series(cls, 4_000)
@@ -494,7 +513,7 @@ def test_taf18_r8_a_large_limit_takes_no_memory_in_advance() -> None:
 
         heap_after(cls, 5, feed)
         plain, _ = heap_after(cls, None, feed)
-        for limit in (10**7, 2**62, 10**30):
+        for limit in (10**7, 2**63, 10**30):
             held, _ = heap_after(cls, limit, feed)
             assert held <= plain + NOISE, f"TAF18-R8: {cls.__name__}: {held}, {plain}"
 
