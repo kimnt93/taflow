@@ -8,17 +8,27 @@ from .._series import as_float64_series
 
 
 class RollingEntropy:
-    """Rolling exact-value Shannon entropy.
+    """Shannon entropy of the values of a window: ``-sum(p * ln(p))``.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_input`. Warm-up positions are represented by `NaN` in history."""
+    ``p`` is the share of the window that a distinct value has. Two values are the same
+    only when they are equal, so prices with many digits give ``ln(timeperiod)`` on most
+    bars: round them first. The logarithm is the natural one; divide by ``ln(2)`` for
+    bits.
+
+    Input: one chronological series. Output: NaN on the first ``timeperiod - 1`` bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, timeperiod: int = 20) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

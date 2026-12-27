@@ -13,7 +13,8 @@ class TomDeMarkSequential:
 
     ``close`` is required and may be empty for a fresh stream. Rust owns the
     four-bar comparison, capped setup counters, warm-up, and aligned integer
-    outputs. ``compute`` returns ``(buy, sell)`` arrays; lifecycle mutators are
+    outputs. ``compute`` returns ``(buy, sell)`` arrays of ``int32``, with 0 during the
+    warm-up; lifecycle mutators are
     fluent. The independent oracle is ``pandas-ta-classic.td_sequential``.
     """
 

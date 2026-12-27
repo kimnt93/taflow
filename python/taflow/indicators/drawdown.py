@@ -10,7 +10,7 @@ from .._series import as_float64_series
 
 
 class Drawdown:
-    """Compute percentage drawdown from the causal running maximum.
+    """Drawdown from the running maximum, as a fraction: -0.1 is 10 % below it.
 
     ``_input`` is the required chronological series and may be empty for a
     fresh stream. Each output is ``input / running_maximum - 1`` (or zero when

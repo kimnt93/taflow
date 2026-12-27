@@ -8,9 +8,24 @@ from .._series import as_float64_series
 
 
 class PreviousHighLow:
-    """Causal prior-higher-timeframe high/low tracking with break flags.
+    """High and low of the session before, and the bars beyond them.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `new_session`, `high`, `low`. Warm-up positions are represented by `NaN` in history."""
+    Inputs, in this order: ``new_session``, a flag that is true on the first bar of a
+    session, ``high`` and ``low``, of equal length. ``compute`` returns four arrays, NaN
+    in the first session:
+
+    1. the highest high of the session before;
+    2. its lowest low;
+    3. 1 on a bar whose high is above that high, NaN on any other;
+    4. 1 on a bar whose low is below that low, NaN on any other.
+
+    The flags belong to one bar. ``previous_high_low`` of smartmoneyconcepts keeps its
+    flag at 1 for the rest of the session.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self) -> None:
         """Initialize an empty configured native state.

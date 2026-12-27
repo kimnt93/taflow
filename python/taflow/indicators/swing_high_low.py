@@ -9,13 +9,23 @@ from .._series import as_float64_series
 
 
 class SwingHighLow:
-    """Confirm swing highs and lows after a centered causal window.
+    """Swing highs and lows, on the bar that confirms them.
 
-    ``high`` and ``low`` are required equal-length chronological histories and
-    may both be empty for a fresh stream. ``swing_length`` defaults to 5 and
-    must be positive. ``compute`` returns ``(swing_high, swing_low,
-    bars_since)`` arrays; Rust owns confirmation delay and NaN warm-up, while
-    lifecycle mutators return ``self`` and ``value`` exposes the latest tuple.
+    A bar is a swing high when no bar within ``swing_length`` on either side has a
+    higher high, and a swing low when none has a lower low. Equal prices count. A bar
+    that is both is neither. It is confirmed ``swing_length`` bars later, so no result
+    uses a later bar.
+
+    Inputs, in this order: ``high`` and ``low``, of equal length. ``swing_length``
+    defaults to 5 and must be positive. ``compute`` returns three arrays:
+
+    1. kind: 1 for a high, -1 for a low, NaN on a bar that confirms no swing;
+    2. price of that swing, or NaN;
+    3. bars since the last confirmation, NaN before the first one.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
     """
 
     def __init__(self, swing_length: int = 5) -> None:

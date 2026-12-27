@@ -15,7 +15,8 @@ class RollingWinsorize:
     ``_input`` is the required chronological series and may be empty for a
     fresh stream. ``timeperiod`` defaults to 14; ``lower`` and ``upper``
     default to 0.05 and 0.95 and must satisfy ``0 <= lower <= upper <= 1``.
-    The first ``timeperiod - 1`` outputs are NaN. ``compute`` returns one
+    A quantile lies on the line between the two closest values, so a limit need not
+    be a value of the window. The first ``timeperiod - 1`` outputs are NaN. ``compute`` returns one
     aligned float array, ``value`` is the latest clipped value or ``None``
     during warm-up, and lifecycle mutators return ``self``. The oracle is
     pandas rolling quantile plus ``numpy.clip``.

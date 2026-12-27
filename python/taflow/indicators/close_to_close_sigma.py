@@ -8,9 +8,20 @@ from .._series import as_float64_series
 
 
 class CloseToCloseSigma:
-    """Rolling standard deviation of log returns (close-to-close volatility).
+    """Volatility of a price from its closes, in percent for a year.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `close`. Warm-up positions are represented by `NaN` in history."""
+    It is ``100 * sqrt(252) * s``, where ``s`` is the standard deviation of the last
+    ``timeperiod`` log returns. A year has 252 bars, so the scale holds for daily bars.
+    The divisor is ``timeperiod``; ``volatility`` of the R package TTR divides by
+    ``timeperiod - 1`` and gives a fraction.
+
+    Input: ``close``, a chronological series. Output: NaN on the first ``timeperiod``
+    bars.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(
         self,
@@ -20,8 +31,8 @@ class CloseToCloseSigma:
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

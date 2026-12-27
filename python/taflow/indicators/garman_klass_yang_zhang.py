@@ -8,9 +8,20 @@ from .._series import as_float64_series
 
 
 class GarmanKlassYangZhang:
-    """Garman-Klass with the overnight term added (GK-Yang-Zhang).
+    """Volatility from candles after Garman, Klass, Yang and Zhang, in percent for a year.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_open`, `high`, `low`, `close`. Warm-up positions are represented by `NaN` in history."""
+    It is ``100 * sqrt(252 * mean)``. The mean is that of the last ``timeperiod`` bars of
+    ``ln(open / close before)^2 + ln(high / low)^2 / 2 - (2 ln 2 - 1) ln(close / open)^2``.
+    A year has 252 bars, so the scale holds for daily bars. ``volatility`` with
+    ``calc="gk.yz"`` of the R package TTR gives the same as a fraction.
+
+    Inputs, in this order: ``_open``, ``high``, ``low``, ``close``, of equal length.
+    Output: NaN on the first ``timeperiod`` bars, and 0 where the price stands still.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(
         self,
@@ -20,8 +31,8 @@ class GarmanKlassYangZhang:
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

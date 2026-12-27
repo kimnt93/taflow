@@ -20,8 +20,9 @@ class OpeningRange:
     bars : int, default 30
         Positive maximum number of bars used to form each opening range.
 
-    ``compute`` returns ``(high, low, direction)`` arrays in that order, with
-    warm-up and session behavior owned by Rust. ``value`` returns the latest
+    ``compute`` returns ``(high, low, direction)`` arrays in that order. The first bar
+    starts a session too. ``direction`` is ``int32``: 0 on the bars of the opening range
+    and for a close inside it, 1 for a close above it and -1 for one below it. ``value`` returns the latest
     tuple or ``None`` before output is available. All lifecycle mutators return
     ``self``; unequal input lengths are rejected before native mutation.
     """

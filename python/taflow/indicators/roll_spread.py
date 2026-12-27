@@ -8,17 +8,29 @@ from .._series import as_float64_series
 
 
 class RollSpread:
-    """Roll spread estimate: ``2 * sqrt(max(0, -cov(delta_p_t, delta_p_{t-1})))``.
+    """Roll's spread of a price: ``2 * sqrt(max(0, -cov))``.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `price`. Warm-up positions are represented by `NaN` in history."""
+    ``cov`` is the covariance of each price change with the change before it, over the
+    last ``timeperiod`` pairs of changes. It is that of a sample: the divisor is
+    ``timeperiod - 1``. A covariance of 0 or above gives 0.
+
+    Input: ``price``, a chronological series. The changes are differences of
+    prices, so the spread is in units of the price. Roll also takes returns, and then
+    it is a percentage. Output: NaN on the first ``timeperiod + 1`` bars, since that
+    many pairs need two prices more.
+
+    ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
+    result or ``None``, and ``compute`` returns the history.
+    `docs/DEFINITIONS.md` names the source of the definition.
+    """
 
     def __init__(self, timeperiod: int = 20) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
-        timeperiod : object
-            Trailing window length in bars.
+        timeperiod : int, default 20
+            Bars of the window.
 
         Returns
         -------

@@ -14,8 +14,8 @@ class RollingMode:
 
     ``_input`` is the required chronological series and may be empty for a
     fresh stream. ``timeperiod`` defaults to 14 and must be positive. The
-    native state emits NaN until the window is full, then chooses the earliest
-    maximal-count value in window order. ``compute`` returns one aligned float
+    native state emits NaN until the window is full. Of values that are equally frequent it takes
+    the one that comes first in the window; ``ta.mode`` of Pine takes the smallest. ``compute`` returns one aligned float
     array; lifecycle mutators return ``self`` and ``value`` is the latest
     scalar or ``None``. The independent oracle is pandas rolling/value-counts.
     """

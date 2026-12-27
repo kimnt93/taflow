@@ -9,7 +9,7 @@ from .._candle_ohlc import as_ohlc_arrays
 class CandleStalledPattern:
     """Persistent Stalled Pattern recognition (CDLSTALLEDPATTERN).
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_open`, `high`, `low`, `close`. Warm-up positions are represented by `NaN` in history."""
+    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_open`, `high`, `low`, `close`. The history is `int32`, with 0 during the warm-up, where `value` is `None`."""
 
     def __init__(self) -> None:
         """Initialize an empty configured native state.

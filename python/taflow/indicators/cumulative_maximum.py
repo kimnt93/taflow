@@ -11,7 +11,8 @@ from .._series import as_float64_series
 class CumulativeMaximum:
     """Compute the cumulative maximum in persistent Rust state.
 
-    Supply the chronological numeric ``_input`` series through ``extend``. There is no warm-up. Correctness maps to the
+    Supply the chronological numeric ``_input`` series through ``extend``. There is no warm-up.
+    A NaN gives NaN on its own bar and is left out after it. Correctness maps to the
     Polars ``Series.cum_max`` expression.
     """
 
