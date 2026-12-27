@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
+import seeds
 import taflow.metrics
 from bit_comparison import INTEGER, NONE, REFUSED, Part, to_codes
 from indicator_paths import Parameters, split
@@ -21,6 +22,7 @@ CHECKS = ("chunks", "empty", "append", "value", "replay", "equity")
 OBSERVATIONS = 60
 # from_equity and from_returns round the same numbers in another order.
 EQUITY_TOLERANCE = (1e-9, 1e-12)
+EPSILON = np.finfo(np.float64).eps
 CAPITAL = 10_000.0
 REQUIRED = {"number_of_trials": 5, "annual_sharpe_ratio_variance": 0.5}
 OTHER = {
@@ -312,10 +314,37 @@ def run(
     return found
 
 
+def rounding(
+    name: str, parameters: Parameters, returns: Inputs, value: float
+) -> float:
+    """Return how far rounding alone may move a metric with another seed.
+
+    It is zero with the fixed seed and for every class but `Alpha`. That one is
+    the small difference `mean - beta * benchmark_mean`, for each year: with one
+    huge return both sides are large. A mean of n numbers has rounded n times,
+    each time by at most `EPSILON` of the mean size of the numbers. The power
+    that makes a year of a period then multiplies the error by its slope.
+    """
+    if name != "Alpha" or seeds.ACTIVE == seeds.SEED:
+        return 0.0
+    asset, benchmark = returns
+    beta = np.cov(asset, benchmark, ddof=0)[0, 1] / np.var(benchmark)
+    size = np.abs(asset).mean() + abs(beta) * np.abs(benchmark).mean()
+    periods = parameters.get("periods_per_year", 252.0)
+    slope = periods * (1.0 + value) ** (1.0 - 1.0 / periods)
+    return EPSILON * len(asset) * size * slope
+
+
 def compare_equity(
-    make: Callable[[], Any], equity: Inputs, returns: Inputs
+    make: Callable[[], Any],
+    equity: Inputs,
+    returns: Inputs,
+    bound: Callable[[float], float],
 ) -> list[Part]:
-    """Return how the metric of an equity differs from that of its returns."""
+    """Return how the metric of an equity differs from that of its returns.
+
+    `bound` gives what a value of the returns may differ by beside the tolerance.
+    """
     left = start(make(), "from_equity", equity).compute()
     right = start(make(), "from_returns", returns).compute()
     if not isinstance(left, dict):
@@ -326,7 +355,9 @@ def compare_equity(
         if value is None or other is None:
             same = value is other
         else:
-            same = bool(np.isclose(value, other, *EQUITY_TOLERANCE))
+            relative, absolute = EQUITY_TOLERANCE
+            absolute += bound(other)
+            same = bool(np.isclose(value, other, relative, absolute))
         if not same:
             text = f"{value!r} from equity, {other!r} from returns"
             bars = np.array([[len(returns[0])]])

@@ -11,11 +11,13 @@ from collections.abc import Callable
 from typing import Any
 
 import indicator_paths
+import metric_paths
 import numpy as np
 import pytest
 import suite
 import taflow
 import taflow.indicators
+import talib_paths
 from bit_comparison import Difference, Part
 from suite import Case, Known
 from test_differential import expect_known
@@ -267,6 +269,16 @@ def _turned(cls: type) -> dict[str, Any]:
     return {"compute": lambda self: -cls.compute(self)}
 
 
+def _turned_all(cls: type) -> dict[str, Any]:
+    def compute(self: Any) -> Any:
+        result = cls.compute(self)
+        if isinstance(result, tuple):
+            return tuple(-output for output in result)
+        return -result
+
+    return {"compute": compute}
+
+
 def _one_signal_lost(cls: type) -> dict[str, Any]:
     def compute(self: Any) -> np.ndarray:
         signals = cls.compute(self).copy()
@@ -333,3 +345,100 @@ def test_a_second_fault_of_a_known_class_is_noticed(
     noticed = "another way|cases that pass"
     with pytest.raises(pytest.fail.Exception, match=noticed):
         expect_known(known, outcomes.__wrapped__(known.subject))
+
+
+# --- Another seed -------------------------------------------------------------
+
+# A seed for each class whose cases are right and differ by more than the tolerance
+# of the fixed seed.
+WIDER = {
+    "AbsolutePriceOscillator": 1,
+    "AccumulationDistributionOscillator": 3,
+    "StochasticOscillator": 15,
+}
+ALPHA = 2
+
+
+def _last_bar_moved(cls: type) -> dict[str, Any]:
+    """Move the last bar by a ten-thousandth of the largest result."""
+
+    def compute(self: Any) -> Any:
+        result = cls.compute(self)
+        outputs = result if isinstance(result, tuple) else (result,)
+        for output in outputs[-1:]:
+            output[-1] += 1e-4 * np.nanmax(np.abs(output))
+        return result
+
+    return {"compute": compute}
+
+
+@pytest.mark.parametrize("fault", [_turned_all, _last_bar_moved])
+@pytest.mark.parametrize("name", WIDER)
+def test_a_wider_bound_still_notices_a_fault(
+    name: str,
+    fault: Callable[[type], dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Also one on the last of 5,000 bars, where the bound is the widest."""
+    monkeypatch.setattr("seeds.ACTIVE", WIDER[name])
+    cls = getattr(taflow.indicators, name)
+    right = suite.talib_outcomes.__wrapped__(name)
+    assert not suite.new_differences(name, right)
+    faulty = type(name, (cls,), fault(cls))
+    spec = dataclasses.replace(suite.SPECS[name], cls=faulty)
+    monkeypatch.setitem(suite.SPECS, name, spec)
+    outcomes = suite.talib_outcomes.__wrapped__(name)
+    # Without a move or a volume a result can be all zero, and so is the difference
+    # of two averages with one period, or of type 7, which takes no period.
+    moving = {
+        case: found
+        for case, found in outcomes.items()
+        if case.check == "talib"
+        and case.data not in ("flat", "zero-volume")
+        and not case.parameters.startswith(("together", "average-7"))
+    }
+    assert any(case.data == "long" for case in moving)
+    assert not [case for case, found in moving.items() if not found]
+
+
+def test_the_fixed_seed_has_no_wider_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for seed, wider in ((suite.seeds.SEED, False), (1, True)):
+        monkeypatch.setattr("seeds.ACTIVE", seed)
+        for name in suite.talib_subjects():
+            spec = suite.SPECS[name]
+            inputs = talib_paths.make_series(spec)["random"]
+            parameters = talib_paths.make_parameters(spec)["default"]
+            bound = talib_paths.rounding(spec, parameters, inputs)
+            assert np.any(bound > 0.0) == (wider and name in WIDER)
+        returns = metric_paths.make_series("from_returns", True)["spike"]
+        for name in ("Alpha", "Beta"):
+            bound = metric_paths.rounding(name, {}, returns, 1.0)
+            assert (bound > 0.0) == (wider and name == "Alpha")
+
+
+def test_another_alpha_is_noticed_with_another_seed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("seeds.ACTIVE", ALPHA)
+    cls = taflow.metrics.Alpha
+    assert not any(
+        suite.metric_outcomes.__wrapped__("Alpha.from_equity").values()
+    )
+
+    def from_equity(self: Any, equity: Any, benchmark_equity: Any) -> Any:
+        moved = np.array(equity)
+        moved[-1:] *= 1.0 + 1e-5
+        return cls.from_equity(self, moved, benchmark_equity)
+
+    faulty = type("Alpha", (cls,), {"from_equity": from_equity})
+    monkeypatch.setattr(taflow.metrics, "Alpha", faulty)
+    outcomes = suite.metric_outcomes.__wrapped__("Alpha.from_equity")
+    spike = [
+        found
+        for case, found in outcomes.items()
+        if case.check == "equity" and case.data == "spike"
+    ]
+    assert spike
+    assert all(spike)

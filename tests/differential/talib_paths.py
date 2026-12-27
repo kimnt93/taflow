@@ -28,6 +28,11 @@ CHECKS = ("talib", "talib-refuses", "taflow-refuses")
 DRAWN = 5
 LONGEST = 30
 CANDLE_BARS = 40_000
+EPSILON = np.finfo(np.float64).eps
+# The numbers of the TA-Lib averages. WMA and TRIMA keep a running sum of a running
+# sum. In a still window KAMA and MAMA divide zero, or what rounding left, by zero.
+TWICE_SUMMED = (2, 5)
+ADAPTIVE = (6, 7)
 
 
 @cache
@@ -128,6 +133,56 @@ def _state(spec: Spec, parameters: Parameters) -> Any | None:
         return None
 
 
+def rounding(
+    spec: Spec, parameters: Parameters, inputs: list[np.ndarray]
+) -> np.ndarray:
+    """Return how far rounding alone may move each bar with another seed.
+
+    It is zero with the fixed seed and for all but three classes. Their result
+    is the small difference of large numbers, or an average close to zero, so
+    the tolerance relative to it is narrower than the rounding of what it is
+    made of. A running sum has rounded n times after n bars, each time by at
+    most `EPSILON` of its largest number, and a running sum of running sums
+    n * n times.
+    """
+    bars = np.arange(1.0, len(inputs[0]) + 1.0)
+    name = spec.cls.__name__
+    if seeds.ACTIVE == seeds.SEED:
+        name = ""
+    if name == "AbsolutePriceOscillator":
+        largest = np.maximum.accumulate(np.abs(inputs[0]))
+    elif name == "AccumulationDistributionOscillator":
+        largest = np.maximum.accumulate(np.abs(talib.AD(*inputs)))
+    elif name == "StochasticOscillator":
+        largest = np.full(len(bars), 100.0)
+    else:
+        return np.zeros(len(bars))
+    types = [value for key, value in parameters.items() if "matype" in key]
+    twice = any(kind in TWICE_SUMMED for kind in types)
+    return EPSILON * largest * (bars * bars if twice else bars)
+
+
+def _average_of_own_line(
+    spec: Spec, parameters: Parameters, inputs: list[np.ndarray]
+) -> np.ndarray:
+    """Return the TA-Lib average of the first line of a stochastic oscillator.
+
+    The first line of TA-Lib can have another last bit, which decides all that
+    an adaptive average makes of a still window. So both get the same line.
+    """
+    only_first = {"slowd_period": 1, "slowd_matype": 0}
+    state = _state(spec, parameters | only_first)
+    line = as_outputs(state.extend(*inputs).compute())[0]
+    average = np.full(len(line), np.nan)
+    start = np.isnan(line).sum()
+    average[start:] = talib.MA(
+        line[start:].copy(),
+        parameters["slowd_period"],
+        parameters["slowd_matype"],
+    )
+    return average
+
+
 def _enlarged(
     arrays: tuple[np.ndarray, ...], reference: tuple[np.ndarray, ...]
 ) -> tuple[np.ndarray, ...]:
@@ -159,9 +214,19 @@ def run(
         found["taflow-refuses"] = [Part("", text)]
     elif expected is not None and state is not None:
         actual = as_outputs(state.extend(*inputs).compute())
+        if (
+            seeds.ACTIVE != seeds.SEED
+            and spec.cls.__name__ == "StochasticOscillator"
+            and parameters["slowd_matype"] in ADAPTIVE
+        ):
+            average = _average_of_own_line(spec, parameters, inputs)
+            expected = (expected[0], average)
+        bounds = (rounding(spec, parameters, inputs),) * len(expected)
         if np.nanmax(np.abs(inputs[0])) < 1.0:
-            actual, expected = (
-                _enlarged(arrays, expected) for arrays in (actual, expected)
+            actual, expected, bounds = (
+                _enlarged(arrays, expected)
+                for arrays in (actual, expected, bounds)
             )
-        found["talib"] = compare(actual, expected, (RTOL, ATOL), inputs)
+        tolerances = [(RTOL, ATOL + bound) for bound in bounds]
+        found["talib"] = compare(actual, expected, tolerances, inputs)
     return found

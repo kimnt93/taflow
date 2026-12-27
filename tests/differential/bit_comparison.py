@@ -18,6 +18,8 @@ NONE, REFUSED, NAN, INFINITE, INTEGER, COPY, STEP = range(7)
 STEPS = 10_000
 # Without it, 1 would lie between two steps, and its rounding would decide.
 OFFSET = 0.37
+# The relative one, and the absolute one of all bars or of each.
+Tolerance = tuple[float, float | np.ndarray]
 
 
 class Part(NamedTuple):
@@ -105,7 +107,7 @@ def _compare_pair(
     place: str,
     left: np.ndarray,
     right: np.ndarray,
-    tolerance: tuple[float, float] | None,
+    tolerance: Tolerance | None,
     inputs: Sequence[np.ndarray],
 ) -> Part | None:
     if tolerance is None and left.dtype != right.dtype:
@@ -136,15 +138,16 @@ def _compare_pair(
 def compare(
     left: tuple[np.ndarray, ...],
     right: tuple[np.ndarray, ...],
-    tolerance: tuple[float, float] | None = None,
+    tolerances: Sequence[Tolerance] | None = None,
     inputs: Sequence[np.ndarray] = (),
     where: str = "",
 ) -> list[Part]:
     """Return every output in which two results differ.
 
-    Without a tolerance every bit counts, the sign of a zero included. With
-    `(relative, absolute)` the right side is the reference. `inputs` are the
-    series that the results come from, and `where` says which result it is.
+    Without tolerances every bit counts, the sign of a zero included. With
+    `(relative, absolute)` for each output the right side is the reference.
+    `inputs` are the series that the results come from, and `where` says which
+    result it is.
     """
     found = []
     if len(left) != len(right):
@@ -153,6 +156,7 @@ def compare(
         )
     for number, pair in enumerate(zip(left, right)):
         place = f"{where} output {number}".strip()
+        tolerance = tolerances[number] if tolerances else None
         part = _compare_pair(place, *pair, tolerance, inputs)
         if part:
             found.append(part)
