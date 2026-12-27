@@ -6,14 +6,14 @@ the sources. An extension that is up to date costs about a second.
 """
 
 import fcntl
+import os
 import subprocess
 import sys
-
-import pytest
 
 if __name__ == "__main__":
     # The tests of one planted fault start side by side.
     with open(__file__, encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         subprocess.run(["maturin", "develop", "--locked"], check=True)
-    sys.exit(pytest.main(sys.argv[1:]))
+    # A new process: this one started before the package was installed.
+    os.execv(sys.executable, [sys.executable, "-m", "pytest", *sys.argv[1:]])
