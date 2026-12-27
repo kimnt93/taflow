@@ -1,20 +1,26 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::RoofingFilter as State;
 #[pyclass]
 pub struct RoofingFilter {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RoofingFilter {
     #[new]
-    fn new(low_period: usize, high_period: usize) -> PyResult<Self> {
+    #[pyo3(signature = (low_period, high_period, *, keep_history=None))]
+    fn new(
+        low_period: usize,
+        high_period: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(low_period, high_period)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, x: f64) -> Option<f64> {
@@ -32,7 +38,7 @@ impl RoofingFilter {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

@@ -5,14 +5,20 @@ from .._series import as_float64_series, as_int64_series
 
 
 class AverageDailyRange:
-    """Rolling mean of completed UTC-offset daily high-low ranges."""
+    """Rolling mean of completed UTC-offset daily high-low ranges.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
 
     def __init__(
         self,
         period: int = 14,
         utc_offset_minutes: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(period, utc_offset_minutes)
+        self._state = _Native(period, utc_offset_minutes, keep_history=keep_history)
 
     def append(
         self,

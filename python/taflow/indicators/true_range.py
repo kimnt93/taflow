@@ -13,10 +13,13 @@ class TrueRange:
 
     Supply aligned high, low, and close histories through ``extend``. The first output is NaN because no previous close exists. This
     maps to TA-Lib ``TRANGE``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeTrueRange()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeTrueRange(keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "TrueRange":
         """Append one high/low/close tuple and return this indicator."""

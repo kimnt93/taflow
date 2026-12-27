@@ -1,21 +1,26 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::AverageDailyRange as State;
 #[pyclass]
 pub struct AverageDailyRange {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl AverageDailyRange {
     #[new]
-    #[pyo3(signature=(period=14,utc_offset_minutes=0))]
-    fn new(period: usize, utc_offset_minutes: i32) -> PyResult<Self> {
+    #[pyo3(signature = (period=14,utc_offset_minutes=0, *, keep_history=None))]
+    fn new(
+        period: usize,
+        utc_offset_minutes: i32,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period, utc_offset_minutes)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, o: f64, h: f64, l: f64, c: f64, v: f64, t: i64) -> Option<f64> {
@@ -58,7 +63,7 @@ impl AverageDailyRange {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

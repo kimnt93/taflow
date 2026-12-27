@@ -20,6 +20,8 @@ class MovingAverage:
     matype : int, default 0
         TA-Lib ``MA_Type`` code: 0 SMA, 1 EMA, 2 WMA, 3 DEMA, 4 TEMA,
         5 TRIMA, 6 KAMA, 7 MAMA, or 8 T3-like TripleExponentialAverage.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -33,10 +35,16 @@ class MovingAverage:
         self,
         timeperiod: int = 30,
         matype: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _NativeMovingAverage(timeperiod, matype)
+        self._state = _NativeMovingAverage(
+            timeperiod,
+            matype,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "MovingAverage":
         """Append one value and return this adapter for fluent chaining."""

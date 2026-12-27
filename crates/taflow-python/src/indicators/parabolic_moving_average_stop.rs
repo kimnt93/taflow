@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,20 +9,20 @@ use taflow::indicators::{ParabolicMovingAverageStop as State, ParabolicMovingAve
 #[pyclass]
 pub struct ParabolicMovingAverageStop {
     inner: State,
-    stops: Vec<f64>,
-    trends: Vec<i32>,
+    stops: History<f64>,
+    trends: History<i32>,
 }
 
 #[pymethods]
 impl ParabolicMovingAverageStop {
     #[new]
-    #[pyo3(signature = (length=10, multiplier=3.0))]
-    fn new(length: usize, multiplier: f64) -> PyResult<Self> {
+    #[pyo3(signature = (length=10, multiplier=3.0, *, keep_history=None))]
+    fn new(length: usize, multiplier: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(length, multiplier)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            stops: Vec::new(),
-            trends: Vec::new(),
+            stops: History::new(keep_history),
+            trends: History::new(keep_history),
         })
     }
 
@@ -46,7 +47,11 @@ impl ParabolicMovingAverageStop {
         close: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (high, low, close) = (high.as_slice()?, low.as_slice()?, close.as_slice()?);
-        let (inner, stops, trends) = (&mut self.inner, &mut self.stops, &mut self.trends);
+        let (inner, stops, trends) = (
+            &mut self.inner,
+            &mut self.stops.lend(),
+            &mut self.trends.lend(),
+        );
         py.detach(|| {
             inner
                 .extend_slice_into(high, low, close, stops, trends)
@@ -59,8 +64,8 @@ impl ParabolicMovingAverageStop {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<i32>>) {
         (
-            PyArray1::from_vec(py, self.stops.clone()),
-            PyArray1::from_vec(py, self.trends.clone()),
+            PyArray1::from_vec(py, self.stops.newest().to_vec()),
+            PyArray1::from_vec(py, self.trends.newest().to_vec()),
         )
     }
 

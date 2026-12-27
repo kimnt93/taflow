@@ -13,10 +13,18 @@ class Momentum:
 
     ``values`` is required; supply the series through ``extend`` after construction. ``timeperiod`` defaults to 14 and must be positive. The first
     ``timeperiod`` aligned outputs are NaN. This maps to TA-Lib ``MOM``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeMomentum(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeMomentum(timeperiod, keep_history=keep_history)
 
     def append(self, value: float) -> "Momentum":
         """Append one chronological value and return this indicator."""

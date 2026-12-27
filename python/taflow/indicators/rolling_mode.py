@@ -18,10 +18,18 @@ class RollingMode:
     the one that comes first in the window; ``ta.mode`` of Pine takes the smallest. ``compute`` returns one aligned float
     array; lifecycle mutators return ``self`` and ``value`` is the latest
     scalar or ``None``. The independent oracle is pandas rolling/value-counts.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, _input: float) -> "RollingMode":
         """Append one observation and return this adapter."""

@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,17 +8,17 @@ use taflow::indicators::VolumeRelativeStrengthIndex as State;
 #[pyclass]
 pub struct VolumeRelativeStrengthIndex {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl VolumeRelativeStrengthIndex {
     #[new]
-    #[pyo3(signature=(period=14))]
-    fn new(period: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period=14, *, keep_history=None))]
+    fn new(period: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period).map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -38,7 +39,7 @@ impl VolumeRelativeStrengthIndex {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

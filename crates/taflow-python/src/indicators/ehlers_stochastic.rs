@@ -1,20 +1,22 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::EhlersStochastic as State;
 #[pyclass]
 pub struct EhlersStochastic {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl EhlersStochastic {
     #[new]
-    fn new(period: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period, *, keep_history=None))]
+    fn new(period: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, x: f64) -> Option<f64> {
@@ -32,7 +34,7 @@ impl EhlersStochastic {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

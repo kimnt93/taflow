@@ -11,6 +11,9 @@ class OutsideBar(BarRelationAdapter):
 
     ``high`` and ``low`` are required aligned series. The first output is
     ``NaN`` because no preceding bar exists. All calculations run in Rust.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = OutsideBarOperator

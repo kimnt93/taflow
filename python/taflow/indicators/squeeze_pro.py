@@ -10,6 +10,9 @@ from .._series import as_float64_series
 class SqueezePro:
     """Squeeze PRO over required high, low, and close series.
     Outputs are squeeze, on_wide, on_normal, on_narrow, off, no.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -22,6 +25,8 @@ class SqueezePro:
         kc_scalar_narrow: float = 1.0,
         mom_length: int = 12,
         mom_smooth: int = 6,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         self._state = _Native(
             int(bb_length),
@@ -32,6 +37,7 @@ class SqueezePro:
             float(kc_scalar_narrow),
             int(mom_length),
             int(mom_smooth),
+            keep_history=keep_history,
         )
 
     def append(self, high: float, low: float, close: float) -> "SqueezePro":

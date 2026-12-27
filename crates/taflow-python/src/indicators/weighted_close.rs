@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
@@ -8,16 +9,17 @@ use taflow::indicators::WeightedClose as State;
 #[pyclass]
 pub struct WeightedClose {
     inner: State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl WeightedClose {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new().map_err(py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, close: f64) -> f64 {
@@ -37,12 +39,12 @@ impl WeightedClose {
         let close = close.as_slice()?;
         py.detach(|| {
             self.inner
-                .extend_slices_into(high, low, close, &mut self.outputs)
+                .extend_slices_into(high, low, close, &mut self.outputs.lend())
         })
         .map_err(py_value_error)
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

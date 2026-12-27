@@ -25,12 +25,20 @@ class ZigZag:
 
     Raises:
         ValueError: If inputs differ in length or ``threshold`` is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, threshold: float = 0.05) -> None:
+    def __init__(
+        self,
+        threshold: float = 0.05,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(threshold)
+        self._state = _Native(threshold, keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "ZigZag":
         """Append one high/low bar and return this adapter."""

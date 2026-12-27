@@ -25,6 +25,8 @@ class DetrendedPriceOscillator:
     def __init__(
         self,
         period: int = 20,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -32,13 +34,15 @@ class DetrendedPriceOscillator:
         ----------
         period : object
             Trailing window length in bars.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native(period)
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, close: float) -> "DetrendedPriceOscillator":
         """Append one observation or aligned bar to the native Rust state.

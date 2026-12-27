@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,16 +9,16 @@ use taflow::indicators::Squeeze;
 #[pyclass]
 pub struct SqueezeOperator {
     inner: Squeeze,
-    squeeze: Vec<f64>,
-    on: Vec<f64>,
-    off: Vec<f64>,
-    no: Vec<f64>,
+    squeeze: History<f64>,
+    on: History<f64>,
+    off: History<f64>,
+    no: History<f64>,
 }
 
 #[pymethods]
 impl SqueezeOperator {
     #[new]
-    #[pyo3(signature = (bb_length=20, bb_std=2.0, kc_length=20, kc_scalar=1.5, mom_length=12, mom_smooth=6))]
+    #[pyo3(signature = (bb_length=20, bb_std=2.0, kc_length=20, kc_scalar=1.5, mom_length=12, mom_smooth=6, *, keep_history=None))]
     fn new(
         bb_length: usize,
         bb_std: f64,
@@ -25,16 +26,17 @@ impl SqueezeOperator {
         kc_scalar: f64,
         mom_length: usize,
         mom_smooth: usize,
+        keep_history: Option<KeepHistory>,
     ) -> PyResult<Self> {
         Ok(Self {
             inner: Squeeze::new(
                 bb_length, bb_std, kc_length, kc_scalar, mom_length, mom_smooth,
             )
             .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            squeeze: Vec::new(),
-            on: Vec::new(),
-            off: Vec::new(),
-            no: Vec::new(),
+            squeeze: History::new(keep_history),
+            on: History::new(keep_history),
+            off: History::new(keep_history),
+            no: History::new(keep_history),
         })
     }
 
@@ -68,10 +70,10 @@ impl SqueezeOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.squeeze.clone()),
-            PyArray1::from_vec(py, self.on.clone()),
-            PyArray1::from_vec(py, self.off.clone()),
-            PyArray1::from_vec(py, self.no.clone()),
+            PyArray1::from_vec(py, self.squeeze.newest().to_vec()),
+            PyArray1::from_vec(py, self.on.newest().to_vec()),
+            PyArray1::from_vec(py, self.off.newest().to_vec()),
+            PyArray1::from_vec(py, self.no.newest().to_vec()),
         )
     }
 
@@ -88,5 +90,8 @@ impl SqueezeOperator {
         self.on.clear();
         self.off.clear();
         self.no.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.squeeze.len()
     }
 }

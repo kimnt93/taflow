@@ -25,9 +25,12 @@ class PreviousHighLow:
     ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
     result or ``None``, and ``compute`` returns the history.
     `docs/DEFINITIONS.md` names the source of the definition.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
 
         Returns
@@ -35,7 +38,7 @@ class PreviousHighLow:
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, new_session: bool, high: float, low: float) -> "PreviousHighLow":
         """Append one observation or aligned bar to the native Rust state.

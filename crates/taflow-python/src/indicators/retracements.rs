@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,22 +9,22 @@ use taflow::indicators::Retracements;
 #[pyclass]
 pub struct RetracementsOperator {
     inner: Retracements,
-    direction: Vec<f64>,
-    current_retracement_pct: Vec<f64>,
-    deepest_retracement_pct: Vec<f64>,
+    direction: History<f64>,
+    current_retracement_pct: History<f64>,
+    deepest_retracement_pct: History<f64>,
 }
 
 #[pymethods]
 impl RetracementsOperator {
     #[new]
-    #[pyo3(signature = (swing_length=5))]
-    fn new(swing_length: usize) -> PyResult<Self> {
+    #[pyo3(signature = (swing_length=5, *, keep_history=None))]
+    fn new(swing_length: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: Retracements::new(swing_length)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            direction: Vec::new(),
-            current_retracement_pct: Vec::new(),
-            deepest_retracement_pct: Vec::new(),
+            direction: History::new(keep_history),
+            current_retracement_pct: History::new(keep_history),
+            deepest_retracement_pct: History::new(keep_history),
         })
     }
 
@@ -62,9 +63,9 @@ impl RetracementsOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.direction.clone()),
-            PyArray1::from_vec(py, self.current_retracement_pct.clone()),
-            PyArray1::from_vec(py, self.deepest_retracement_pct.clone()),
+            PyArray1::from_vec(py, self.direction.newest().to_vec()),
+            PyArray1::from_vec(py, self.current_retracement_pct.newest().to_vec()),
+            PyArray1::from_vec(py, self.deepest_retracement_pct.newest().to_vec()),
         )
     }
 
@@ -84,5 +85,8 @@ impl RetracementsOperator {
         self.direction.clear();
         self.current_retracement_pct.clear();
         self.deepest_retracement_pct.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.direction.len()
     }
 }

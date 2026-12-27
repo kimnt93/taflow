@@ -21,12 +21,21 @@ class RollingLeadLagCrossCorrelation:
 
     Raises:
         ValueError: If histories differ in length or configuration is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, window: int = 20, max_lag: int = 10) -> None:
+    def __init__(
+        self,
+        window: int = 20,
+        max_lag: int = 10,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(window, max_lag)
+        self._state = _Native(window, max_lag, keep_history=keep_history)
 
     def append(
         self, left: float, right: float

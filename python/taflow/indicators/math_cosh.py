@@ -15,6 +15,9 @@ class MathCosh(MathUnaryState):
     The output is a same-length ``float64`` array with no rolling warm-up.
     Domain behavior follows IEEE 754. The independent correctness oracle is
     ``talib.COSH``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _NativeMathCosh

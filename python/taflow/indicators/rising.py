@@ -23,10 +23,13 @@ class Rising:
     ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
     result or ``None``, and ``compute`` returns the history.
     `docs/DEFINITIONS.md` names the source of the definition.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 1) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(self, timeperiod: int = 1, *, keep_history: int | None = None) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, _input: float) -> "Rising":
         """Append one observation and return this adapter."""

@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,15 +9,20 @@ use taflow::MaType;
 #[pyclass]
 pub struct FastStochasticOscillator {
     inner: State,
-    fastk: Vec<f64>,
-    fastd: Vec<f64>,
+    fastk: History<f64>,
+    fastd: History<f64>,
 }
 
 #[pymethods]
 impl FastStochasticOscillator {
     #[new]
-    #[pyo3(signature = (fastk_period=5, fastd_period=3, fastd_matype=0))]
-    fn new(fastk_period: usize, fastd_period: usize, fastd_matype: i32) -> PyResult<Self> {
+    #[pyo3(signature = (fastk_period=5, fastd_period=3, fastd_matype=0, *, keep_history=None))]
+    fn new(
+        fastk_period: usize,
+        fastd_period: usize,
+        fastd_matype: i32,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(
                 fastk_period,
@@ -24,8 +30,8 @@ impl FastStochasticOscillator {
                 MaType::try_from(fastd_matype).map_err(|e| PyValueError::new_err(e.to_string()))?,
             )
             .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            fastk: Vec::new(),
-            fastd: Vec::new(),
+            fastk: History::new(keep_history),
+            fastd: History::new(keep_history),
         })
     }
 
@@ -57,7 +63,13 @@ impl FastStochasticOscillator {
         }
         py.detach(|| {
             self.inner
-                .extend_slices_into(high, low, close, &mut self.fastk, &mut self.fastd)
+                .extend_slices_into(
+                    high,
+                    low,
+                    close,
+                    &mut self.fastk.lend(),
+                    &mut self.fastd.lend(),
+                )
                 .map_err(|e| PyValueError::new_err(e.to_string()))
         })
     }
@@ -67,8 +79,8 @@ impl FastStochasticOscillator {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.fastk.clone()),
-            PyArray1::from_vec(py, self.fastd.clone()),
+            PyArray1::from_vec(py, self.fastk.newest().to_vec()),
+            PyArray1::from_vec(py, self.fastd.newest().to_vec()),
         )
     }
 

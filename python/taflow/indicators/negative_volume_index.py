@@ -19,12 +19,15 @@ class NegativeVolumeIndex:
     float array, ``value`` is ``None`` for an empty stream, and lifecycle
     mutators return ``self``. The definition has no independent TA-Lib oracle;
     it is recorded as a native stateful variant.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, close: float, volume: float) -> "NegativeVolumeIndex":
         """Append one close/volume bar in that order."""

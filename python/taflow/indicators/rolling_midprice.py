@@ -15,10 +15,18 @@ class RollingMidprice:
     a fresh stream. ``timeperiod`` defaults to 14 and must be positive. The
     first ``timeperiod - 1`` outputs are NaN; ``compute`` returns one aligned
     float64 array. This maps to TA-Lib ``MIDPRICE``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeRollingMidprice(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeRollingMidprice(timeperiod, keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "RollingMidprice":
         """Append one aligned high/low pair and return this indicator."""

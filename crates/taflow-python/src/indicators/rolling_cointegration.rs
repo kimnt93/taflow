@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,21 +9,26 @@ use taflow::indicators::{RollingCointegration as State, RollingCointegrationValu
 #[pyclass]
 pub struct RollingCointegration {
     inner: State,
-    hedge_ratio: Vec<f64>,
-    spread: Vec<f64>,
-    augmented_dickey_fuller_statistic: Vec<f64>,
+    hedge_ratio: History<f64>,
+    spread: History<f64>,
+    augmented_dickey_fuller_statistic: History<f64>,
 }
 
 #[pymethods]
 impl RollingCointegration {
     #[new]
-    fn new(period: usize, augmented_dickey_fuller_lags: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period, augmented_dickey_fuller_lags, *, keep_history=None))]
+    fn new(
+        period: usize,
+        augmented_dickey_fuller_lags: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period, augmented_dickey_fuller_lags)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            hedge_ratio: Vec::new(),
-            spread: Vec::new(),
-            augmented_dickey_fuller_statistic: Vec::new(),
+            hedge_ratio: History::new(keep_history),
+            spread: History::new(keep_history),
+            augmented_dickey_fuller_statistic: History::new(keep_history),
         })
     }
     fn append(&mut self, left: f64, right: f64) -> Option<(f64, f64, f64)> {
@@ -65,9 +71,9 @@ impl RollingCointegration {
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.hedge_ratio.clone()),
-            PyArray1::from_vec(py, self.spread.clone()),
-            PyArray1::from_vec(py, self.augmented_dickey_fuller_statistic.clone()),
+            PyArray1::from_vec(py, self.hedge_ratio.newest().to_vec()),
+            PyArray1::from_vec(py, self.spread.newest().to_vec()),
+            PyArray1::from_vec(py, self.augmented_dickey_fuller_statistic.newest().to_vec()),
         )
     }
     #[getter]

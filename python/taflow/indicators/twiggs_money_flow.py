@@ -25,12 +25,15 @@ class TwiggsMoneyFlow:
 
     Raises:
         ValueError: If series lengths differ or ``period`` is zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 21) -> None:
+    def __init__(self, period: int = 21, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period)
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float, volume: float) -> "TwiggsMoneyFlow":
         """Append one high/low/close/volume bar and return this instance."""

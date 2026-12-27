@@ -7,10 +7,22 @@ from .._series import as_float64_series
 
 
 class ChandeMomentumOscillator:
-    """Compute CMO from required ``values`` with period 14 by default."""
+    """Compute CMO from required ``values`` with period 14 by default.
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeChandeMomentumOscillator(timeperiod)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeChandeMomentumOscillator(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "ChandeMomentumOscillator":
         self._state.append(float(value))

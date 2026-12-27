@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,17 +7,21 @@ use taflow::indicators::RollingValueAtRisk as State;
 #[pyclass]
 pub struct RollingValueAtRisk {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RollingValueAtRisk {
     #[new]
-    #[pyo3(signature=(timeperiod=14,confidence=0.95))]
-    fn new(timeperiod: usize, confidence: f64) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14,confidence=0.95, *, keep_history=None))]
+    fn new(
+        timeperiod: usize,
+        confidence: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod, confidence)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, input: f64) -> Option<f64> {
@@ -34,7 +39,7 @@ impl RollingValueAtRisk {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

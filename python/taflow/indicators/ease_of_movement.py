@@ -18,16 +18,21 @@ class EaseOfMovement:
     ``period`` bars. Wickra ``EaseOfMovement`` is the oracle. ``compute`` returns one float
     array, ``value`` is the latest scalar or ``None`` during warm-up, and
     lifecycle mutators return ``self``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         period: int = 14,
         divisor: float = 100_000_000.0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, divisor)
+        self._state = _Native(period, divisor, keep_history=keep_history)
 
     def append(self, high: float, low: float, volume: float) -> "EaseOfMovement":
         """Append one high/low/volume bar and return this adapter."""

@@ -16,10 +16,23 @@ class JurikMovingAverage:
     ``compute`` returns aligned NaN values and ``value`` is the latest scalar
     or ``None``. Lifecycle mutators are fluent. Oracle mapping is the
     pandas-ta-classic ``jma`` definition used by TAFlow.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, length: int = 7, phase: float = 0.0) -> None:
-        self._state = _NativeJurikMovingAverage(length, phase)
+    def __init__(
+        self,
+        length: int = 7,
+        phase: float = 0.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeJurikMovingAverage(
+            length,
+            phase,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "JurikMovingAverage":
         self._state.append(float(value))

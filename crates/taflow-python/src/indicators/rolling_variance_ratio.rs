@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,13 +7,18 @@ use taflow::indicators::{RollingVarianceRatio as State, VarianceRatioOf};
 #[pyclass]
 pub struct RollingVarianceRatio {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RollingVarianceRatio {
     #[new]
-    #[pyo3(signature = (period, q, horizons=false))]
-    fn new(period: usize, q: usize, horizons: bool) -> PyResult<Self> {
+    #[pyo3(signature = (period, q, horizons=false, *, keep_history=None))]
+    fn new(
+        period: usize,
+        q: usize,
+        horizons: bool,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         let ratio_of = if horizons {
             VarianceRatioOf::Horizons
         } else {
@@ -22,7 +28,7 @@ impl RollingVarianceRatio {
             inner: State::new(period, q)
                 .and_then(|state| state.with_ratio_of(ratio_of))
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, a: f64, b: f64) -> Option<f64> {
@@ -48,7 +54,7 @@ impl RollingVarianceRatio {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

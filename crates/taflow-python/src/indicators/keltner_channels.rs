@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::stream::KeltnerChannels;
@@ -7,21 +8,26 @@ use taflow::stream::KeltnerChannels;
 #[pyclass]
 pub struct KeltnerChannelsOperator {
     inner: KeltnerChannels,
-    upper: Vec<f64>,
-    middle: Vec<f64>,
-    lower: Vec<f64>,
+    upper: History<f64>,
+    middle: History<f64>,
+    lower: History<f64>,
 }
 
 #[pymethods]
 impl KeltnerChannelsOperator {
     #[new]
-    fn new(timeperiod: usize, multiplier: f64) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod, multiplier, *, keep_history=None))]
+    fn new(
+        timeperiod: usize,
+        multiplier: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: KeltnerChannels::new(timeperiod, multiplier)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            upper: Vec::new(),
-            middle: Vec::new(),
-            lower: Vec::new(),
+            upper: History::new(keep_history),
+            middle: History::new(keep_history),
+            lower: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, close: f64) -> Option<(f64, f64, f64)> {
@@ -60,9 +66,9 @@ impl KeltnerChannelsOperator {
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.upper.clone()),
-            PyArray1::from_vec(py, self.middle.clone()),
-            PyArray1::from_vec(py, self.lower.clone()),
+            PyArray1::from_vec(py, self.upper.newest().to_vec()),
+            PyArray1::from_vec(py, self.middle.newest().to_vec()),
+            PyArray1::from_vec(py, self.lower.newest().to_vec()),
         )
     }
     #[getter]

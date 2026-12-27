@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::HilbertTransformDominantCyclePhase as NativeHilbertTransformDominantCyclePhase;
@@ -7,16 +8,17 @@ use taflow::indicators::HilbertTransformDominantCyclePhase as NativeHilbertTrans
 #[pyclass]
 pub struct HilbertTransformDominantCyclePhase {
     inner: NativeHilbertTransformDominantCyclePhase,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl HilbertTransformDominantCyclePhase {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: NativeHilbertTransformDominantCyclePhase::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     fn append(&mut self, input: f64) -> Option<f64> {
@@ -34,7 +36,7 @@ impl HilbertTransformDominantCyclePhase {
         Ok(())
     }
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {
@@ -43,5 +45,8 @@ impl HilbertTransformDominantCyclePhase {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

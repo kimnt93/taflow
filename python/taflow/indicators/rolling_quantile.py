@@ -11,7 +11,13 @@ class RollingQuantile:
 
     This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_input`. Warm-up positions are represented by `NaN` in history."""
 
-    def __init__(self, timeperiod: int = 14, quantile: float = 0.5) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        quantile: float = 0.5,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
 
         Parameters
@@ -20,13 +26,15 @@ class RollingQuantile:
             Trailing window length in bars.
         quantile : object
             Requested trailing quantile.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native(timeperiod, quantile)
+        self._state = _Native(timeperiod, quantile, keep_history=keep_history)
 
     def append(self, _input: float) -> "RollingQuantile":
         """Append one observation or aligned bar to the native Rust state.

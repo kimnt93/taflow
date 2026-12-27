@@ -10,8 +10,8 @@ from ._series import as_float64_series
 class MathUnaryState:
     _native_cls = None
 
-    def __init__(self) -> None:
-        self._state = self._native_cls()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = self._native_cls(keep_history=keep_history)
 
     def append(self, _input: float) -> "Self":
         self._state.append(float(_input))
@@ -39,8 +39,8 @@ class MathUnaryState:
 class MathBinaryState:
     _native_cls = None
 
-    def __init__(self) -> None:
-        self._state = self._native_cls()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = self._native_cls(keep_history=keep_history)
 
     def append(self, left: float, right: float) -> "Self":
         self._state.append(float(left), float(right))

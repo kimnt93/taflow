@@ -24,16 +24,21 @@ class AverageTrueRangeBands:
 
     Raises:
         ValueError: If histories differ in length or configuration is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         period: int = 14,
         multiplier: float = 3.0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, multiplier)
+        self._state = _Native(period, multiplier, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "AverageTrueRangeBands":
         """Append one high/low/close bar and return ``self``."""

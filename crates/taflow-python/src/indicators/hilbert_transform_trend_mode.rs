@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::HilbertTransformTrendMode as NativeHilbertTransformTrendMode;
@@ -6,15 +7,16 @@ use taflow::indicators::HilbertTransformTrendMode as NativeHilbertTransformTrend
 #[pyclass]
 pub struct HilbertTransformTrendMode {
     inner: NativeHilbertTransformTrendMode,
-    outputs: Vec<i32>,
+    outputs: History<i32>,
 }
 #[pymethods]
 impl HilbertTransformTrendMode {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: NativeHilbertTransformTrendMode::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     fn append(&mut self, input: f64) -> Option<i32> {
@@ -32,7 +34,7 @@ impl HilbertTransformTrendMode {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i32>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<i32> {
@@ -41,5 +43,8 @@ impl HilbertTransformTrendMode {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

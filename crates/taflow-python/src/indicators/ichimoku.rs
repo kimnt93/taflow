@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns5;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,26 +9,31 @@ use taflow::indicators::Ichimoku;
 #[pyclass]
 pub struct IchimokuOperator {
     inner: Ichimoku,
-    tenkan_sen: Vec<f64>,
-    kijun_sen: Vec<f64>,
-    span_a: Vec<f64>,
-    span_b: Vec<f64>,
-    chikou_span: Vec<f64>,
+    tenkan_sen: History<f64>,
+    kijun_sen: History<f64>,
+    span_a: History<f64>,
+    span_b: History<f64>,
+    chikou_span: History<f64>,
 }
 
 #[pymethods]
 impl IchimokuOperator {
     #[new]
-    #[pyo3(signature = (tenkan=9, kijun=26, senkou=52))]
-    fn new(tenkan: usize, kijun: usize, senkou: usize) -> PyResult<Self> {
+    #[pyo3(signature = (tenkan=9, kijun=26, senkou=52, *, keep_history=None))]
+    fn new(
+        tenkan: usize,
+        kijun: usize,
+        senkou: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: Ichimoku::new(tenkan, kijun, senkou)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            tenkan_sen: Vec::new(),
-            kijun_sen: Vec::new(),
-            span_a: Vec::new(),
-            span_b: Vec::new(),
-            chikou_span: Vec::new(),
+            tenkan_sen: History::new(keep_history),
+            kijun_sen: History::new(keep_history),
+            span_a: History::new(keep_history),
+            span_b: History::new(keep_history),
+            chikou_span: History::new(keep_history),
         })
     }
 
@@ -68,11 +74,11 @@ impl IchimokuOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns5<'py> {
         (
-            PyArray1::from_vec(py, self.tenkan_sen.clone()),
-            PyArray1::from_vec(py, self.kijun_sen.clone()),
-            PyArray1::from_vec(py, self.span_a.clone()),
-            PyArray1::from_vec(py, self.span_b.clone()),
-            PyArray1::from_vec(py, self.chikou_span.clone()),
+            PyArray1::from_vec(py, self.tenkan_sen.newest().to_vec()),
+            PyArray1::from_vec(py, self.kijun_sen.newest().to_vec()),
+            PyArray1::from_vec(py, self.span_a.newest().to_vec()),
+            PyArray1::from_vec(py, self.span_b.newest().to_vec()),
+            PyArray1::from_vec(py, self.chikou_span.newest().to_vec()),
         )
     }
 
@@ -96,5 +102,8 @@ impl IchimokuOperator {
         self.span_a.clear();
         self.span_b.clear();
         self.chikou_span.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.tenkan_sen.len()
     }
 }

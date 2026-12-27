@@ -9,12 +9,16 @@ from ._adapter_protocol import adapter_length
 
 
 class BarRelationAdapter:
-    """Delegate aligned high/low relation processing to a native Rust state."""
+    """Delegate aligned high/low relation processing to a native Rust state.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
 
     _native_cls = None
 
-    def __init__(self) -> None:
-        self._state = self._native_cls()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = self._native_cls(keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "BarRelationAdapter":
         self._state.append(float(high), float(low))

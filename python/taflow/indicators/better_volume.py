@@ -25,12 +25,15 @@ class BetterVolume:
 
     Raises:
         ValueError: If inputs are misaligned or ``period`` is zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 20) -> None:
+    def __init__(self, period: int = 20, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period)
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float, volume: float) -> "BetterVolume":
         """Append one OHLCV bar and return this instance."""

@@ -18,10 +18,18 @@ class SignedPower:
     ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
     result or ``None``, and ``compute`` returns the history.
     `docs/DEFINITIONS.md` names the source of the definition.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, exponent: float = 2.0) -> None:
-        self._state = _Native(float(exponent))
+    def __init__(
+        self,
+        exponent: float = 2.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(float(exponent), keep_history=keep_history)
 
     def append(self, input: float) -> "SignedPower":
         self._state.append(float(input))

@@ -23,12 +23,21 @@ class StandardErrorBands:
 
     Raises:
         ValueError: If the configuration is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, period: int = 21, multiplier: float = 2.0) -> None:
+    def __init__(
+        self,
+        period: int = 21,
+        multiplier: float = 2.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, multiplier)
+        self._state = _Native(period, multiplier, keep_history=keep_history)
 
     def append(self, value: float) -> "StandardErrorBands":
         """Append one price and return ``self``."""

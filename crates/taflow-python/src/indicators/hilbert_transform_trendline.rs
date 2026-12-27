@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::HilbertTransformTrendline as State;
@@ -6,16 +7,17 @@ use taflow::indicators::HilbertTransformTrendline as State;
 #[pyclass]
 pub struct HilbertTransformTrendline {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl HilbertTransformTrendline {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: State::new(),
-            output: Vec::new(),
+            output: History::new(keep_history),
         }
     }
 
@@ -27,12 +29,12 @@ impl HilbertTransformTrendline {
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(input, &mut self.output));
+        py.detach(|| self.inner.extend_slice_into(input, &mut self.output.lend()));
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{BarsSince, BeforeFirst};
@@ -7,14 +8,14 @@ use taflow::indicators::{BarsSince, BeforeFirst};
 pub struct BarsSinceOperator {
     inner: BarsSince,
     nan_is_true: bool,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl BarsSinceOperator {
     #[new]
-    #[pyo3(signature = (nan_before_first=false))]
-    fn new(nan_before_first: bool) -> Self {
+    #[pyo3(signature = (nan_before_first=false, *, keep_history=None))]
+    fn new(nan_before_first: bool, keep_history: Option<KeepHistory>) -> Self {
         let before_first = if nan_before_first {
             BeforeFirst::Nan
         } else {
@@ -23,7 +24,7 @@ impl BarsSinceOperator {
         Self {
             inner: BarsSince::new().with_before_first(before_first),
             nan_is_true: !nan_before_first,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     /// Takes a condition as Python's `bool` does. A NaN is true there, and not
@@ -42,11 +43,14 @@ impl BarsSinceOperator {
     }
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<bool>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(input, &mut self.outputs));
+        py.detach(|| {
+            self.inner
+                .extend_slice_into(input, &mut self.outputs.lend())
+        });
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

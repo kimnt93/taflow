@@ -26,6 +26,8 @@ class BarsSince:
         count from 0, as if the first bar were true. Without it, or with ``None``,
         the class counts from 0 and gives a ``FutureWarning``: ``"nan"`` is the
         default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -34,7 +36,12 @@ class BarsSince:
     ``bool(float("nan"))``.
     """
 
-    def __init__(self, *, before_first: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        before_first: str | None = None,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty counter; see the class for ``before_first``."""
         chosen = choose(
             "before_first",
@@ -45,7 +52,10 @@ class BarsSince:
             kept="zero",
         )
         self._nan_is_true = chosen == "zero"
-        self._state = _Native(nan_before_first=chosen == "nan")
+        self._state = _Native(
+            nan_before_first=chosen == "nan",
+            keep_history=keep_history,
+        )
 
     def append(self, condition: bool) -> "BarsSince":
         """Append one condition and return this adapter."""

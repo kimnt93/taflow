@@ -17,15 +17,18 @@ class GoldenPocket:
     append, extend, and reset are fluent. The external mapping is Wickra 0.9.9
     GoldenPocket; TA-Lib has no equivalent chart-level function. TAFlow emits
     causal levels at each bar rather than a mutable chart annotation object.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
 
         Empty aligned series create fresh streaming state. Differing lengths
         raise ValueError before native state is mutated.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "GoldenPocket":
         """Append one high/low observation and return this adapter."""

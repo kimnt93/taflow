@@ -11,6 +11,9 @@ class RollingMinMax(RollingPairState):
 
     ``timeperiod`` defaults to 30. History is aligned and contains NaN
     until the trailing window is complete.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _NativeRollingMinMax

@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,23 +10,24 @@ use taflow::indicators::HeikinAshi as HeikinAshiState;
 #[pyclass]
 pub struct HeikinAshi {
     inner: HeikinAshiState,
-    open: Vec<f64>,
-    high: Vec<f64>,
-    low: Vec<f64>,
-    close: Vec<f64>,
+    open: History<f64>,
+    high: History<f64>,
+    low: History<f64>,
+    close: History<f64>,
 }
 
 #[pymethods]
 impl HeikinAshi {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: HeikinAshiState::new()
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            open: Vec::new(),
-            high: Vec::new(),
-            low: Vec::new(),
-            close: Vec::new(),
+            open: History::new(keep_history),
+            high: History::new(keep_history),
+            low: History::new(keep_history),
+            close: History::new(keep_history),
         })
     }
 
@@ -53,10 +55,10 @@ impl HeikinAshi {
             close.as_slice()?,
         );
         let inner = &mut self.inner;
-        let open_output = &mut self.open;
-        let high_output = &mut self.high;
-        let low_output = &mut self.low;
-        let close_output = &mut self.close;
+        let open_output = &mut self.open.lend();
+        let high_output = &mut self.high.lend();
+        let low_output = &mut self.low.lend();
+        let close_output = &mut self.close.lend();
         py.detach(|| {
             inner.extend_slices_into(
                 open,
@@ -74,10 +76,10 @@ impl HeikinAshi {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.open.clone()),
-            PyArray1::from_vec(py, self.high.clone()),
-            PyArray1::from_vec(py, self.low.clone()),
-            PyArray1::from_vec(py, self.close.clone()),
+            PyArray1::from_vec(py, self.open.newest().to_vec()),
+            PyArray1::from_vec(py, self.high.newest().to_vec()),
+            PyArray1::from_vec(py, self.low.newest().to_vec()),
+            PyArray1::from_vec(py, self.close.newest().to_vec()),
         )
     }
 

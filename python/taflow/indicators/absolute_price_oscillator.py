@@ -7,9 +7,25 @@ from .._series import as_float64_series
 
 
 class AbsolutePriceOscillator:
-    """Compute fast moving average minus slow moving average in Rust."""
-    def __init__(self, fastperiod: int = 12, slowperiod: int = 26, moving_average_type: int = 0) -> None:
-        self._state = _NativeAbsolutePriceOscillator(fastperiod, slowperiod, moving_average_type)
+    """Compute fast moving average minus slow moving average in Rust.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+    def __init__(
+        self,
+        fastperiod: int = 12,
+        slowperiod: int = 26,
+        moving_average_type: int = 0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeAbsolutePriceOscillator(
+            fastperiod,
+            slowperiod,
+            moving_average_type,
+            keep_history=keep_history,
+        )
     def append(self, _input: float) -> "AbsolutePriceOscillator": self._state.append(float(_input)); return self
     def extend(self, _input: Any) -> "AbsolutePriceOscillator": self._state.extend(as_float64_series(_input)); return self
     def compute(self) -> np.ndarray: return self._state.compute()

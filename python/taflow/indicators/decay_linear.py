@@ -8,10 +8,19 @@ from .._series import as_float64_series
 
 
 class DecayLinear:
-    """WorldQuant linear-decay weighted moving average."""
+    """WorldQuant linear-decay weighted moving average.
 
-    def __init__(self, timeperiod: int = 30) -> None:
-        self._state = _Native(int(timeperiod))
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 30,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, input: float) -> "DecayLinear":
         self._state.append(float(input))

@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns5;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{DoubleBollingerBands as State, DoubleBollingerBandsValue};
@@ -7,25 +8,31 @@ use taflow::indicators::{DoubleBollingerBands as State, DoubleBollingerBandsValu
 #[pyclass]
 pub struct DoubleBollingerBands {
     inner: State,
-    upper_outer: Vec<f64>,
-    upper_inner: Vec<f64>,
-    middle: Vec<f64>,
-    lower_inner: Vec<f64>,
-    lower_outer: Vec<f64>,
+    upper_outer: History<f64>,
+    upper_inner: History<f64>,
+    middle: History<f64>,
+    lower_inner: History<f64>,
+    lower_outer: History<f64>,
 }
 
 #[pymethods]
 impl DoubleBollingerBands {
     #[new]
-    fn new(period: usize, inner_multiplier: f64, outer_multiplier: f64) -> PyResult<Self> {
+    #[pyo3(signature = (period, inner_multiplier, outer_multiplier, *, keep_history=None))]
+    fn new(
+        period: usize,
+        inner_multiplier: f64,
+        outer_multiplier: f64,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period, inner_multiplier, outer_multiplier)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            upper_outer: Vec::new(),
-            upper_inner: Vec::new(),
-            middle: Vec::new(),
-            lower_inner: Vec::new(),
-            lower_outer: Vec::new(),
+            upper_outer: History::new(keep_history),
+            upper_inner: History::new(keep_history),
+            middle: History::new(keep_history),
+            lower_inner: History::new(keep_history),
+            lower_outer: History::new(keep_history),
         })
     }
 
@@ -66,11 +73,11 @@ impl DoubleBollingerBands {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns5<'py> {
         (
-            PyArray1::from_vec(py, self.upper_outer.clone()),
-            PyArray1::from_vec(py, self.upper_inner.clone()),
-            PyArray1::from_vec(py, self.middle.clone()),
-            PyArray1::from_vec(py, self.lower_inner.clone()),
-            PyArray1::from_vec(py, self.lower_outer.clone()),
+            PyArray1::from_vec(py, self.upper_outer.newest().to_vec()),
+            PyArray1::from_vec(py, self.upper_inner.newest().to_vec()),
+            PyArray1::from_vec(py, self.middle.newest().to_vec()),
+            PyArray1::from_vec(py, self.lower_inner.newest().to_vec()),
+            PyArray1::from_vec(py, self.lower_outer.newest().to_vec()),
         )
     }
 

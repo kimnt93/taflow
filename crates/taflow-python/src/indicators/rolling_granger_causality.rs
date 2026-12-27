@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,15 +7,16 @@ use taflow::indicators::RollingGrangerCausality as State;
 #[pyclass]
 pub struct RollingGrangerCausality {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RollingGrangerCausality {
     #[new]
-    fn new(period: usize, lag: usize) -> PyResult<Self> {
+    #[pyo3(signature = (period, lag, *, keep_history=None))]
+    fn new(period: usize, lag: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period, lag).map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, a: f64, b: f64) -> Option<f64> {
@@ -40,7 +42,7 @@ impl RollingGrangerCausality {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

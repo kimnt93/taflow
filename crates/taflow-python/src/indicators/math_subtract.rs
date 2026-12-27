@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,15 +7,16 @@ use taflow::indicators::MathSubtract as State;
 #[pyclass]
 pub struct MathSubtract {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl MathSubtract {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new().unwrap(),
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, left: f64, right: f64) -> f64 {
@@ -33,11 +35,11 @@ impl MathSubtract {
         if l.len() != r.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        py.detach(|| self.inner.extend_slices_into(l, r, &mut self.output))
+        py.detach(|| self.inner.extend_slices_into(l, r, &mut self.output.lend()))
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

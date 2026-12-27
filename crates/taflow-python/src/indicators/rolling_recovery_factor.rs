@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,13 +7,13 @@ use taflow::indicators::{EquityBasis, RollingRecoveryFactor as State};
 #[pyclass]
 pub struct RollingRecoveryFactor {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 #[pymethods]
 impl RollingRecoveryFactor {
     #[new]
-    #[pyo3(signature=(timeperiod=14, fraction=false))]
-    fn new(timeperiod: usize, fraction: bool) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, fraction=false, *, keep_history=None))]
+    fn new(timeperiod: usize, fraction: bool, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         let basis = if fraction {
             EquityBasis::Fraction
         } else {
@@ -22,7 +23,7 @@ impl RollingRecoveryFactor {
             inner: State::new(timeperiod)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?
                 .with_basis(basis),
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, input: f64) -> Option<f64> {
@@ -40,7 +41,7 @@ impl RollingRecoveryFactor {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

@@ -24,11 +24,24 @@ class RollingCointegration:
 
     Raises:
         ValueError: If histories differ in length or the period is too short.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
-    def __init__(self, period: int = 30, augmented_dickey_fuller_lags: int = 1) -> None:
+    def __init__(
+        self,
+        period: int = 30,
+        augmented_dickey_fuller_lags: int = 1,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, augmented_dickey_fuller_lags)
+        self._state = _Native(
+            period,
+            augmented_dickey_fuller_lags,
+            keep_history=keep_history,
+        )
 
     def append(self, left: float, right: float) -> "RollingCointegration":
         """Append one aligned observation and return this adapter."""

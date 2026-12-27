@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,18 +9,18 @@ use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct JurikMovingAverage {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl JurikMovingAverage {
     #[new]
-    #[pyo3(signature = (length=7, phase=0.0))]
-    fn new(length: usize, phase: f64) -> PyResult<Self> {
+    #[pyo3(signature = (length=7, phase=0.0, *, keep_history=None))]
+    fn new(length: usize, phase: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(length, phase)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -31,12 +32,12 @@ impl JurikMovingAverage {
 
     fn extend(&mut self, py: Python<'_>, input: AlignedArray1<f64>) -> PyResult<()> {
         let input = input.as_slice()?;
-        py.detach(|| self.inner.extend_slice_into(input, &mut self.output));
+        py.detach(|| self.inner.extend_slice_into(input, &mut self.output.lend()));
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

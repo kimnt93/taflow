@@ -11,10 +11,19 @@ class FracDiff:
     """Fixed-width fractional differencing of a required input series.
     d is the differencing order and threshold truncates small weights.
     Scalar output is None during warm-up; history uses NaN there.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, d: float = 0.5, threshold: float = 1e-5) -> None:
-        self._state = _Native(float(d), float(threshold))
+    def __init__(
+        self,
+        d: float = 0.5,
+        threshold: float = 1e-5,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(float(d), float(threshold), keep_history=keep_history)
 
     def append(self, input: float) -> "FracDiff":
         self._state.append(float(input))

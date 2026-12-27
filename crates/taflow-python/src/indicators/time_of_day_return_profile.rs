@@ -1,4 +1,7 @@
+use std::iter::repeat_n;
+
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::{ndarray::Array2, PyArray2};
 use pyo3::prelude::*;
 use taflow::indicators::TimeOfDayReturnProfile as State;
@@ -7,19 +10,23 @@ use taflow::indicators::TimeOfDayReturnProfile as State;
 pub struct TimeOfDayReturnProfile {
     inner: State,
     buckets: usize,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl TimeOfDayReturnProfile {
     #[new]
-    #[pyo3(signature=(buckets=24, utc_offset_minutes=0))]
-    fn new(buckets: usize, utc_offset_minutes: i32) -> PyResult<Self> {
+    #[pyo3(signature = (buckets=24, utc_offset_minutes=0, *, keep_history=None))]
+    fn new(
+        buckets: usize,
+        utc_offset_minutes: i32,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(buckets, utc_offset_minutes)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
             buckets,
-            output: Vec::new(),
+            output: History::with_rows(keep_history, buckets),
         })
     }
 
@@ -37,10 +44,8 @@ impl TimeOfDayReturnProfile {
             .append(open, high, low, close, volume, timestamp)
             .map(|value| value.bins.to_vec());
         match &row {
-            Some(values) => self.output.extend_from_slice(values),
-            None => self
-                .output
-                .resize(self.output.len() + self.buckets, f64::NAN),
+            Some(values) => self.output.push_row(values.iter().copied()),
+            None => self.output.push_row(repeat_n(f64::NAN, self.buckets)),
         }
         row
     }
@@ -95,9 +100,10 @@ impl TimeOfDayReturnProfile {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray2<f64>> {
-        let rows = self.output.len() / self.buckets;
-        let array = Array2::from_shape_vec((rows, self.buckets), self.output.clone())
-            .expect("profile history has a stable column count");
+        let newest = self.output.newest();
+        let array =
+            Array2::from_shape_vec((newest.len() / self.buckets, self.buckets), newest.to_vec())
+                .expect("profile history has a stable column count");
         PyArray2::from_owned_array(py, array)
     }
 

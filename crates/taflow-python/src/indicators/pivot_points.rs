@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns5;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{PivotPoints as State, PivotPointsValue};
@@ -7,16 +8,17 @@ use taflow::indicators::{PivotPoints as State, PivotPointsValue};
 #[pyclass]
 pub struct PivotPoints {
     inner: State,
-    levels: [Vec<f64>; 5],
+    levels: [History<f64>; 5],
 }
 
 #[pymethods]
 impl PivotPoints {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: State::new(),
-            levels: std::array::from_fn(|_| Vec::new()),
+            levels: std::array::from_fn(|_| History::new(keep_history)),
         }
     }
     fn append(
@@ -52,17 +54,24 @@ impl PivotPoints {
             close.as_slice()?,
             anchor.as_slice()?,
         );
-        self.inner
-            .extend_slice_into(high, low, close, anchor, &mut self.levels)
-            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
+        // The core takes an array of vectors: move the five there and back.
+        let mut loans = self.levels.each_mut().map(History::lend);
+        let mut levels = loans.each_mut().map(|loan| std::mem::take(&mut **loan));
+        let result = self
+            .inner
+            .extend_slice_into(high, low, close, anchor, &mut levels);
+        for (loan, level) in loans.iter_mut().zip(levels) {
+            **loan = level;
+        }
+        result.map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns5<'py> {
         (
-            PyArray1::from_vec(py, self.levels[0].clone()),
-            PyArray1::from_vec(py, self.levels[1].clone()),
-            PyArray1::from_vec(py, self.levels[2].clone()),
-            PyArray1::from_vec(py, self.levels[3].clone()),
-            PyArray1::from_vec(py, self.levels[4].clone()),
+            PyArray1::from_vec(py, self.levels[0].newest().to_vec()),
+            PyArray1::from_vec(py, self.levels[1].newest().to_vec()),
+            PyArray1::from_vec(py, self.levels[2].newest().to_vec()),
+            PyArray1::from_vec(py, self.levels[3].newest().to_vec()),
+            PyArray1::from_vec(py, self.levels[4].newest().to_vec()),
         )
     }
     #[getter]

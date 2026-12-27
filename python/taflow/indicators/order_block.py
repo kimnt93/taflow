@@ -43,6 +43,8 @@ class OrderBlock:
         those of the bar that confirms the swing, ``internal_length`` bars later. Without
         it, or with ``None``, the class uses ``"leg"`` and gives a ``FutureWarning``:
         ``"candle"`` is the default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -62,6 +64,7 @@ class OrderBlock:
         threshold: float = 2.0,
         *,
         block: str | None = None,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty detector; see the class for the parameters."""
         chosen = choose(
@@ -78,6 +81,7 @@ class OrderBlock:
             int(atr_period),
             float(threshold),
             is_candle=chosen == "candle",
+            keep_history=keep_history,
         )
 
     def append(

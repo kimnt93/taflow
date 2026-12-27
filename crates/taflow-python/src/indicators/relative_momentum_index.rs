@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,18 +10,22 @@ use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct RelativeMomentumIndex {
     inner: RelativeMomentumIndexState,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl RelativeMomentumIndex {
     #[new]
-    #[pyo3(signature = (timeperiod=14, momentum=5))]
-    fn new(timeperiod: usize, momentum: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, momentum=5, *, keep_history=None))]
+    fn new(
+        timeperiod: usize,
+        momentum: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: RelativeMomentumIndexState::new(timeperiod, momentum)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -33,13 +38,13 @@ impl RelativeMomentumIndex {
     fn extend(&mut self, py: Python<'_>, close: AlignedArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
         let inner = &mut self.inner;
-        let output = &mut self.output;
+        let output = &mut self.output.lend();
         py.detach(|| inner.extend_slice_into(close, output));
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

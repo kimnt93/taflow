@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns7;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,30 +10,30 @@ use taflow::indicators::FibonacciRetracement as FibonacciRetracementState;
 #[pyclass]
 pub struct FibonacciRetracement {
     inner: FibonacciRetracementState,
-    level_zero: Vec<f64>,
-    level_twenty_three_point_six: Vec<f64>,
-    level_thirty_eight_point_two: Vec<f64>,
-    level_fifty: Vec<f64>,
-    level_sixty_one_point_eight: Vec<f64>,
-    level_seventy_eight_point_six: Vec<f64>,
-    level_one_hundred: Vec<f64>,
+    level_zero: History<f64>,
+    level_twenty_three_point_six: History<f64>,
+    level_thirty_eight_point_two: History<f64>,
+    level_fifty: History<f64>,
+    level_sixty_one_point_eight: History<f64>,
+    level_seventy_eight_point_six: History<f64>,
+    level_one_hundred: History<f64>,
 }
 
 #[pymethods]
 impl FibonacciRetracement {
     #[new]
-    #[pyo3(signature = (window=120))]
-    fn new(window: usize) -> PyResult<Self> {
+    #[pyo3(signature = (window=120, *, keep_history=None))]
+    fn new(window: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: FibonacciRetracementState::new(window)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            level_zero: Vec::new(),
-            level_twenty_three_point_six: Vec::new(),
-            level_thirty_eight_point_two: Vec::new(),
-            level_fifty: Vec::new(),
-            level_sixty_one_point_eight: Vec::new(),
-            level_seventy_eight_point_six: Vec::new(),
-            level_one_hundred: Vec::new(),
+            level_zero: History::new(keep_history),
+            level_twenty_three_point_six: History::new(keep_history),
+            level_thirty_eight_point_two: History::new(keep_history),
+            level_fifty: History::new(keep_history),
+            level_sixty_one_point_eight: History::new(keep_history),
+            level_seventy_eight_point_six: History::new(keep_history),
+            level_one_hundred: History::new(keep_history),
         })
     }
 
@@ -63,13 +64,13 @@ impl FibonacciRetracement {
     fn extend(&mut self, py: Python<'_>, close: AlignedArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
         let inner = &mut self.inner;
-        let level_zero = &mut self.level_zero;
-        let level_twenty_three_point_six = &mut self.level_twenty_three_point_six;
-        let level_thirty_eight_point_two = &mut self.level_thirty_eight_point_two;
-        let level_fifty = &mut self.level_fifty;
-        let level_sixty_one_point_eight = &mut self.level_sixty_one_point_eight;
-        let level_seventy_eight_point_six = &mut self.level_seventy_eight_point_six;
-        let level_one_hundred = &mut self.level_one_hundred;
+        let level_zero = &mut self.level_zero.lend();
+        let level_twenty_three_point_six = &mut self.level_twenty_three_point_six.lend();
+        let level_thirty_eight_point_two = &mut self.level_thirty_eight_point_two.lend();
+        let level_fifty = &mut self.level_fifty.lend();
+        let level_sixty_one_point_eight = &mut self.level_sixty_one_point_eight.lend();
+        let level_seventy_eight_point_six = &mut self.level_seventy_eight_point_six.lend();
+        let level_one_hundred = &mut self.level_one_hundred.lend();
         py.detach(|| {
             inner.extend_slice_into(
                 close,
@@ -87,13 +88,13 @@ impl FibonacciRetracement {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns7<'py> {
         (
-            PyArray1::from_vec(py, self.level_zero.clone()),
-            PyArray1::from_vec(py, self.level_twenty_three_point_six.clone()),
-            PyArray1::from_vec(py, self.level_thirty_eight_point_two.clone()),
-            PyArray1::from_vec(py, self.level_fifty.clone()),
-            PyArray1::from_vec(py, self.level_sixty_one_point_eight.clone()),
-            PyArray1::from_vec(py, self.level_seventy_eight_point_six.clone()),
-            PyArray1::from_vec(py, self.level_one_hundred.clone()),
+            PyArray1::from_vec(py, self.level_zero.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_twenty_three_point_six.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_thirty_eight_point_two.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_fifty.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_sixty_one_point_eight.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_seventy_eight_point_six.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_one_hundred.newest().to_vec()),
         )
     }
 

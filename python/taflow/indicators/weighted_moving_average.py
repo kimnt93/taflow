@@ -7,10 +7,22 @@ from .._series import as_float64_series
 
 
 class WeightedMovingAverage:
-    """Compute linearly weighted MA from required ``values`` in Rust."""
+    """Compute linearly weighted MA from required ``values`` in Rust.
 
-    def __init__(self, timeperiod: int = 30) -> None:
-        self._state = _NativeWeightedMovingAverage(timeperiod)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 30,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeWeightedMovingAverage(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "WeightedMovingAverage":
         self._state.append(float(value))

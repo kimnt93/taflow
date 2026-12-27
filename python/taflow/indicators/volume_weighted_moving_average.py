@@ -18,10 +18,18 @@ class VolumeWeightedMovingAverage:
     ``compute`` returns one aligned float array, ``value`` is the latest scalar
     or ``None`` before warm-up, and lifecycle mutators return ``self``. The
     oracle is pandas rolling ``sum(price * volume) / sum(volume)``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 10) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 10,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, price: float, volume: float) -> "VolumeWeightedMovingAverage":
         """Append one price/volume pair and return this adapter."""

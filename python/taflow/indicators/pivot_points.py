@@ -17,10 +17,13 @@ class PivotPoints:
     resistance_two)`` arrays. Rust owns causal anchor transitions and warm-up;
     ``value`` exposes the latest five-value tuple or ``None``. Lifecycle
     mutators are fluent and reject unequal input lengths before mutation.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativePivotPoints()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativePivotPoints(keep_history=keep_history)
 
     def append(
         self, high: float, low: float, close: float, anchor: bool

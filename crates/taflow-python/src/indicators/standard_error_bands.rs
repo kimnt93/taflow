@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{StandardErrorBands as State, StandardErrorBandsValue};
@@ -7,21 +8,22 @@ use taflow::indicators::{StandardErrorBands as State, StandardErrorBandsValue};
 #[pyclass]
 pub struct StandardErrorBands {
     inner: State,
-    upper: Vec<f64>,
-    middle: Vec<f64>,
-    lower: Vec<f64>,
+    upper: History<f64>,
+    middle: History<f64>,
+    lower: History<f64>,
 }
 
 #[pymethods]
 impl StandardErrorBands {
     #[new]
-    fn new(period: usize, multiplier: f64) -> PyResult<Self> {
+    #[pyo3(signature = (period, multiplier, *, keep_history=None))]
+    fn new(period: usize, multiplier: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(period, multiplier)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            upper: Vec::new(),
-            middle: Vec::new(),
-            lower: Vec::new(),
+            upper: History::new(keep_history),
+            middle: History::new(keep_history),
+            lower: History::new(keep_history),
         })
     }
     fn append(&mut self, input: f64) -> Option<(f64, f64, f64)> {
@@ -47,9 +49,9 @@ impl StandardErrorBands {
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.upper.clone()),
-            PyArray1::from_vec(py, self.middle.clone()),
-            PyArray1::from_vec(py, self.lower.clone()),
+            PyArray1::from_vec(py, self.upper.newest().to_vec()),
+            PyArray1::from_vec(py, self.middle.newest().to_vec()),
+            PyArray1::from_vec(py, self.lower.newest().to_vec()),
         )
     }
     #[getter]

@@ -1,19 +1,21 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::Drawdown as State;
 #[pyclass]
 pub struct Drawdown {
     inner: State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 #[pymethods]
 impl Drawdown {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: State::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     fn append(&mut self, input: f64) -> f64 {
@@ -31,7 +33,7 @@ impl Drawdown {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {
@@ -40,5 +42,8 @@ impl Drawdown {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

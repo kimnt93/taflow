@@ -26,10 +26,12 @@ class BalanceOfPower:
         Chronological low-price series.
     close : Any
         Chronological closing-price series.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeBalanceOfPower()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeBalanceOfPower(keep_history=keep_history)
 
     def append(self, open: float, high: float, low: float, close: float) -> "BalanceOfPower":
         """Append one open/high/low/close tuple and return this indicator."""

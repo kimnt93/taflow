@@ -14,6 +14,8 @@ class ParabolicSar:
     Parameters
     ----------
     Construct with configuration values only; supply input series through ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -21,9 +23,19 @@ class ParabolicSar:
         A persistent native-backed indicator adapter.
     """
 
-    def __init__(self, acceleration: float = 0.02, maximum: float = 0.2) -> None:
+    def __init__(
+        self,
+        acceleration: float = 0.02,
+        maximum: float = 0.2,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Create an empty configured Parabolic SAR state."""
-        self._state = _NativeParabolicSar(acceleration, maximum)
+        self._state = _NativeParabolicSar(
+            acceleration,
+            maximum,
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float) -> "ParabolicSar":
         """Append one observation or aligned bar to the native Rust state.

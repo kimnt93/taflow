@@ -7,10 +7,14 @@ from .._series import as_float64_series
 
 
 class RollingPainIndex:
-    """Mean causal percentage drawdown over a fixed price window."""
+    """Mean causal percentage drawdown over a fixed price window.
 
-    def __init__(self, period: int = 14) -> None:
-        self._state = _Native(period)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, period: int = 14, *, keep_history: int | None = None) -> None:
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, value: float) -> "RollingPainIndex":
         self._state.append(float(value))

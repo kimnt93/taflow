@@ -24,6 +24,8 @@ class PercentagePriceOscillator:
         fastperiod: int = 12,
         slowperiod: int = 26,
         moving_average_type: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -33,9 +35,12 @@ class PercentagePriceOscillator:
             Positive fast and slow average periods; slow must exceed fast.
         moving_average_type : int, default 0
             TA-Lib moving-average selector.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
         """
         self._state = _Native(
-            int(fastperiod), int(slowperiod), int(moving_average_type)
+            int(fastperiod), int(slowperiod), int(moving_average_type),
+            keep_history=keep_history,
         )
 
     def append(self, _input: float) -> "PercentagePriceOscillator":

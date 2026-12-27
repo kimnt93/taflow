@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,17 +8,18 @@ use taflow::indicators::EaseOfMovement;
 #[pyclass]
 pub struct EaseOfMovementOperator {
     inner: EaseOfMovement,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl EaseOfMovementOperator {
     #[new]
-    fn new(period: usize, divisor: f64) -> PyResult<Self> {
+    #[pyo3(signature = (period, divisor, *, keep_history=None))]
+    fn new(period: usize, divisor: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: EaseOfMovement::new(period, divisor)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, volume: f64) -> Option<f64> {
@@ -44,7 +46,7 @@ impl EaseOfMovementOperator {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

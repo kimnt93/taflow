@@ -15,6 +15,9 @@ class Ichimoku:
     spans A and B, and the close. Each stands on the bar whose prices it is made of.
     A chart draws the leading spans ``kijun`` bars ahead and the close ``kijun`` bars
     back; here nothing is moved, so no result uses a later bar.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -22,8 +25,15 @@ class Ichimoku:
         tenkan: int = 9,
         kijun: int = 26,
         senkou: int = 52,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(tenkan), int(kijun), int(senkou))
+        self._state = _Native(
+            int(tenkan),
+            int(kijun),
+            int(senkou),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "Ichimoku":
         self._state.append(float(high), float(low), float(close))

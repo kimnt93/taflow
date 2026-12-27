@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns5;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{FibonacciExtension as State, FibonacciExtensionValue};
@@ -7,25 +8,26 @@ use taflow::indicators::{FibonacciExtension as State, FibonacciExtensionValue};
 #[pyclass]
 pub struct FibonacciExtension {
     inner: State,
-    extension_1272: Vec<f64>,
-    extension_1414: Vec<f64>,
-    extension_1618: Vec<f64>,
-    extension_2000: Vec<f64>,
-    extension_2618: Vec<f64>,
+    extension_1272: History<f64>,
+    extension_1414: History<f64>,
+    extension_1618: History<f64>,
+    extension_2000: History<f64>,
+    extension_2618: History<f64>,
 }
 
 #[pymethods]
 impl FibonacciExtension {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new()
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            extension_1272: Vec::new(),
-            extension_1414: Vec::new(),
-            extension_1618: Vec::new(),
-            extension_2000: Vec::new(),
-            extension_2618: Vec::new(),
+            extension_1272: History::new(keep_history),
+            extension_1414: History::new(keep_history),
+            extension_1618: History::new(keep_history),
+            extension_2000: History::new(keep_history),
+            extension_2618: History::new(keep_history),
         })
     }
 
@@ -77,11 +79,11 @@ impl FibonacciExtension {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns5<'py> {
         (
-            PyArray1::from_vec(py, self.extension_1272.clone()),
-            PyArray1::from_vec(py, self.extension_1414.clone()),
-            PyArray1::from_vec(py, self.extension_1618.clone()),
-            PyArray1::from_vec(py, self.extension_2000.clone()),
-            PyArray1::from_vec(py, self.extension_2618.clone()),
+            PyArray1::from_vec(py, self.extension_1272.newest().to_vec()),
+            PyArray1::from_vec(py, self.extension_1414.newest().to_vec()),
+            PyArray1::from_vec(py, self.extension_1618.newest().to_vec()),
+            PyArray1::from_vec(py, self.extension_2000.newest().to_vec()),
+            PyArray1::from_vec(py, self.extension_2618.newest().to_vec()),
         )
     }
 

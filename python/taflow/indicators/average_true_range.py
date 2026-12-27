@@ -13,10 +13,18 @@ class AverageTrueRange:
 
     Supply aligned high, low, and close histories through ``extend``. ``timeperiod`` defaults to 14 and must be positive. The first
     ``timeperiod`` outputs are NaN. This maps to TA-Lib ``ATR``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _NativeAverageTrueRange(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeAverageTrueRange(timeperiod, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "AverageTrueRange":
         """Append one high/low/close tuple and return this indicator."""

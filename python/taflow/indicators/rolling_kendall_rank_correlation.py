@@ -7,10 +7,14 @@ from .._series import as_float64_series
 
 
 class RollingKendallRankCorrelation:
-    """Rolling concordance-minus-discordance statistic for paired series."""
+    """Rolling concordance-minus-discordance statistic for paired series.
 
-    def __init__(self, period: int = 20) -> None:
-        self._state = _Native(period)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, period: int = 20, *, keep_history: int | None = None) -> None:
+        self._state = _Native(period, keep_history=keep_history)
 
     def append(self, x: float, y: float) -> "RollingKendallRankCorrelation":
         self._state.append(float(x), float(y))

@@ -5,10 +5,14 @@ from .._series import as_float64_series
 
 
 class IntradayIntensity:
-    """Within-bar buying/selling pressure weighted by volume."""
+    """Within-bar buying/selling pressure weighted by volume.
 
-    def __init__(self) -> None:
-        self._state = _Native()
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _Native(keep_history=keep_history)
 
     def append(
         self, high: float, low: float, close: float, volume: float

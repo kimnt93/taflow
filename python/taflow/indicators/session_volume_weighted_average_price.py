@@ -5,10 +5,19 @@ from .._series import as_float64_series, as_int64_series
 
 
 class SessionVolumeWeightedAveragePrice:
-    """Session-reset typical-price VWAP; Wickra alias is ``SessionVwap``."""
+    """Session-reset typical-price VWAP; Wickra alias is ``SessionVwap``.
 
-    def __init__(self, utc_offset_minutes: int = 0) -> None:
-        self._state = _Native(utc_offset_minutes)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        utc_offset_minutes: int = 0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(utc_offset_minutes, keep_history=keep_history)
 
     def append(
         self,

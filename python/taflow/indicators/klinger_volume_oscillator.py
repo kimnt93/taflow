@@ -18,6 +18,9 @@ class KlingerVolumeOscillator:
     returns ``(oscillator, signal)`` arrays; lifecycle mutators return ``self``
     and ``value`` exposes the latest pair. Wickra ``KVO`` is the correctness
     oracle for the oscillator; Wickra does not expose TAFlow's signal output.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -25,10 +28,17 @@ class KlingerVolumeOscillator:
         fast: int = 34,
         slow: int = 55,
         signal: int = 13,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _NativeKlingerVolumeOscillator(int(fast), int(slow), int(signal))
+        self._state = _NativeKlingerVolumeOscillator(
+            int(fast),
+            int(slow),
+            int(signal),
+            keep_history=keep_history,
+        )
 
     def append(
         self, high: float, low: float, close: float, volume: float

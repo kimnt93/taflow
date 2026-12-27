@@ -18,6 +18,8 @@ class SchaffTrendCycle:
         fast: int = 12,
         slow: int = 26,
         factor: float = 0.5,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -31,13 +33,15 @@ class SchaffTrendCycle:
             Slow smoothing period in bars.
         factor : object
             Trend multiplier.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native(tclength, fast, slow, factor)
+        self._state = _Native(tclength, fast, slow, factor, keep_history=keep_history)
 
     def append(self, close: float) -> "SchaffTrendCycle":
         """Append one observation or aligned bar to the native Rust state.

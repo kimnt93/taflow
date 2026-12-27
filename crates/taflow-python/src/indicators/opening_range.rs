@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
@@ -14,21 +15,21 @@ type OpeningRangeColumns<'py> = (
 #[pyclass]
 pub struct OpeningRange {
     inner: State,
-    high: Vec<f64>,
-    low: Vec<f64>,
-    breakout: Vec<i32>,
+    high: History<f64>,
+    low: History<f64>,
+    breakout: History<i32>,
 }
 
 #[pymethods]
 impl OpeningRange {
     #[new]
-    #[pyo3(signature = (bars=30))]
-    fn new(bars: usize) -> PyResult<Self> {
+    #[pyo3(signature = (bars=30, *, keep_history=None))]
+    fn new(bars: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::try_new(bars).map_err(py_value_error)?,
-            high: Vec::new(),
-            low: Vec::new(),
-            breakout: Vec::new(),
+            high: History::new(keep_history),
+            low: History::new(keep_history),
+            breakout: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, close: f64, anchor: bool) -> (f64, f64, i32) {
@@ -53,9 +54,9 @@ impl OpeningRange {
         );
         let (inner, output_high, output_low, breakout) = (
             &mut self.inner,
-            &mut self.high,
-            &mut self.low,
-            &mut self.breakout,
+            &mut self.high.lend(),
+            &mut self.low.lend(),
+            &mut self.breakout.lend(),
         );
         inner
             .extend_slice_into(high, low, close, anchor, output_high, output_low, breakout)
@@ -63,9 +64,9 @@ impl OpeningRange {
     }
     fn compute<'py>(&self, py: Python<'py>) -> OpeningRangeColumns<'py> {
         (
-            PyArray1::from_vec(py, self.high.clone()),
-            PyArray1::from_vec(py, self.low.clone()),
-            PyArray1::from_vec(py, self.breakout.clone()),
+            PyArray1::from_vec(py, self.high.newest().to_vec()),
+            PyArray1::from_vec(py, self.low.newest().to_vec()),
+            PyArray1::from_vec(py, self.breakout.newest().to_vec()),
         )
     }
     #[getter]

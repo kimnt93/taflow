@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -9,18 +10,18 @@ use taflow::stream::StreamingIndicator;
 #[pyclass]
 pub struct LaguerreRelativeStrengthIndex {
     inner: LaguerreRelativeStrengthIndexState,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl LaguerreRelativeStrengthIndex {
     #[new]
-    #[pyo3(signature = (gamma=0.5))]
-    fn new(gamma: f64) -> PyResult<Self> {
+    #[pyo3(signature = (gamma=0.5, *, keep_history=None))]
+    fn new(gamma: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: LaguerreRelativeStrengthIndexState::new(gamma)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -33,13 +34,13 @@ impl LaguerreRelativeStrengthIndex {
     fn extend(&mut self, py: Python<'_>, close: AlignedArray1<f64>) -> PyResult<()> {
         let close = close.as_slice()?;
         let inner = &mut self.inner;
-        let output = &mut self.output;
+        let output = &mut self.output.lend();
         py.detach(|| inner.extend_slice_into(close, output));
         Ok(())
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]

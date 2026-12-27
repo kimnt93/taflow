@@ -18,10 +18,19 @@ class TrueStrengthIndex:
     aligned output. ``compute`` returns one float array, ``value`` is the latest
     scalar or ``None`` during warm-up, and lifecycle mutators return ``self``.
     The formula and warm-up match Wickra ``TSI``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, fast: int = 13, slow: int = 25) -> None:
-        self._state = _Native(int(fast), int(slow))
+    def __init__(
+        self,
+        fast: int = 13,
+        slow: int = 25,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(fast), int(slow), keep_history=keep_history)
 
     def append(self, _input: float) -> "TrueStrengthIndex":
         """Append one close and return this adapter."""

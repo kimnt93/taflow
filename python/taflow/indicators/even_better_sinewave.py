@@ -16,10 +16,13 @@ class EvenBetterSinewave:
     an aligned float array with NaNs before the first known value. Lifecycle
     mutators return ``self`` and ``value`` is the latest scalar or ``None``.
     The correctness oracle is ``pandas_ta_classic.ebsw``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, length: int = 40) -> None:
-        self._state = _NativeEvenBetterSinewave(int(length))
+    def __init__(self, length: int = 40, *, keep_history: int | None = None) -> None:
+        self._state = _NativeEvenBetterSinewave(int(length), keep_history=keep_history)
 
     def append(self, close: float) -> "EvenBetterSinewave":
         """Append one chronological close and return this adapter."""

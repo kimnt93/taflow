@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
@@ -6,15 +7,16 @@ use taflow::stream::HigherHigh;
 #[pyclass]
 pub struct HigherHighOperator {
     inner: HigherHigh,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 #[pymethods]
 impl HigherHighOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: HigherHigh::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     fn append(&mut self, high: f64, low: f64) -> Option<f64> {
@@ -29,11 +31,14 @@ impl HigherHighOperator {
         low: AlignedArray1<f64>,
     ) -> PyResult<()> {
         let (high, low) = (high.as_slice()?, low.as_slice()?);
-        py.detach(|| self.inner.extend_slices_into(high, low, &mut self.outputs))
-            .map_err(py_value_error)
+        py.detach(|| {
+            self.inner
+                .extend_slices_into(high, low, &mut self.outputs.lend())
+        })
+        .map_err(py_value_error)
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

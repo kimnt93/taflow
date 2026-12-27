@@ -21,6 +21,8 @@ class HeikinAshi:
         Chronological low prices aligned with ``_open``.
     close : array-like
         Chronological close prices aligned with ``_open``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -32,8 +34,8 @@ class HeikinAshi:
     ``ha``. ``append``, ``extend``, and ``reset`` mutate and return this adapter.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeHeikinAshi()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeHeikinAshi(keep_history=keep_history)
 
     def append(
         self, _open: float, high: float, low: float, close: float

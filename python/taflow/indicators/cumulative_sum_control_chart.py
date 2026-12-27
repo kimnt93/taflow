@@ -11,10 +11,18 @@ class CumulativeSumControlChart:
     """Cumulative-sum event flags for a required chronological change series.
     threshold is the non-negative deviation threshold. Scalar output is None
     only before the first observation.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, threshold: float = 1.0) -> None:
-        self._state = _Native(float(threshold))
+    def __init__(
+        self,
+        threshold: float = 1.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(float(threshold), keep_history=keep_history)
 
     def append(self, change: float) -> "CumulativeSumControlChart":
         self._state.append(float(change))

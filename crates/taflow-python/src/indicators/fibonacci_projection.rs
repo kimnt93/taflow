@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns4;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{FibonacciProjection as State, FibonacciProjectionValue};
@@ -7,23 +8,24 @@ use taflow::indicators::{FibonacciProjection as State, FibonacciProjectionValue}
 #[pyclass]
 pub struct FibonacciProjection {
     inner: State,
-    projection_618: Vec<f64>,
-    projection_1000: Vec<f64>,
-    projection_1618: Vec<f64>,
-    projection_2618: Vec<f64>,
+    projection_618: History<f64>,
+    projection_1000: History<f64>,
+    projection_1618: History<f64>,
+    projection_2618: History<f64>,
 }
 
 #[pymethods]
 impl FibonacciProjection {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new()
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            projection_618: Vec::new(),
-            projection_1000: Vec::new(),
-            projection_1618: Vec::new(),
-            projection_2618: Vec::new(),
+            projection_618: History::new(keep_history),
+            projection_1000: History::new(keep_history),
+            projection_1618: History::new(keep_history),
+            projection_2618: History::new(keep_history),
         })
     }
 
@@ -72,10 +74,10 @@ impl FibonacciProjection {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns4<'py> {
         (
-            PyArray1::from_vec(py, self.projection_618.clone()),
-            PyArray1::from_vec(py, self.projection_1000.clone()),
-            PyArray1::from_vec(py, self.projection_1618.clone()),
-            PyArray1::from_vec(py, self.projection_2618.clone()),
+            PyArray1::from_vec(py, self.projection_618.newest().to_vec()),
+            PyArray1::from_vec(py, self.projection_1000.newest().to_vec()),
+            PyArray1::from_vec(py, self.projection_1618.newest().to_vec()),
+            PyArray1::from_vec(py, self.projection_2618.newest().to_vec()),
         )
     }
 

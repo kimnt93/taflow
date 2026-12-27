@@ -24,6 +24,9 @@ class DoubleBollingerBands:
 
     Raises:
         ValueError: If the period or ordered multipliers are invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -31,10 +34,17 @@ class DoubleBollingerBands:
         period: int = 20,
         inner_multiplier: float = 1.0,
         outer_multiplier: float = 2.0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(period, inner_multiplier, outer_multiplier)
+        self._state = _Native(
+            period,
+            inner_multiplier,
+            outer_multiplier,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "DoubleBollingerBands":
         """Append one price and return ``self``."""

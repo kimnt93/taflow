@@ -14,6 +14,8 @@ class AccelerationBands:
     Parameters
     ----------
     Construct with configuration values only; supply input series through ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -24,9 +26,11 @@ class AccelerationBands:
     def __init__(
         self,
         period: int = 20,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Create an empty configured Acceleration Bands state."""
-        self._state = _NativeAccelerationBands(period)
+        self._state = _NativeAccelerationBands(period, keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "AccelerationBands":
         """Append one observation or aligned bar to the native Rust state.

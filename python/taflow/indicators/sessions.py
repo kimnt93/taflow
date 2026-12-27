@@ -10,9 +10,13 @@ from .._series import as_float64_series
 class Sessions:
     """Causal session-scoped extrema.
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `new_session`, `high`, `low`. Warm-up positions are represented by `NaN` in history."""
+    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `new_session`, `high`, `low`. Warm-up positions are represented by `NaN` in history.
 
-    def __init__(self) -> None:
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
 
         Returns
@@ -20,7 +24,7 @@ class Sessions:
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(self, new_session: bool, high: float, low: float) -> "Sessions":
         """Append one observation or aligned bar to the native Rust state.

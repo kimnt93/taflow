@@ -23,12 +23,20 @@ class RollingTreynorRatio:
 
     Raises:
         ValueError: If the inputs are misaligned or the period is zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(int(timeperiod))
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(
         self,

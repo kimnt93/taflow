@@ -4,5 +4,10 @@ from ._unary_state import UnaryStateAdapter
 
 
 class RollingPairState(UnaryStateAdapter):
-    def __init__(self, timeperiod: int = 30) -> None:
-        self._state = self._native_cls(timeperiod)
+    def __init__(
+        self,
+        timeperiod: int = 30,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = self._native_cls(timeperiod, keep_history=keep_history)

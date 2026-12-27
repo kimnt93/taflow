@@ -26,6 +26,8 @@ class BreakOfStructureChangeOfCharacter:
         which must be a swing; there is never an event with a ``swing_length`` above 1.
         Without it, or with ``None``, the class uses ``"bars"`` and gives a
         ``FutureWarning``: ``"swings"`` is the default from taflow 1.0.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Notes
     -----
@@ -40,7 +42,8 @@ class BreakOfStructureChangeOfCharacter:
     """
 
     def __init__(
-        self, swing_length: int = 5, *, structure_from: str | None = None
+        self, swing_length: int = 5, *, structure_from: str | None = None,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty detector; see the class for the parameters."""
         chosen = choose(
@@ -52,7 +55,11 @@ class BreakOfStructureChangeOfCharacter:
             new="swings",
             kept="bars",
         )
-        self._state = _Native(int(swing_length), from_swings=chosen == "swings")
+        self._state = _Native(
+            int(swing_length),
+            from_swings=chosen == "swings",
+            keep_history=keep_history,
+        )
 
     def append(
         self, high: float, low: float, close: float

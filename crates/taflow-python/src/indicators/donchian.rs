@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::stream::Donchian;
@@ -7,21 +8,22 @@ use taflow::stream::Donchian;
 #[pyclass]
 pub struct DonchianOperator {
     inner: Donchian,
-    upper: Vec<f64>,
-    lower: Vec<f64>,
-    middle: Vec<f64>,
+    upper: History<f64>,
+    lower: History<f64>,
+    middle: History<f64>,
 }
 
 #[pymethods]
 impl DonchianOperator {
     #[new]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: Donchian::new(timeperiod)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            upper: Vec::new(),
-            lower: Vec::new(),
-            middle: Vec::new(),
+            upper: History::new(keep_history),
+            lower: History::new(keep_history),
+            middle: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64) -> Option<(f64, f64, f64)> {
@@ -51,17 +53,17 @@ impl DonchianOperator {
             ));
         }
         let inner = &mut self.inner;
-        let upper = &mut self.upper;
-        let lower = &mut self.lower;
-        let middle = &mut self.middle;
+        let upper = &mut self.upper.lend();
+        let lower = &mut self.lower.lend();
+        let middle = &mut self.middle.lend();
         py.detach(|| inner.extend_slices_into(high, low, upper, lower, middle))
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
     }
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.upper.clone()),
-            PyArray1::from_vec(py, self.lower.clone()),
-            PyArray1::from_vec(py, self.middle.clone()),
+            PyArray1::from_vec(py, self.upper.newest().to_vec()),
+            PyArray1::from_vec(py, self.lower.newest().to_vec()),
+            PyArray1::from_vec(py, self.middle.newest().to_vec()),
         )
     }
     #[getter]

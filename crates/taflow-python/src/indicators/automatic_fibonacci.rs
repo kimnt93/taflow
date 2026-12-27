@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns7;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{AutomaticFibonacci as State, AutomaticFibonacciValue};
@@ -7,29 +8,30 @@ use taflow::indicators::{AutomaticFibonacci as State, AutomaticFibonacciValue};
 #[pyclass]
 pub struct AutomaticFibonacci {
     inner: State,
-    level_000: Vec<f64>,
-    level_236: Vec<f64>,
-    level_382: Vec<f64>,
-    level_500: Vec<f64>,
-    level_618: Vec<f64>,
-    level_786: Vec<f64>,
-    level_100: Vec<f64>,
+    level_000: History<f64>,
+    level_236: History<f64>,
+    level_382: History<f64>,
+    level_500: History<f64>,
+    level_618: History<f64>,
+    level_786: History<f64>,
+    level_100: History<f64>,
 }
 
 #[pymethods]
 impl AutomaticFibonacci {
     #[new]
-    fn new() -> PyResult<Self> {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new()
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            level_000: Vec::new(),
-            level_236: Vec::new(),
-            level_382: Vec::new(),
-            level_500: Vec::new(),
-            level_618: Vec::new(),
-            level_786: Vec::new(),
-            level_100: Vec::new(),
+            level_000: History::new(keep_history),
+            level_236: History::new(keep_history),
+            level_382: History::new(keep_history),
+            level_500: History::new(keep_history),
+            level_618: History::new(keep_history),
+            level_786: History::new(keep_history),
+            level_100: History::new(keep_history),
         })
     }
 
@@ -87,13 +89,13 @@ impl AutomaticFibonacci {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns7<'py> {
         (
-            PyArray1::from_vec(py, self.level_000.clone()),
-            PyArray1::from_vec(py, self.level_236.clone()),
-            PyArray1::from_vec(py, self.level_382.clone()),
-            PyArray1::from_vec(py, self.level_500.clone()),
-            PyArray1::from_vec(py, self.level_618.clone()),
-            PyArray1::from_vec(py, self.level_786.clone()),
-            PyArray1::from_vec(py, self.level_100.clone()),
+            PyArray1::from_vec(py, self.level_000.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_236.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_382.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_500.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_618.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_786.newest().to_vec()),
+            PyArray1::from_vec(py, self.level_100.newest().to_vec()),
         )
     }
 

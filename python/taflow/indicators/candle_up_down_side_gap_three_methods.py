@@ -10,9 +10,13 @@ from .._series import as_float64_series
 class CandleUpDownSideGapThreeMethods:
     """Persistent Upside/Downside Gap Three Methods (CDLXSIDEGAP3METHODS).
 
-    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_open`, `high`, `low`, `close`. The history is `int32`, with 0 during the warm-up, where `value` is `None`."""
+    This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_open`, `high`, `low`, `close`. The history is `int32`, with 0 during the warm-up, where `value` is `None`.
 
-    def __init__(self) -> None:
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(self, *, keep_history: int | None = None) -> None:
         """Initialize an empty configured native state.
 
         Returns
@@ -20,7 +24,7 @@ class CandleUpDownSideGapThreeMethods:
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native()
+        self._state = _Native(keep_history=keep_history)
 
     def append(
         self, _open: float, high: float, low: float, close: float

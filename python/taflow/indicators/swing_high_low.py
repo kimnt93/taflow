@@ -26,10 +26,18 @@ class SwingHighLow:
     ``append``, ``extend`` and ``reset`` return ``self``, ``value`` is the latest
     result or ``None``, and ``compute`` returns the history.
     `docs/DEFINITIONS.md` names the source of the definition.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, swing_length: int = 5) -> None:
-        self._state = _Native(int(swing_length))
+    def __init__(
+        self,
+        swing_length: int = 5,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(swing_length), keep_history=keep_history)
 
     def append(self, high: float, low: float) -> "SwingHighLow":
         """Append one high/low bar and return this adapter."""

@@ -8,12 +8,18 @@ from .._series import as_float64_series
 
 
 class ChaikinMoneyFlow:
-    """Chaikin Money Flow over high, low, close, and volume."""
+    """Chaikin Money Flow over high, low, close, and volume.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
 
     def __init__(
-        self, period: int = 20
+        self, period: int = 20,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(period))
+        self._state = _Native(int(period), keep_history=keep_history)
 
     def append(
         self, high: float, low: float, close: float, volume: float

@@ -22,11 +22,18 @@ class FairValueGap:
         which then has no mitigation event. ``None``, the default, keeps every gap
         until the price fills it, so memory and the time of a bar can grow with the
         series.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
     """
 
-    def __init__(self, *, max_zones: int | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        max_zones: int | None = None,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty detector; see the class for ``max_zones``."""
-        self._state = _Native(max_zones)
+        self._state = _Native(max_zones, keep_history=keep_history)
 
     def append(self, _open: float, high: float, low: float, close: float) -> "FairValueGap":
         self._state.append(float(_open), float(high), float(low), float(close))

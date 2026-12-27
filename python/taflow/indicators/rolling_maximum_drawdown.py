@@ -30,6 +30,8 @@ class RollingMaximumDrawdown:
         Required chronological equity samples. Supply the series through ``extend`` after construction.
     timeperiod : int, default 14
         Positive trailing-window length. A value of one emits zero immediately.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Raises
     ------
@@ -37,8 +39,13 @@ class RollingMaximumDrawdown:
         If ``timeperiod`` is zero.
     """
 
-    def __init__(self, timeperiod: int = 14) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, equity: float) -> "RollingMaximumDrawdown":
         """Append one equity sample and return this adapter."""

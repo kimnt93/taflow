@@ -15,10 +15,16 @@ class SmoothedTrendChannel:
     empty for a fresh stream. ``length`` defaults to 10 and must be positive.
     The first ``length - 1`` output pairs are NaN; ``compute`` returns
     ``(lower, upper)`` arrays. This is the TAFlow SSL Channel definition.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, length: int = 10) -> None:
-        self._state = _NativeSmoothedTrendChannel(int(length))
+    def __init__(self, length: int = 10, *, keep_history: int | None = None) -> None:
+        self._state = _NativeSmoothedTrendChannel(
+            int(length),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "SmoothedTrendChannel":
         """Append one high/low/close bar and return this adapter."""

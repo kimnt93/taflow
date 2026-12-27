@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,18 +8,22 @@ use taflow::indicators::MassIndex;
 #[pyclass]
 pub struct MassIndexOperator {
     inner: MassIndex,
-    values: Vec<f64>,
+    values: History<f64>,
 }
 
 #[pymethods]
 impl MassIndexOperator {
     #[new]
-    #[pyo3(signature = (ema_period=9, sum_period=25))]
-    fn new(ema_period: usize, sum_period: usize) -> PyResult<Self> {
+    #[pyo3(signature = (ema_period=9, sum_period=25, *, keep_history=None))]
+    fn new(
+        ema_period: usize,
+        sum_period: usize,
+        keep_history: Option<KeepHistory>,
+    ) -> PyResult<Self> {
         Ok(Self {
             inner: MassIndex::new(ema_period, sum_period)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            values: Vec::new(),
+            values: History::new(keep_history),
         })
     }
 
@@ -47,7 +52,7 @@ impl MassIndexOperator {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.values.clone())
+        PyArray1::from_vec(py, self.values.newest().to_vec())
     }
 
     #[getter]
@@ -58,5 +63,8 @@ impl MassIndexOperator {
     fn reset(&mut self) {
         self.inner.reset();
         self.values.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.values.len()
     }
 }

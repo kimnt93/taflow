@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns3;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{SessionRange as State, SessionRangeValue};
@@ -7,22 +8,22 @@ use taflow::indicators::{SessionRange as State, SessionRangeValue};
 #[pyclass]
 pub struct SessionRange {
     inner: State,
-    asia: Vec<f64>,
-    europe: Vec<f64>,
-    united_states: Vec<f64>,
+    asia: History<f64>,
+    europe: History<f64>,
+    united_states: History<f64>,
 }
 
 #[pymethods]
 impl SessionRange {
     #[new]
-    #[pyo3(signature=(utc_offset_minutes=0))]
-    fn new(utc_offset_minutes: i32) -> PyResult<Self> {
+    #[pyo3(signature = (utc_offset_minutes=0, *, keep_history=None))]
+    fn new(utc_offset_minutes: i32, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(utc_offset_minutes)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            asia: Vec::new(),
-            europe: Vec::new(),
-            united_states: Vec::new(),
+            asia: History::new(keep_history),
+            europe: History::new(keep_history),
+            united_states: History::new(keep_history),
         })
     }
 
@@ -98,9 +99,9 @@ impl SessionRange {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns3<'py> {
         (
-            PyArray1::from_vec(py, self.asia.clone()),
-            PyArray1::from_vec(py, self.europe.clone()),
-            PyArray1::from_vec(py, self.united_states.clone()),
+            PyArray1::from_vec(py, self.asia.newest().to_vec()),
+            PyArray1::from_vec(py, self.europe.newest().to_vec()),
+            PyArray1::from_vec(py, self.united_states.newest().to_vec()),
         )
     }
 

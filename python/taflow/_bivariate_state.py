@@ -10,8 +10,8 @@ from ._series import as_float64_series
 class BivariateState:
     _native_cls = None
 
-    def __init__(self, timeperiod: int = 5) -> None:
-        self._state = self._native_cls(timeperiod)
+    def __init__(self, timeperiod: int = 5, *, keep_history: int | None = None) -> None:
+        self._state = self._native_cls(timeperiod, keep_history=keep_history)
 
     def append(self, input0: float, input1: float) -> "Self":
         self._state.append(float(input0), float(input1))

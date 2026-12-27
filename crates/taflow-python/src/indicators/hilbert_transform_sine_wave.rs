@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{
@@ -9,18 +10,19 @@ use taflow::indicators::{
 #[pyclass]
 pub struct HilbertTransformSineWave {
     inner: NativeHilbertTransformSineWave,
-    sine: Vec<f64>,
-    leadsine: Vec<f64>,
+    sine: History<f64>,
+    leadsine: History<f64>,
 }
 
 #[pymethods]
 impl HilbertTransformSineWave {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: NativeHilbertTransformSineWave::new(),
-            sine: Vec::new(),
-            leadsine: Vec::new(),
+            sine: History::new(keep_history),
+            leadsine: History::new(keep_history),
         }
     }
     fn append(&mut self, input: f64) -> Option<(f64, f64)> {
@@ -43,8 +45,8 @@ impl HilbertTransformSineWave {
     }
     fn compute(&self, py: Python<'_>) -> (Py<PyArray1<f64>>, Py<PyArray1<f64>>) {
         (
-            to_py_array(py, self.sine.clone()),
-            to_py_array(py, self.leadsine.clone()),
+            to_py_array(py, self.sine.newest().to_vec()),
+            to_py_array(py, self.leadsine.newest().to_vec()),
         )
     }
     #[getter]
@@ -57,5 +59,8 @@ impl HilbertTransformSineWave {
         self.inner.reset();
         self.sine.clear();
         self.leadsine.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.sine.len()
     }
 }

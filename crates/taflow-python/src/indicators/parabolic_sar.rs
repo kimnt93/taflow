@@ -1,5 +1,6 @@
 use crate::conversion::to_py_array;
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::{push_option, py_value_error};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
@@ -8,18 +9,18 @@ use pyo3::prelude::*;
 #[pyclass]
 pub struct ParabolicSar {
     inner: taflow::indicators::ParabolicSar,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl ParabolicSar {
     #[new]
-    #[pyo3(signature = (acceleration=0.02, maximum=0.2))]
-    fn new(acceleration: f64, maximum: f64) -> PyResult<Self> {
+    #[pyo3(signature = (acceleration=0.02, maximum=0.2, *, keep_history=None))]
+    fn new(acceleration: f64, maximum: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: taflow::indicators::ParabolicSar::try_new(acceleration, maximum)
                 .map_err(py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
 
@@ -40,7 +41,7 @@ impl ParabolicSar {
         }
         py.detach(|| {
             self.inner
-                .try_extend_slice_into(high, low, &mut self.outputs)
+                .try_extend_slice_into(high, low, &mut self.outputs.lend())
         })
         .map_err(py_value_error)
     }
@@ -51,7 +52,7 @@ impl ParabolicSar {
     }
 
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     fn __len__(&self) -> usize {

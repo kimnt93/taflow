@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -6,17 +7,17 @@ use taflow::indicators::McGinleyDynamic;
 #[pyclass]
 pub struct McGinleyDynamicOperator {
     inner: McGinleyDynamic,
-    values: Vec<f64>,
+    values: History<f64>,
 }
 #[pymethods]
 impl McGinleyDynamicOperator {
     #[new]
-    #[pyo3(signature = (length=10, c=0.6))]
-    fn new(length: usize, c: f64) -> PyResult<Self> {
+    #[pyo3(signature = (length=10, c=0.6, *, keep_history=None))]
+    fn new(length: usize, c: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: McGinleyDynamic::new(length, c)
                 .map_err(|e| PyValueError::new_err(e.to_string()))?,
-            values: Vec::new(),
+            values: History::new(keep_history),
         })
     }
     fn append(&mut self, close: f64) -> Option<f64> {
@@ -34,7 +35,7 @@ impl McGinleyDynamicOperator {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.values.clone())
+        PyArray1::from_vec(py, self.values.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

@@ -15,10 +15,13 @@ class LogReturn:
     ``timeperiod`` defaults to 1 and must be positive. The first
     ``timeperiod`` history positions are ``NaN``. Correctness maps to pandas
     shifted division followed by ``numpy.log``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 1) -> None:
-        self._state = _NativeLogReturn(timeperiod)
+    def __init__(self, timeperiod: int = 1, *, keep_history: int | None = None) -> None:
+        self._state = _NativeLogReturn(timeperiod, keep_history=keep_history)
 
     def append(self, _input: float) -> "LogReturn":
         """Append one observation and return this indicator."""

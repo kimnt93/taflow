@@ -1,19 +1,21 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::stream::PositiveVolumeIndex;
 #[pyclass]
 pub struct PositiveVolumeIndexOperator {
     inner: PositiveVolumeIndex,
-    values: Vec<f64>,
+    values: History<f64>,
 }
 #[pymethods]
 impl PositiveVolumeIndexOperator {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: PositiveVolumeIndex::new(),
-            values: Vec::new(),
+            values: History::new(keep_history),
         }
     }
     fn append(&mut self, close: f64, volume: f64) -> f64 {
@@ -41,7 +43,7 @@ impl PositiveVolumeIndexOperator {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.values.clone())
+        PyArray1::from_vec(py, self.values.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> f64 {

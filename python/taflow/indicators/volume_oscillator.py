@@ -23,12 +23,21 @@ class VolumeOscillator:
 
     Raises:
         ValueError: If the periods do not satisfy ``1 <= fast < slow``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, fast: int = 5, slow: int = 10) -> None:
+    def __init__(
+        self,
+        fast: int = 5,
+        slow: int = 10,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(int(fast), int(slow))
+        self._state = _Native(int(fast), int(slow), keep_history=keep_history)
 
     def append(self, volume: float) -> "VolumeOscillator":
         """Append one volume observation and return this instance."""

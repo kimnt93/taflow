@@ -18,10 +18,23 @@ class ParabolicMovingAverageStop:
     and aligned output. ``compute`` returns ``(stop, trend)`` arrays; ``trend`` is
     ``int32``: 1, -1, and 0 during the warm-up. The lifecycle mutators return ``self``. The independent oracle is
     ``pandas-ta-classic.pmax``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, length: int = 10, multiplier: float = 3.0) -> None:
-        self._state = _NativeParabolicMovingAverageStop(int(length), float(multiplier))
+    def __init__(
+        self,
+        length: int = 10,
+        multiplier: float = 3.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeParabolicMovingAverageStop(
+            int(length),
+            float(multiplier),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "ParabolicMovingAverageStop":
         """Append one high/low/close bar and return this adapter."""

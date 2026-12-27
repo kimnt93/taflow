@@ -15,10 +15,13 @@ class AccumulationDistribution:
     ``((close-low) - (high-close)) / (high-low) * volume``; a non-positive
     range contributes zero. ``extend`` accepts aligned chronological
     high, low, close, and volume series. Construction creates an empty state. There is no warm-up. This maps to TA-Lib ``AD``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeAccumulationDistribution()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeAccumulationDistribution(keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float, volume: float) -> "AccumulationDistribution":
         """Append one high/low/close/volume tuple and return this indicator."""

@@ -19,6 +19,9 @@ class ArnaudLegouxMovingAverage:
     ``None`` during warm-up, and lifecycle mutators return ``self``. The oracle
     is pandas-ta-classic ``alma``; its initialization difference is recorded as
     a documented VARIANT by the verifier.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -26,8 +29,15 @@ class ArnaudLegouxMovingAverage:
         timeperiod: int = 10,
         offset: float = 0.85,
         sigma: float = 6.0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(timeperiod), float(offset), float(sigma))
+        self._state = _Native(
+            int(timeperiod),
+            float(offset),
+            float(sigma),
+            keep_history=keep_history,
+        )
 
     def append(self, _input: float) -> "ArnaudLegouxMovingAverage":
         """Append one observation and return this adapter."""

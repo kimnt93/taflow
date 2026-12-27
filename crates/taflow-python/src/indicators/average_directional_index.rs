@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
@@ -8,17 +9,17 @@ use taflow::indicators::AverageDirectionalIndex as State;
 #[pyclass]
 pub struct AverageDirectionalIndex {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl AverageDirectionalIndex {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod).map_err(|e| PyValueError::new_err(e.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
@@ -43,12 +44,12 @@ impl AverageDirectionalIndex {
         }
         py.detach(|| {
             self.inner
-                .try_extend_slices_into(high, low, close, &mut self.output)
+                .try_extend_slices_into(high, low, close, &mut self.output.lend())
         })
         .map_err(py_value_error)
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<f64> {

@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,15 +9,16 @@ use taflow::indicators::CandleHammer as CandleHammerState;
 /// Inputs are OHLC bars; output is the aligned integer pattern score.
 pub struct CandleHammer {
     inner: CandleHammerState,
-    outputs: Vec<i32>,
+    outputs: History<i32>,
 }
 #[pymethods]
 impl CandleHammer {
     #[new]
-    fn new() -> Self {
+    #[pyo3(signature = (*, keep_history=None))]
+    fn new(keep_history: Option<KeepHistory>) -> Self {
         Self {
             inner: CandleHammerState::new(),
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         }
     }
     fn append(&mut self, open: f64, high: f64, low: f64, close: f64) -> Option<i32> {
@@ -39,7 +41,7 @@ impl CandleHammer {
         if open.len() != high.len() || open.len() != low.len() || open.len() != close.len() {
             return Err(PyValueError::new_err("inputs must have equal lengths"));
         }
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         py.detach(|| {
             self.inner
                 .extend_slices_into(open, high, low, close, outputs)
@@ -48,7 +50,7 @@ impl CandleHammer {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i32>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     #[getter]
     fn value(&self) -> Option<i32> {
@@ -57,5 +59,8 @@ impl CandleHammer {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

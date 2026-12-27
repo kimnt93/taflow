@@ -24,12 +24,21 @@ class Liquidity:
     A pool of two or more swings is kept until the price reaches it, and a level with
     one swing until ``reset``. Their number has no limit, so memory and the time of a
     bar can grow with the series.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
-        self, swing_length: int = 50, range_percent: float = 0.01
+        self, swing_length: int = 50, range_percent: float = 0.01,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(swing_length), float(range_percent))
+        self._state = _Native(
+            int(swing_length),
+            float(range_percent),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float) -> "Liquidity":
         self._state.append(float(high), float(low))

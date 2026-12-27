@@ -16,10 +16,13 @@ class CumulativeCount:
     one-dimensional float NumPy array and ``value`` is ``None`` before the
     first append. ``append``, ``extend``, and ``reset`` mutate and return this
     adapter; the native Rust state performs all counting and warm-up handling.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeCumulativeCount()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeCumulativeCount(keep_history=keep_history)
 
     def append(self, _input: float) -> "CumulativeCount":
         """Append one chronological observation and return this adapter."""

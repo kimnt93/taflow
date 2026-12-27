@@ -12,6 +12,9 @@ class MedianPrice(HlPriceState):
     Construction creates a fresh empty state. Supply aligned chronological high and
     low series through ``extend`` or ``append``. Output has no
     rolling warm-up and maps to TA-Lib ``MEDPRICE``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     _native_cls = _NativeMedianPrice

@@ -13,10 +13,13 @@ class CumulativeProduct:
 
     Supply the chronological numeric ``_input`` series through ``extend``. There is no warm-up. Correctness maps to the
     Polars ``Series.cum_prod`` expression.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self) -> None:
-        self._state = _NativeCumulativeProduct()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = _NativeCumulativeProduct(keep_history=keep_history)
 
     def append(self, _input: float) -> "CumulativeProduct":
         """Append one observation and return this indicator."""

@@ -1,5 +1,6 @@
 use crate::conversion::AlignedArray1;
 use crate::conversion::Columns6;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,18 +9,18 @@ use taflow::indicators::SqueezePro;
 #[pyclass]
 pub struct SqueezeProOperator {
     inner: SqueezePro,
-    squeeze: Vec<f64>,
-    on_wide: Vec<f64>,
-    on_normal: Vec<f64>,
-    on_narrow: Vec<f64>,
-    off: Vec<f64>,
-    no: Vec<f64>,
+    squeeze: History<f64>,
+    on_wide: History<f64>,
+    on_normal: History<f64>,
+    on_narrow: History<f64>,
+    off: History<f64>,
+    no: History<f64>,
 }
 
 #[pymethods]
 impl SqueezeProOperator {
     #[new]
-    #[pyo3(signature = (bb_length=20, bb_std=2.0, kc_length=20, kc_scalar_wide=2.0, kc_scalar_normal=1.5, kc_scalar_narrow=1.0, mom_length=12, mom_smooth=6))]
+    #[pyo3(signature = (bb_length=20, bb_std=2.0, kc_length=20, kc_scalar_wide=2.0, kc_scalar_normal=1.5, kc_scalar_narrow=1.0, mom_length=12, mom_smooth=6, *, keep_history=None))]
     #[allow(clippy::too_many_arguments, reason = "the argument list is public API")]
     fn new(
         bb_length: usize,
@@ -30,6 +31,7 @@ impl SqueezeProOperator {
         kc_scalar_narrow: f64,
         mom_length: usize,
         mom_smooth: usize,
+        keep_history: Option<KeepHistory>,
     ) -> PyResult<Self> {
         Ok(Self {
             inner: SqueezePro::new(
@@ -43,12 +45,12 @@ impl SqueezeProOperator {
                 mom_smooth,
             )
             .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            squeeze: Vec::new(),
-            on_wide: Vec::new(),
-            on_normal: Vec::new(),
-            on_narrow: Vec::new(),
-            off: Vec::new(),
-            no: Vec::new(),
+            squeeze: History::new(keep_history),
+            on_wide: History::new(keep_history),
+            on_normal: History::new(keep_history),
+            on_narrow: History::new(keep_history),
+            off: History::new(keep_history),
+            no: History::new(keep_history),
         })
     }
 
@@ -91,12 +93,12 @@ impl SqueezeProOperator {
 
     fn compute<'py>(&self, py: Python<'py>) -> Columns6<'py> {
         (
-            PyArray1::from_vec(py, self.squeeze.clone()),
-            PyArray1::from_vec(py, self.on_wide.clone()),
-            PyArray1::from_vec(py, self.on_normal.clone()),
-            PyArray1::from_vec(py, self.on_narrow.clone()),
-            PyArray1::from_vec(py, self.off.clone()),
-            PyArray1::from_vec(py, self.no.clone()),
+            PyArray1::from_vec(py, self.squeeze.newest().to_vec()),
+            PyArray1::from_vec(py, self.on_wide.newest().to_vec()),
+            PyArray1::from_vec(py, self.on_normal.newest().to_vec()),
+            PyArray1::from_vec(py, self.on_narrow.newest().to_vec()),
+            PyArray1::from_vec(py, self.off.newest().to_vec()),
+            PyArray1::from_vec(py, self.no.newest().to_vec()),
         )
     }
 
@@ -122,5 +124,8 @@ impl SqueezeProOperator {
         self.on_narrow.clear();
         self.off.clear();
         self.no.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.squeeze.len()
     }
 }

@@ -23,16 +23,21 @@ class Hurst:
 
     Raises:
         ValueError: If the native configuration is invalid.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         timeperiod: int = 20,
         chunks: int = 4,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(timeperiod, chunks)
+        self._state = _Native(timeperiod, chunks, keep_history=keep_history)
 
     def append(self, _input: float) -> "Hurst":
         """Append one price observation and return this estimator."""

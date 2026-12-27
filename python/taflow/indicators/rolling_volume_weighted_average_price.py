@@ -19,10 +19,18 @@ class RollingVolumeWeightedAveragePrice:
     is the latest scalar or ``None`` during warm-up, and lifecycle mutators
     return ``self``. The oracle is pandas rolling
     ``sum(typical_price * volume) / sum(volume)``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, timeperiod: int = 20) -> None:
-        self._state = _Native(int(timeperiod))
+    def __init__(
+        self,
+        timeperiod: int = 20,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(
         self, high: float, low: float, close: float, volume: float

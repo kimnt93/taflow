@@ -1,4 +1,7 @@
+use std::iter::repeat_n;
+
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::{ndarray::Array2, PyArray2};
 use pyo3::prelude::*;
 use taflow::indicators::DayOfWeekReturnProfile as State;
@@ -8,18 +11,18 @@ const WEEKDAYS: usize = 7;
 #[pyclass]
 pub struct DayOfWeekReturnProfile {
     inner: State,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl DayOfWeekReturnProfile {
     #[new]
-    #[pyo3(signature=(utc_offset_minutes=0))]
-    fn new(utc_offset_minutes: i32) -> PyResult<Self> {
+    #[pyo3(signature = (utc_offset_minutes=0, *, keep_history=None))]
+    fn new(utc_offset_minutes: i32, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(utc_offset_minutes)
                 .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::with_rows(keep_history, WEEKDAYS),
         })
     }
 
@@ -37,8 +40,8 @@ impl DayOfWeekReturnProfile {
             .append(open, high, low, close, volume, timestamp)
             .map(|value| value.bins.to_vec());
         match &row {
-            Some(values) => self.output.extend_from_slice(values),
-            None => self.output.resize(self.output.len() + WEEKDAYS, f64::NAN),
+            Some(values) => self.output.push_row(values.iter().copied()),
+            None => self.output.push_row(repeat_n(f64::NAN, WEEKDAYS)),
         }
         row
     }
@@ -93,8 +96,8 @@ impl DayOfWeekReturnProfile {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray2<f64>> {
-        let rows = self.output.len() / WEEKDAYS;
-        let array = Array2::from_shape_vec((rows, WEEKDAYS), self.output.clone())
+        let newest = self.output.newest();
+        let array = Array2::from_shape_vec((newest.len() / WEEKDAYS, WEEKDAYS), newest.to_vec())
             .expect("profile history has seven weekday columns");
         PyArray2::from_owned_array(py, array)
     }

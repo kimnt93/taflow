@@ -26,6 +26,8 @@ class ExponentiallyWeightedCorrelation:
     def __init__(
         self,
         timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -33,13 +35,15 @@ class ExponentiallyWeightedCorrelation:
         ----------
         timeperiod : object
             Trailing window length in bars.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _Native(int(timeperiod))
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, left: float, right: float) -> "ExponentiallyWeightedCorrelation":
         """Append one observation or aligned bar to the native Rust state.

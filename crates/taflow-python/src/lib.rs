@@ -3,6 +3,7 @@
 use pyo3::prelude::*;
 
 mod conversion;
+mod history;
 mod indicators;
 mod metrics;
 mod state_api;

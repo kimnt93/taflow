@@ -26,15 +26,20 @@ class DemandIndex:
     Raises:
         ValueError: If the four series have different lengths or the period is
             zero.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         timeperiod: int = 10,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(int(timeperiod))
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(
         self,

@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,16 +8,17 @@ use taflow::indicators::AwesomeOscillator as State;
 #[pyclass]
 pub struct AwesomeOscillator {
     inner: State,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl AwesomeOscillator {
     #[new]
-    fn new(fast: usize, slow: usize) -> PyResult<Self> {
+    #[pyo3(signature = (fast, slow, *, keep_history=None))]
+    fn new(fast: usize, slow: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(fast, slow).map_err(|e| PyValueError::new_err(e.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64) -> Option<f64> {
@@ -42,7 +44,7 @@ impl AwesomeOscillator {
         Ok(())
     }
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
     fn __len__(&self) -> usize {
         self.outputs.len()

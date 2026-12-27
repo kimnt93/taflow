@@ -19,12 +19,21 @@ class DecyclerOscillator:
 
     Raises:
         ValueError: If periods are zero or ``fast >= slow``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
-    def __init__(self, fast: int = 10, slow: int = 20) -> None:
+    def __init__(
+        self,
+        fast: int = 10,
+        slow: int = 20,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = _Native(fast, slow)
+        self._state = _Native(fast, slow, keep_history=keep_history)
 
     def append(self, value: float) -> "DecyclerOscillator":
         """Append one signal value and return this adapter."""

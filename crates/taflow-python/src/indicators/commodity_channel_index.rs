@@ -1,6 +1,7 @@
 //! Python lifecycle for the Commodity Channel Index (CCI).
 
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -12,19 +13,19 @@ use crate::conversion::to_py_array;
 #[pyclass]
 pub struct CommodityChannelIndex {
     inner: NativeCommodityChannelIndex,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
     timeperiod: usize,
 }
 
 #[pymethods]
 impl CommodityChannelIndex {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: NativeCommodityChannelIndex::new(timeperiod)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
             timeperiod,
         })
     }
@@ -45,7 +46,7 @@ impl CommodityChannelIndex {
         let high = high.as_slice()?;
         let low = low.as_slice()?;
         let close = close.as_slice()?;
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         let inner = &mut self.inner;
         py.detach(|| {
             let values = inner.extend_slice(high, low, close)?;
@@ -57,7 +58,7 @@ impl CommodityChannelIndex {
     }
 
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     #[getter]

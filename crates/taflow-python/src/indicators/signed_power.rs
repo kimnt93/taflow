@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use crate::state_api::py_value_error;
 use numpy::PyArray1;
 use pyo3::prelude::*;
@@ -8,16 +9,17 @@ use taflow::indicators::SignedPower;
 #[pyclass]
 pub struct SignedPowerOperator {
     inner: SignedPower,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
 }
 
 #[pymethods]
 impl SignedPowerOperator {
     #[new]
-    fn new(exponent: f64) -> PyResult<Self> {
+    #[pyo3(signature = (exponent, *, keep_history=None))]
+    fn new(exponent: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: SignedPower::try_new(exponent).map_err(py_value_error)?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
         })
     }
 
@@ -38,7 +40,7 @@ impl SignedPowerOperator {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.outputs.clone())
+        PyArray1::from_vec(py, self.outputs.newest().to_vec())
     }
 
     #[getter]
@@ -49,5 +51,8 @@ impl SignedPowerOperator {
     fn reset(&mut self) {
         self.inner.reset();
         self.outputs.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.outputs.len()
     }
 }

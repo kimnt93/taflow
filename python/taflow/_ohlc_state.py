@@ -14,6 +14,8 @@ class OhlcStateAdapter:
     ----------
     Configuration values are accepted by the constructor; series are supplied
     to ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -27,12 +29,14 @@ class OhlcStateAdapter:
     def __init__(
         self,
         timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         """Create an empty configured native state."""
         if self._period_required:
-            self._state = self._native_cls(timeperiod)
+            self._state = self._native_cls(timeperiod, keep_history=keep_history)
         else:
-            self._state = self._native_cls()
+            self._state = self._native_cls(keep_history=keep_history)
 
     def append(self, high: float, low: float, close: float) -> "Self":
         """Append one chronological observation to the native Rust state.

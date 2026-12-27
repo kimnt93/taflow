@@ -12,20 +12,27 @@ class RollingAlpha:
 
     This public class owns a persistent native Rust state; Python performs container conversion only. `append`, `extend`, and `reset` are fluent, `value` exposes the latest result, and `compute` returns aligned history. Required input histories: `_input`, `benchmark`. Warm-up positions are represented by `NaN` in history."""
 
-    def __init__(self, timeperiod: int = 20) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 20,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
 
         Parameters
         ----------
         timeperiod : object
             Trailing window length in bars.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = RollingAlphaOperator(timeperiod)
+        self._state = RollingAlphaOperator(timeperiod, keep_history=keep_history)
 
     def append(self, _input: float, benchmark: float) -> "RollingAlpha":
         """Append one observation or aligned bar to the native Rust state.

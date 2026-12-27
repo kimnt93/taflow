@@ -11,8 +11,8 @@ from ._series import as_float64_series
 class ConditionValueAdapter:
     _native_cls = None
 
-    def __init__(self) -> None:
-        self._state = self._native_cls()
+    def __init__(self, *, keep_history: int | None = None) -> None:
+        self._state = self._native_cls(keep_history=keep_history)
 
     def append(self, condition: bool, _input: float) -> "ConditionValueAdapter":
         self._state.append(bool(condition), float(_input))

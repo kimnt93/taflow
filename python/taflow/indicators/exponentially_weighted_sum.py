@@ -18,13 +18,18 @@ class ExponentiallyWeightedSum:
     ``sum_t = x_t + (1 - alpha) * sum_(t-1)``. ``compute`` returns one aligned
     float array, ``value`` is the latest scalar, and lifecycle mutators return
     ``self``. The independent oracle is pandas ``ExponentialMovingWindow.sum``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
         self,
         timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(timeperiod))
+        self._state = _Native(int(timeperiod), keep_history=keep_history)
 
     def append(self, _input: float) -> "ExponentiallyWeightedSum":
         """Append one observation and return this adapter."""

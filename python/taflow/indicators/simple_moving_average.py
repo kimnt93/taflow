@@ -7,10 +7,19 @@ from .._series import as_float64_series
 
 
 class SimpleMovingAverage:
-    """Compute SMA from required ``values`` using the Rust rolling state."""
+    """Compute SMA from required ``values`` using the Rust rolling state.
 
-    def __init__(self, timeperiod: int = 30) -> None:
-        self._state = _NativeSimpleMovingAverage(timeperiod)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 30,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeSimpleMovingAverage(timeperiod, keep_history=keep_history)
 
     def append(self, value: float) -> "SimpleMovingAverage":
         self._state.append(float(value))

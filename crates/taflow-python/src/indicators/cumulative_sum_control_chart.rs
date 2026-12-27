@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,18 +8,18 @@ use taflow::indicators::CumulativeSumControlChart;
 #[pyclass]
 pub struct CumulativeSumControlChartOperator {
     inner: CumulativeSumControlChart,
-    output: Vec<f64>,
+    output: History<f64>,
 }
 
 #[pymethods]
 impl CumulativeSumControlChartOperator {
     #[new]
-    #[pyo3(signature = (threshold=1.0))]
-    fn new(threshold: f64) -> PyResult<Self> {
+    #[pyo3(signature = (threshold=1.0, *, keep_history=None))]
+    fn new(threshold: f64, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: CumulativeSumControlChart::new(threshold)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            output: Vec::new(),
+            output: History::new(keep_history),
         })
     }
 
@@ -39,7 +40,7 @@ impl CumulativeSumControlChartOperator {
     }
 
     fn compute<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
-        PyArray1::from_vec(py, self.output.clone())
+        PyArray1::from_vec(py, self.output.newest().to_vec())
     }
 
     #[getter]
@@ -50,5 +51,8 @@ impl CumulativeSumControlChartOperator {
     fn reset(&mut self) {
         self.inner.reset();
         self.output.clear();
+    }
+    fn __len__(&self) -> usize {
+        self.output.len()
     }
 }

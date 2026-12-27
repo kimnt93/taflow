@@ -1,6 +1,7 @@
 //! Python lifecycle for the Money Flow Index (MFI).
 
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -11,19 +12,19 @@ use crate::conversion::to_py_array;
 #[pyclass]
 pub struct MoneyFlowIndex {
     inner: NativeMoneyFlowIndex,
-    outputs: Vec<f64>,
+    outputs: History<f64>,
     timeperiod: usize,
 }
 
 #[pymethods]
 impl MoneyFlowIndex {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: NativeMoneyFlowIndex::new(timeperiod)
                 .map_err(|error| PyValueError::new_err(error.to_string()))?,
-            outputs: Vec::new(),
+            outputs: History::new(keep_history),
             timeperiod,
         })
     }
@@ -46,7 +47,7 @@ impl MoneyFlowIndex {
         let low = low.as_slice()?;
         let close = close.as_slice()?;
         let volume = volume.as_slice()?;
-        let outputs = &mut self.outputs;
+        let outputs = &mut self.outputs.lend();
         py.detach(|| {
             self.inner
                 .extend_slices_into(high, low, close, volume, outputs)
@@ -56,7 +57,7 @@ impl MoneyFlowIndex {
     }
 
     fn compute(&self, py: Python<'_>) -> Py<PyArray1<f64>> {
-        to_py_array(py, self.outputs.clone())
+        to_py_array(py, self.outputs.newest().to_vec())
     }
 
     #[getter]

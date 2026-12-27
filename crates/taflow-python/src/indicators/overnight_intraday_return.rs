@@ -1,23 +1,24 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::prelude::*;
 use taflow::indicators::{OvernightIntradayReturn as State, OvernightIntradayReturnValue};
 #[pyclass]
 pub struct OvernightIntradayReturn {
     inner: State,
-    overnight: Vec<f64>,
-    intraday: Vec<f64>,
+    overnight: History<f64>,
+    intraday: History<f64>,
 }
 #[pymethods]
 impl OvernightIntradayReturn {
     #[new]
-    #[pyo3(signature=(utc_offset_minutes=0))]
-    fn new(utc_offset_minutes: i32) -> PyResult<Self> {
+    #[pyo3(signature = (utc_offset_minutes=0, *, keep_history=None))]
+    fn new(utc_offset_minutes: i32, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(utc_offset_minutes)
                 .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?,
-            overnight: Vec::new(),
-            intraday: Vec::new(),
+            overnight: History::new(keep_history),
+            intraday: History::new(keep_history),
         })
     }
     fn append(&mut self, o: f64, h: f64, l: f64, c: f64, v: f64, t: i64) -> Option<(f64, f64)> {
@@ -69,8 +70,8 @@ impl OvernightIntradayReturn {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.overnight.clone()),
-            PyArray1::from_vec(py, self.intraday.clone()),
+            PyArray1::from_vec(py, self.overnight.newest().to_vec()),
+            PyArray1::from_vec(py, self.intraday.newest().to_vec()),
         )
     }
     #[getter]

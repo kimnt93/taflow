@@ -7,10 +7,24 @@ from .._series import as_float64_series
 
 
 class RollingVariance:
-    """Compute population variance from required ``values``; ``nbdev`` is accepted for API parity."""
+    """Compute population variance from required ``values``; ``nbdev`` is accepted for API parity.
 
-    def __init__(self, timeperiod: int = 14, nbdev: float = 1.0) -> None:
-        self._state = _NativeRollingVariance(timeperiod, nbdev)
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
+
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        nbdev: float = 1.0,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
+        self._state = _NativeRollingVariance(
+            timeperiod,
+            nbdev,
+            keep_history=keep_history,
+        )
 
     def append(self, value: float) -> "RollingVariance":
         self._state.append(float(value))

@@ -30,6 +30,7 @@ class CommodityChannelIndex:
         high_column: str = 'high',
         low_column: str = 'low',
         close_column: str = 'close',
+        keep_history: int | None = None,
     ) -> None:
         """Initialize an empty configured native state.
 
@@ -43,13 +44,18 @@ class CommodityChannelIndex:
             Input parameter or configuration value for this operation.
         close_column : object
             Input parameter or configuration value for this operation.
+        keep_history : int, optional
+            Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
         Returns
         -------
         None
             The constructor initializes the adapter and returns no value.
         """
-        self._state = _NativeCommodityChannelIndex(timeperiod)
+        self._state = _NativeCommodityChannelIndex(
+            timeperiod,
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float, close: float) -> "CommodityChannelIndex":
         """Append one observation or aligned bar to the native Rust state.

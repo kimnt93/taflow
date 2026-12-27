@@ -1,4 +1,5 @@
 use crate::conversion::AlignedArray1;
+use crate::history::{History, KeepHistory};
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -7,19 +8,19 @@ use taflow::indicators::Aroon as State;
 #[pyclass]
 pub struct Aroon {
     inner: State,
-    downs: Vec<f64>,
-    ups: Vec<f64>,
+    downs: History<f64>,
+    ups: History<f64>,
 }
 
 #[pymethods]
 impl Aroon {
     #[new]
-    #[pyo3(signature = (timeperiod=14))]
-    fn new(timeperiod: usize) -> PyResult<Self> {
+    #[pyo3(signature = (timeperiod=14, *, keep_history=None))]
+    fn new(timeperiod: usize, keep_history: Option<KeepHistory>) -> PyResult<Self> {
         Ok(Self {
             inner: State::new(timeperiod).map_err(|e| PyValueError::new_err(e.to_string()))?,
-            downs: Vec::new(),
-            ups: Vec::new(),
+            downs: History::new(keep_history),
+            ups: History::new(keep_history),
         })
     }
     fn append(&mut self, high: f64, low: f64) -> Option<(f64, f64)> {
@@ -38,7 +39,7 @@ impl Aroon {
         let (high, low) = (high.as_slice()?, low.as_slice()?);
         py.detach(|| {
             self.inner
-                .extend_slices_into(high, low, &mut self.downs, &mut self.ups)
+                .extend_slices_into(high, low, &mut self.downs.lend(), &mut self.ups.lend())
         })
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }
@@ -47,8 +48,8 @@ impl Aroon {
         py: Python<'py>,
     ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         (
-            PyArray1::from_vec(py, self.downs.clone()),
-            PyArray1::from_vec(py, self.ups.clone()),
+            PyArray1::from_vec(py, self.downs.newest().to_vec()),
+            PyArray1::from_vec(py, self.ups.newest().to_vec()),
         )
     }
     fn __len__(&self) -> usize {

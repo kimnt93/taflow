@@ -8,12 +8,22 @@ from .._series import as_float64_series
 
 
 class MassIndex:
-    """Mass Index from EMA-smoothed high-low ranges."""
+    """Mass Index from EMA-smoothed high-low ranges.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
+    """
 
     def __init__(
-        self, ema_period: int = 9, sum_period: int = 25
+        self, ema_period: int = 9, sum_period: int = 25,
+        *,
+        keep_history: int | None = None,
     ) -> None:
-        self._state = _Native(int(ema_period), int(sum_period))
+        self._state = _Native(
+            int(ema_period),
+            int(sum_period),
+            keep_history=keep_history,
+        )
 
     def append(self, high: float, low: float) -> "MassIndex":
         self._state.append(float(high), float(low))

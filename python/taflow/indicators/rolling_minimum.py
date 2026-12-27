@@ -11,6 +11,8 @@ class RollingMinimum(UnaryStateAdapter):
     Parameters
     ----------
     Construct with configuration values only; supply input series through ``extend``.
+    keep_history : int, optional
+        Newest outputs to keep for ``compute``, at least 1. Without it all are kept.
 
     Returns
     -------
@@ -20,10 +22,15 @@ class RollingMinimum(UnaryStateAdapter):
 
     _native_cls = RollingMinimum
 
-    def __init__(self, timeperiod: int = 14) -> None:
+    def __init__(
+        self,
+        timeperiod: int = 14,
+        *,
+        keep_history: int | None = None,
+    ) -> None:
         """Initialize an empty configured native state.
         """
-        self._state = self._native_cls(timeperiod)
+        self._state = self._native_cls(timeperiod, keep_history=keep_history)
 
     def append(self, _input: float) -> "RollingMinimum":
         """Append one observation and return this indicator."""

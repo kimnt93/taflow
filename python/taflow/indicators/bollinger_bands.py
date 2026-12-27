@@ -18,6 +18,9 @@ class BollingerBands:
     output order is ``(upper, middle, lower)``, all three NaN until both the
     average and the deviation have a result. Lifecycle mutators return
     ``self``.
+
+    ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
+    all are kept.
     """
 
     def __init__(
@@ -26,12 +29,15 @@ class BollingerBands:
         deviations_up: float = 2.0,
         deviations_down: float = 2.0,
         moving_average_type: int = 0,
+        *,
+        keep_history: int | None = None,
     ) -> None:
         self._state = _NativeBollingerBands(
             int(period),
             float(deviations_up),
             float(deviations_down),
             int(moving_average_type),
+            keep_history=keep_history,
         )
 
     def append(self, value: float) -> "BollingerBands":
