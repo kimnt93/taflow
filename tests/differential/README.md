@@ -15,6 +15,7 @@ uv run pytest -q tests/differential
 | `test_completeness.py` | No class of the package is missing here. |
 | `test_references.py` | Each reference in the registry is an external library or a formula written in this repository, and says which. |
 | `test_faults.py` | The checks notice planted faults, also a second fault of a class with a known one. |
+| `test_nightly.py` | The [run of each night](#every-night) has new seeds and says how to replay one. |
 
 `ActiveZoneList` has no series and `from_weights_and_covariance` takes one
 matrix, so rule R1 says nothing about them. They have a test of their own.
@@ -85,11 +86,43 @@ pin is not compared. Every
 difference that is left deserves a look: find the cause, and make a small series
 that shows it with the fixed seed before you add its line.
 
-Only a tolerance explains these reports, so they have no line:
+### Where the check is wider
 
-- against TA-Lib on the `long` series: `AbsolutePriceOscillator`,
-  `AccumulationDistributionOscillator` and `StochasticOscillator`;
-- `Alpha.from_equity` on the `spike` series.
+With another seed, and only then, four classes get a bound beside the tolerance. The
+result of each is a small difference of large numbers or an average close to zero, so
+the tolerance relative to it is narrower than the rounding of what it is made of.
+`rounding` in `talib_paths.py` and in `metric_paths.py` works the bound out for each bar
+from the numbers in it:
 
-Each result is the small difference of large numbers, so the tolerance relative
-to it is narrower than the rounding of what it is made of.
+| Class | Bound |
+|---|---|
+| `AbsolutePriceOscillator` | one rounding of the largest price for each bar so far |
+| `AccumulationDistributionOscillator` | one rounding of the largest A/D value for each bar so far |
+| `StochasticOscillator` | one rounding of 100 for each bar so far |
+| `Alpha.from_equity` | one rounding of both means for each return, times the slope of the year |
+
+The weighted and the triangular average keep a running sum of a running sum. For them
+the number of roundings is the square of the bars.
+
+A still window decides more: there an adaptive average (types 6 and 7) divides what
+rounding left by itself. So the second line of `StochasticOscillator` is then compared
+with the TA-Lib average of the first line of TAFlow. The first line itself is compared
+with TA-Lib as always.
+
+`test_faults.py` plants faults with another seed too: the wider checks notice them, and
+the fixed seed has no bound.
+
+## Every night
+
+`.github/workflows/nightly.yml` runs the suite with 12 new seeds. They come from the
+number of the workflow run, so a run that is repeated has the same ones. The summary and
+the log of a failure have the seed, the commit and these commands:
+
+```bash
+git fetch origin <commit>
+git switch --detach <commit>
+TAFLOW_DIFFERENTIAL_SEED=<seed> uv run pytest -q tests/differential
+```
+
+You can also start the workflow by hand with one seed. A red night is a new difference:
+treat it as above.

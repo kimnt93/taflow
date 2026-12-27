@@ -1,0 +1,59 @@
+# Runs the differential tests with new random series every night. A failure names its
+# seed: tests/differential/README.md says how to replay it. The run sends nothing.
+name: Nightly
+
+on:
+  schedule:
+    # In UTC. GitHub starts runs late, or not at all, when an hour begins.
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Replay this seed alone. Without it the run has new ones.
+        type: string
+        required: false
+  # Once before a change of this file or of the tests is merged.
+  pull_request:
+    paths:
+      - .github/workflows/nightly.yml
+      - tests/differential/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: "1.98.1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  differential:
+    name: Differential tests with new seeds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.17"
+          enable-cache: false
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Build the wheel once and install it
+        run: |
+          uv sync --locked --no-install-project --python 3.13
+          uv run --no-sync maturin build --release --locked --out dist
+          uv pip install --no-deps dist/taflow-*-cp310-abi3-*.whl
+      - name: Test with every seed
+        run: .venv/bin/python tests/differential/nightly.py --seed "$SEED"
+        env:
+          SEED: ${{ inputs.seed }}

@@ -8,7 +8,7 @@ is one check of a subject on one series with one choice of parameters.
 from __future__ import annotations
 
 import hashlib
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -197,7 +197,15 @@ def metric_outcomes(name: str) -> Outcomes:
             found = metric_paths.run(make, method, inputs)
             if twin and data not in UNEQUAL:
                 found["equity"] = metric_paths.compare_equity(
-                    make, inputs, returns[data]
+                    make,
+                    inputs,
+                    returns[data],
+                    partial(
+                        metric_paths.rounding,
+                        class_name,
+                        parameters,
+                        returns[data],
+                    ),
                 )
             for check, difference in found.items():
                 outcomes[Case(check, data, choice)] = difference
