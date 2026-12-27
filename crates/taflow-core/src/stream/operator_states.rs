@@ -4,6 +4,7 @@ use super::{
     SchaffTrendCycle, SchaffTrendCycleValue, SimpleMovingAverage, StreamingIndicator, Window,
 };
 use crate::error::{TaError, TaResult};
+use crate::indicators::equal_values::all_equal;
 
 pub(crate) fn validate_period(timeperiod: usize) -> TaResult<()> {
     if timeperiod == 0 {
@@ -68,6 +69,11 @@ impl RollingPairMoments {
             var_y: f64::NAN,
             value: None,
         })
+    }
+
+    /// Whether all `y` of the window are equal.
+    pub(crate) fn y_is_still(&self) -> bool {
+        all_equal(self.values.iter().map(|pair| pair.1))
     }
 
     pub(crate) fn append(&mut self, x: f64, y: f64) -> Option<f64> {

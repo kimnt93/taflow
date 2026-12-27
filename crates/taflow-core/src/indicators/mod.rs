@@ -860,6 +860,9 @@ mod donchian_test;
 mod equal_highs_lows;
 #[cfg(test)]
 mod equal_highs_lows_test;
+pub(crate) mod equal_values;
+#[cfg(test)]
+mod equal_values_test;
 mod equity_basis;
 mod fair_value_gap;
 #[cfg(test)]
