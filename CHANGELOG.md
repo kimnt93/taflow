@@ -37,7 +37,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versions follow semanti
   - Linux with musl 1.2 or later, on x86-64;
   - macOS 11 or later on Apple silicon, and macOS 10.12 or later on Intel;
   - Windows on x86-64.
-- The wheels, the source package and both crates are files of the [release on GitHub](https://github.com/kimnt93/taflow/releases). Install a wheel by its address: [the Python guide](docs/PYTHON.md#install) has the command for each system ([#33](https://github.com/kimnt93/taflow/issues/33)).
+- The wheels, the source package and both crates are files of the [release on GitHub](https://github.com/kimnt93/taflow/releases). [Install and upgrade](INSTALL.md) has the commands for uv, pip and Cargo ([#33](https://github.com/kimnt93/taflow/issues/33)).
+- Each release has `taflow.txt`, with the address of the wheel for each system, and `taflow-musl.txt` for Alpine and other Linux systems with musl. One command with `pip install -r` or `uv pip install -r` installs the newest release and later upgrades it ([#41](https://github.com/kimnt93/taflow/issues/41)).
+- [A skill for coding agents](skills/taflow/SKILL.md) tells an agent how to use taflow in your project. [The instructions](INSTALL.md#instructions-for-a-coding-agent) let an agent install and upgrade the package and the skill together ([#41](https://github.com/kimnt93/taflow/issues/41)).
 - Type checkers read the annotations of the Python package: it carries `py.typed` ([#31](https://github.com/kimnt93/taflow/issues/31)).
 - The wheel, the source package and the two crates carry the licence and the README ([#31](https://github.com/kimnt93/taflow/issues/31)).
 
