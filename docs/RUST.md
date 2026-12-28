@@ -7,19 +7,15 @@ second calculation path.
 
 ## Add the crates
 
-Until the crates are published, use the repository or a local checkout:
+[Install taflow](../INSTALL.md#rust) has the command that writes the crates into `Cargo.toml`,
+and a program that checks them. The crates need Rust 1.87 or newer. To use a checkout beside
+your project instead, name its folders:
 
 ```toml
 [dependencies]
-taflow = { git = "https://github.com/kimnt93/taflow" }
-taflow-metrics = { git = "https://github.com/kimnt93/taflow" }
-
-# Local development alternative:
-# taflow = { path = "crates/taflow-core" }
-# taflow-metrics = { path = "crates/taflow-metrics" }
+taflow = { path = "../taflow/crates/taflow-core" }
+taflow-metrics = { path = "../taflow/crates/taflow-metrics" }
 ```
-
-The crates need Rust 1.87 or newer.
 
 Constructors with parameters validate them and return `TaResult<Self>` or
 `MetricResult<Self>`.
