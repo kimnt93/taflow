@@ -211,6 +211,9 @@ FORMS = {
     "pandas index": Form(LIBRARY, lambda c, u: pd.DatetimeIndex(m8(c, u)), list),
     "pandas frame": Form(LIBRARY, lambda c, u: pd.DataFrame({"time": m8(c, u)})),
     "pandas zone": Form(LIBRARY, lambda c, u: in_zone(pd.Series(m8(c, u))), list),
+    "pandas sparse": Form(
+        LIBRARY, lambda c, u: pd.Series(pd.arrays.SparseArray(m8(c, u)))
+    ),
     "pandas UTC": Form(
         LIBRARY, lambda c, u: pd.Series(m8(c, u)).dt.tz_localize("UTC"), list
     ),

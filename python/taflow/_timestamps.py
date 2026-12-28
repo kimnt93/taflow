@@ -141,7 +141,7 @@ def _with_unit(values: Any) -> Any:
     dtype = getattr(values, "dtype", None)
     if hasattr(dtype, "pyarrow_dtype"):
         values = getattr(values, "array", values).__arrow_array__()
-    elif getattr(dtype, "kind", None) == "M" and not isinstance(dtype, np.dtype):
+    elif getattr(dtype, "kind", None) == "M" and hasattr(dtype, "unit"):
         return values.to_numpy(dtype=f"M8[{dtype.unit}]")  # pandas, in a time zone.
     if type(values).__module__.startswith("pyarrow"):
         return _from_arrow(values)
