@@ -30,12 +30,8 @@ SimpleMovingAverage(timeperiod=10).extend(pa.array(close)).compute()          # 
 All five produce the identical `float64` NumPy array. Conversion happens once
 per call — after that every bar is processed in Rust.
 
-Polars and Arrow support come from optional extras:
-
-```bash
-# pyarrow + polars
-pip install "taflow[adapters] @ git+https://github.com/kimnt93/taflow"
-```
+Polars and Arrow input needs `polars` and `pyarrow`. The extra `adapters` names both.
+[Install taflow](../INSTALL.md#with-polars-and-arrow) has the command.
 
 ### Dataframes
 

@@ -5,7 +5,7 @@ crates.io can follow at any later time, also months later, from the same files.
 
 | Step | Started by | Workflow | Destination | What it gets |
 |---|---|---|---|---|
-| [Release](#make-a-release) | a tag `v<version>` | [`release.yml`](../.github/workflows/release.yml) | GitHub Releases | six wheels, the source package, both crates and the section of the changelog |
+| [Release](#make-a-release) | a tag `v<version>` | [`release.yml`](../.github/workflows/release.yml) | GitHub Releases | six wheels, `taflow.txt` and `taflow-musl.txt`, the source package, both crates and the section of the changelog |
 | [Registry](#publish-to-a-registry) | you, by hand | [`publish.yml`](../.github/workflows/publish.yml) | PyPI, project `taflow` | the wheels and the source package of the release |
 | | | | crates.io, crates `taflow` and `taflow-metrics` | the source of each crate |
 
@@ -58,13 +58,15 @@ delete such a release, its tag name cannot be used again.
 
 3. In `CHANGELOG.md` put `## [<version>] - <date>` below `## [Unreleased]`, so that
    nothing is left under Unreleased. The section becomes the text of the release.
-4. Write the new version into the addresses of the wheels in `README.md` and
-   [`docs/PYTHON.md`](PYTHON.md#install).
-5. Compare all places. The second command names each address that is left:
+4. Change no document and no skill for the version: their commands always give the newest
+   release. Only the benchmark in `README.md` says which version it measured; measure again with
+   `benches/readme_benchmark.py` when you want newer numbers.
+5. Compare all places. The second command fails when a page or a skill names the version in an
+   install text:
 
    ```bash
    python3 tests/release/release_checks.py versions
-   uv run pytest -q tests/release/test_packages.py
+   uv run pytest -q tests/release/test_packages.py tests/test_skill.py
    ```
 
 6. Open a pull request. It changes `pyproject.toml`, so the workflow builds and tests
@@ -81,13 +83,8 @@ delete such a release, its tag name cannot be used again.
 9. Open the run and read the job **Files of the release**. Click **Review
    deployments**, select `release`, then **Approve and deploy**. A run waits for at
    most 30 days.
-10. Try the result in a new environment, with the wheel of your system:
-
-    ```bash
-    uv venv try-release
-    uv pip install --python try-release \
-      "https://github.com/kimnt93/taflow/releases/download/v<version>/taflow-<version>-cp310-abi3-manylinux_2_28_x86_64.whl"
-    ```
+10. Try the result in a new folder: follow [INSTALL.md](../INSTALL.md), steps 1, 2 and 4 of
+    Python. The version that it prints is the new one.
 
 The release is complete now. No registry has to be set up for it.
 
@@ -97,7 +94,7 @@ Do this for each registry on its own, at any time after the release. First set i
 once: [PyPI](#set-up-pypi), [crates.io](#set-up-cratesio). Then:
 
 1. Open **Actions**, **Publish**, **Run workflow**. Leave the branch `main`. Type the
-   tag, such as `v0.2.0`, and choose the registry.
+   tag, such as `v<version>`, and choose the registry.
 2. Wait for the job **Files of the release**. It has no right to write. It refuses
 
    - a run on another branch, a text that is no tag, and a tag whose commit is not on
@@ -110,6 +107,10 @@ once: [PyPI](#set-up-pypi), [crates.io](#set-up-cratesio). Then:
 
 3. Read the SHA-256 of each file in that job. The page of the release shows the same.
 4. Approve the run as above. The upload compares the files with these sums again.
+
+`taflow.txt` and `taflow-musl.txt` stay on GitHub: they hold the address of each wheel there, for
+`pip install -r` and `uv pip install -r`. The job for PyPI deletes its copies of them before it
+compares and uploads.
 
 The workflow builds no wheel and no source package. It takes the files of the release,
 because the artifacts of a workflow run are deleted after 90 days and a release stays.
@@ -155,7 +156,7 @@ commit of the tag:
    `RUSTUP_TOOLCHAIN`:
 
    ```bash
-   git clone --branch v0.2.0 https://github.com/kimnt93/taflow taflow-release
+   git clone --branch v<version> https://github.com/kimnt93/taflow taflow-release
    cd taflow-release
    export RUSTUP_TOOLCHAIN=1.98.1
    rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
@@ -251,6 +252,9 @@ git push origin v<version>
   stops the run.
 - CI compares the public Rust interface, so this workflow leaves out that test.
 - Each crate is unpacked outside the repository and its tests run there.
+- `taflow.txt` and `taflow-musl.txt` are written from the list of targets in
+  `tests/release/release_checks.py`. Each system finds one line: its wheel, or else the
+  build from the tag. A new target needs its system in `WHEEL_SYSTEMS` there.
 - The SHA-256 of each file is the one that was tested. It is compared again before
   the upload.
 

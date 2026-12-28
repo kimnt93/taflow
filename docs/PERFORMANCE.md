@@ -7,7 +7,8 @@ implemented, measured, found to change low-order bits, and thrown away.
 
 This page describes the methods, the measured results, and the things that were
 deliberately *not* done. Raw numbers live in
-[`../verify/BENCHMARK.md`](../verify/BENCHMARK.md); the
+[`../verify/BENCHMARK.md`](../verify/BENCHMARK.md), those of the metrics in
+[`../verify/metrics/BENCHMARK.md`](../verify/metrics/BENCHMARK.md); the
 per-function work list is
 [`../plans/optimize-checklist.md`](../plans/optimize-checklist.md).
 
