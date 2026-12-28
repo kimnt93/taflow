@@ -5,7 +5,10 @@ from typing import Any
 import numpy as np
 
 from ._native import session_flags_array as _native_session_flags
+from ._timestamps import attoseconds
 from .indicators.session_extrema import SessionExtrema
+
+_DATES = (np.datetime64, np.timedelta64)
 
 
 def session_flags(session_id: Any) -> np.ndarray:
@@ -14,7 +17,7 @@ def session_flags(session_id: Any) -> np.ndarray:
     Integers are compared exactly, also those above 2**53, which float64 rounds. So
     are datetime64 and timedelta64, by their count in the unit of the column: two
     times one nanosecond apart are two sessions, and times in a time zone are
-    compared in UTC.
+    compared in UTC. Dates of a list that have different units are compared as times.
 
     A missing identifier (``None``, a NaN, or a null beside integers) differs from
     every other one and from another missing one. A ``NaT`` differs from every other
@@ -44,6 +47,11 @@ def session_flags(session_id: Any) -> np.ndarray:
     else:  # Such as a tensor of torch.
         return session_flags(np.asarray(session_id))
 
+    if _has_several_units(values):
+        return session_flags(
+            [attoseconds(one) if isinstance(one, _DATES) else one for one in values]
+        )
+
     # Floats are what they are: nothing has rounded them here.
     flags = _native_session_flags(values, refuse_rounded=kind != "f")
     if flags is not None:
@@ -52,6 +60,15 @@ def session_flags(session_id: Any) -> np.ndarray:
     if whole is None:
         return _native_session_flags(values)
     return _native_with_nulls(whole, np.isnan(np.asarray(values, dtype=np.float64)))
+
+
+def _has_several_units(ids: Any) -> bool:
+    """Tell whether equal times can have different counts: they are of two units."""
+    if isinstance(ids, np.ndarray) and (ids.dtype.kind != "O" or ids.ndim != 1):
+        return False
+    if set(map(type, ids)).isdisjoint(_DATES):
+        return False  # Only quicker than the line below, for a list of numbers.
+    return len({one.dtype for one in ids if isinstance(one, _DATES)}) > 1
 
 
 def _native_with_nulls(values: np.ndarray, is_null: np.ndarray) -> np.ndarray:

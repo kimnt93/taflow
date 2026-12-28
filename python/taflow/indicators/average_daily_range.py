@@ -1,11 +1,16 @@
+from datetime import date
 from typing import Any
 import numpy as np
 from .._native import AverageDailyRange as _Native
-from .._series import as_float64_series, as_int64_series
+from .._series import as_float64_series
+from .._timestamps import as_timestamp, as_timestamp_series
 
 
 class AverageDailyRange:
     """Rolling mean of completed UTC-offset daily high-low ranges.
+
+    ``timestamp`` is an integer of Unix nanoseconds, or a date of any unit, which is
+    converted exactly.
 
     ``keep_history=N`` keeps only the newest N outputs for ``compute``; without it
     all are kept.
@@ -27,7 +32,7 @@ class AverageDailyRange:
         low: float,
         close: float,
         volume: float,
-        timestamp: int,
+        timestamp: int | np.datetime64 | date,
     ) -> "AverageDailyRange":
         self._state.append(
             float(open),
@@ -35,7 +40,7 @@ class AverageDailyRange:
             float(low),
             float(close),
             float(volume),
-            int(timestamp),
+            timestamp if type(timestamp) is int else as_timestamp(timestamp),
         )
         return self
 
@@ -43,7 +48,7 @@ class AverageDailyRange:
         self, open: Any, high: Any, low: Any, close: Any, volume: Any, timestamp: Any
     ) -> "AverageDailyRange":
         a = tuple(as_float64_series(x) for x in (open, high, low, close, volume)) + (
-            as_int64_series(timestamp),
+            as_timestamp_series(timestamp),
         )
         if len({len(x) for x in a}) != 1:
             raise ValueError("OHLCV and timestamp must have equal lengths")
