@@ -43,6 +43,18 @@ WHEEL_PLATFORMS = {
     "macos-x86_64": "macosx_10_12_x86_64",
     "windows-x86_64": "win_amd64",
 }
+# How pip and uv know the system of a wheel. They do not tell musl from glibc, so the
+# wheel for musl has a file of its own.
+WHEEL_SYSTEMS = {
+    "linux-x86_64": ("linux", ("x86_64",)),
+    "linux-aarch64": ("linux", ("aarch64",)),
+    "musl-x86_64": None,
+    "macos-arm64": ("darwin", ("arm64",)),
+    "macos-x86_64": ("darwin", ("x86_64",)),
+    # Python says the first, and uv can say the second for another computer.
+    "windows-x86_64": ("win32", ("AMD64", "x86_64")),
+}
+REQUIREMENT_FILES = ("taflow.txt", "taflow-musl.txt")
 SECTION = re.compile(r"^## \[(?P<name>[^\]]+)\](?: - (?P<date>.*))?$", re.M)
 RELATIVE_LINK = re.compile(r"\]\((?![a-z]+:|#)([^)]+)\)")
 
@@ -230,14 +242,39 @@ def read_environment(repository: str, token: str) -> tuple[int, dict]:
 # --- The files ----------------------------------------------------------------
 
 
+def wheel_name(version: str, target: str) -> str:
+    return f"taflow-{version}-cp310-abi3-{WHEEL_PLATFORMS[target]}.whl"
+
+
 def expected_files(version: str) -> set[str]:
     """Return the names of all files of a release."""
-    wheels = {
-        f"taflow-{version}-cp310-abi3-{platform}.whl"
-        for platform in WHEEL_PLATFORMS.values()
-    }
+    wheels = {wheel_name(version, target) for target in WHEEL_PLATFORMS}
     crates = {f"{crate}-{version}.crate" for crate in CRATES}
-    return wheels | crates | {f"taflow-{version}.tar.gz"}
+    return wheels | crates | {f"taflow-{version}.tar.gz", *REQUIREMENT_FILES}
+
+
+def requirement_files(version: str, repository: str) -> dict[str, str]:
+    """Return the text of the files that `pip install -r` reads from a release.
+
+    They have the same name in each release, so one address gives the newest one.
+    Each system finds one line: that of its wheel, or else the build from the tag.
+    """
+    base = f"https://github.com/{repository}"
+    lines, others, musl = [], [], []
+    for target in WHEEL_PLATFORMS:
+        name = wheel_name(version, target)
+        address = f"taflow @ {base}/releases/download/v{version}/{name}"
+        if WHEEL_SYSTEMS[target] is None:
+            musl.append(address)
+            continue
+        system, machines = WHEEL_SYSTEMS[target]
+        same = " or ".join(f'platform_machine == "{name}"' for name in machines)
+        other = " and ".join(f'platform_machine != "{name}"' for name in machines)
+        lines.append(f'{address} ; sys_platform == "{system}" and ({same})')
+        others.append(f'(sys_platform != "{system}" or ({other}))')
+    build = f"taflow @ git+{base}@v{version} ; {' and '.join(others)}"
+    texts = ("\n".join([*lines, build]) + "\n", "\n".join(musl) + "\n")
+    return dict(zip(REQUIREMENT_FILES, texts))
 
 
 def checksums(paths: list[Path]) -> dict[str, str]:
@@ -478,6 +515,13 @@ def command_environment(options: argparse.Namespace) -> None:
         raise Refused(f"{problem} Nothing was published. See docs/RELEASING.md.")
 
 
+def command_requirements(options: argparse.Namespace) -> None:
+    files = requirement_files(check_versions(), os.environ["GITHUB_REPOSITORY"])
+    for name, text in files.items():
+        (options.to / name).write_text(text, encoding="utf-8")
+        print(f"{name}:\n{text}", end="")
+
+
 def command_record(options: argparse.Namespace) -> None:
     options.to.parent.mkdir(parents=True, exist_ok=True)
     options.to.write_text(write_sums(checksums(options.files)), encoding="utf-8")
@@ -545,6 +589,8 @@ def main(arguments: list[str] | None = None) -> int:
     command("environment", command_environment).add_argument(
         "--report", action="store_true", help="say what is wrong and go on"
     )
+    requirements = command("requirements", command_requirements)
+    requirements.add_argument("--to", type=Path, required=True)
     record = command("record", command_record)
     record.add_argument("--to", type=Path, required=True)
     record.add_argument("files", type=Path, nargs="+")

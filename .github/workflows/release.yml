@@ -310,6 +310,12 @@ jobs:
           pattern: tested-*
           path: tested
           merge-multiple: true
+      # One address without a version leads to them in the newest release.
+      - name: Write the files with the address of each wheel
+        run: |
+          python3 tests/release/release_checks.py requirements --to dist
+          python3 tests/release/release_checks.py record --to tested/requirements.txt \
+            dist/taflow.txt dist/taflow-musl.txt
       - name: Compare every file with the one that was tested
         id: collect
         run: python3 tests/release/release_checks.py collect --files dist --records tested

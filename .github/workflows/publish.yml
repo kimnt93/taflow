@@ -104,7 +104,7 @@ jobs:
           path: dist
       - name: Compare the files with those of the release
         run: |
-          rm dist/*.crate
+          rm dist/*.crate dist/taflow.txt dist/taflow-musl.txt
           python3 tests/release/release_checks.py compare --only .whl .tar.gz --files dist/*
         env:
           SUMS: ${{ needs.check.outputs.sums }}

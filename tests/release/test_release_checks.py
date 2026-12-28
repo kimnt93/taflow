@@ -12,6 +12,7 @@ import urllib.error
 
 import pytest
 import release_checks as checks
+from packaging.requirements import Requirement
 from release_checks import ROOT, Refused
 
 VERSION = checks.versions()["pyproject.toml"]
@@ -261,7 +262,7 @@ def test_the_tested_files_pass_until_the_upload(built, monkeypatch, capsys):
     sums = output.split("<<END_OF_VALUE\n")[1].split("\nEND_OF_VALUE")[0]
     monkeypatch.setenv("SUMS", sums)
     files = [str(path) for path in checks.files_below(built / "dist")]
-    assert len(files) == 9
+    assert len(files) == 11
     assert checks.main(["compare", "--files", *files]) == 0
     crates = [name for name in files if name.endswith(".crate")]
     assert checks.main(["compare", "--only", ".crate", "--files", *crates]) == 0
@@ -269,9 +270,11 @@ def test_the_tested_files_pass_until_the_upload(built, monkeypatch, capsys):
     assert ".whl is missing." in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    "name", [min(checks.expected_files(VERSION)), *checks.REQUIREMENT_FILES]
+)
 @pytest.mark.parametrize("change", ["other bytes", "not tested", "extra", "missing"])
-def test_a_file_that_was_not_tested_is_refused(built, capsys, change):
-    name = sorted(checks.expected_files(VERSION))[0]
+def test_a_file_that_was_not_tested_is_refused(built, capsys, change, name):
     path = built / "dist" / name
     record = built / "tested" / f"{name}.txt"
     if change == "other bytes":
@@ -290,6 +293,86 @@ def test_a_file_that_was_not_tested_is_refused(built, capsys, change):
     assert collect(built) == 1
     assert f"::error::{why}" in capsys.readouterr().out
     assert not (built / "output").exists()
+
+
+# --- The files that pip and uv read ---------------------------------------------
+
+RELEASE = "https://github.com/a/b/releases/download/v9.8.7/"
+BUILD = "git+https://github.com/a/b@v9.8.7"
+SYSTEMS = [
+    ("linux", "x86_64", "taflow-9.8.7-cp310-abi3-manylinux_2_28_x86_64.whl"),
+    ("linux", "aarch64", "taflow-9.8.7-cp310-abi3-manylinux_2_28_aarch64.whl"),
+    ("darwin", "arm64", "taflow-9.8.7-cp310-abi3-macosx_11_0_arm64.whl"),
+    ("darwin", "x86_64", "taflow-9.8.7-cp310-abi3-macosx_10_12_x86_64.whl"),
+    ("win32", "AMD64", "taflow-9.8.7-cp310-abi3-win_amd64.whl"),
+    ("win32", "x86_64", "taflow-9.8.7-cp310-abi3-win_amd64.whl"),
+    ("win32", "ARM64", None),
+    ("win32", "x86", None),
+    ("linux", "riscv64", None),
+    ("linux", "i686", None),
+    ("linux", "armv7l", None),
+    ("freebsd14", "amd64", None),
+    ("freebsd14", "x86_64", None),
+    ("linux", "arm64", None),
+    ("darwin", "ppc64", None),
+]
+
+
+def requirements(name, version="9.8.7"):
+    text = checks.requirement_files(version, "a/b")[name]
+    assert text.endswith("\n")
+    return [Requirement(line) for line in text.splitlines()]
+
+
+def test_every_wheel_of_the_release_is_in_one_line_of_the_two_files():
+    """And no other wheel: the names of the release come from the same list."""
+    assert set(checks.requirement_files("9.8.7", "a/b")) == set(
+        checks.REQUIREMENT_FILES
+    )
+    assert list(checks.WHEEL_SYSTEMS) == list(checks.WHEEL_PLATFORMS)
+    found = [line for name in checks.REQUIREMENT_FILES for line in requirements(name)]
+    assert {line.name for line in found} == {"taflow"}
+    addresses = [line.url for line in found]
+    wheels = {name for name in checks.expected_files("9.8.7") if name.endswith(".whl")}
+    assert len(wheels) == 6
+    assert sorted(addresses) == sorted([BUILD, *(RELEASE + name for name in wheels)])
+
+
+@pytest.mark.parametrize(("system", "machine", "wheel"), SYSTEMS)
+def test_each_system_finds_one_line(system, machine, wheel):
+    """Without a line, pip would install nothing and report no error."""
+    names = {"sys_platform": system, "platform_machine": machine}
+    lines = requirements("taflow.txt")
+    found = [line.url for line in lines if line.marker.evaluate(names)]
+    assert found == [RELEASE + wheel if wheel else BUILD]
+
+
+def test_the_systems_of_this_table_are_those_of_the_wheels():
+    named = {wheel for _, _, wheel in SYSTEMS if wheel}
+    (musl,) = requirements("taflow-musl.txt")
+    assert musl.marker is None
+    assert named | {musl.url.removeprefix(RELEASE)} == {
+        name for name in checks.expected_files("9.8.7") if name.endswith(".whl")
+    }
+
+
+def test_a_new_wheel_without_its_system_is_refused(monkeypatch):
+    monkeypatch.setitem(checks.WHEEL_PLATFORMS, "windows-arm64", "win_arm64")
+    with pytest.raises(KeyError, match="windows-arm64"):
+        checks.requirement_files("9.8.7", "a/b")
+
+
+def test_the_command_writes_the_files_of_this_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "kimnt93/taflow")
+    assert checks.main(["requirements", "--to", str(tmp_path)]) == 0
+    texts = checks.requirement_files(VERSION, "kimnt93/taflow")
+    assert {path.name: path.read_text() for path in tmp_path.iterdir()} == texts
+    for text in texts.values():
+        addresses = re.findall(r"https://\S+", text)
+        assert len(addresses) == len(text.splitlines())
+        for address in addresses:
+            assert address.startswith("https://github.com/kimnt93/taflow")
+            assert set(re.findall(r"\d+\.\d+\.\d+", address)) == {VERSION}
 
 
 # --- The tag of a version that is out -----------------------------------------
