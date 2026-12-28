@@ -808,8 +808,10 @@ PLAIN = [
     (range(2), [0, 1]),
     (["7", 8], [7, 8]),
 ]
+# Python says "int too large" on Linux and macOS, and "int too big" on Windows.
+TOO_LARGE = "int too "
 PLAIN_REFUSED = [
-    ([2**63, 0], OverflowError, "int too large"),
+    ([2**63, 0], OverflowError, TOO_LARGE),
     (["x", 0], ValueError, "input must be an integer one-dimensional series"),
     ([None, 0], ValueError, "input must be an integer one-dimensional series"),
     ([[1, 2]], ValueError, "input must be one-dimensional"),
@@ -846,7 +848,7 @@ def test_taf21_r8_a_plain_number_means_what_it_meant() -> None:
             (timedelta(1), TypeError, "int() argument must be"),
             (float("nan"), ValueError, "cannot convert float NaN to integer"),
             ("x", ValueError, "invalid literal for int()"),
-            (2**63, OverflowError, "int too large"),
+            (2**63, OverflowError, TOO_LARGE),
         ):
             with pytest.raises(error, match=re.escape(text)):
                 build(name, 0).append(*BAR, value)
