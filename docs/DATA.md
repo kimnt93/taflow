@@ -68,6 +68,51 @@ mfi = MoneyFlowIndex(timeperiod=14).extend(
 
 The same line works unchanged if `frame` is a Polars DataFrame.
 
+### Timestamps
+
+Nine classes also take a `timestamp` for each bar: `AverageDailyRange`,
+`DayOfWeekReturnProfile`, `IntradayVolatilityProfile`, `OvernightGap`,
+`OvernightIntradayReturn`, `SessionRange`, `SessionVolumeWeightedAveragePrice`,
+`TimeOfDayReturnProfile`, and `VolumeByTimeProfile`.
+
+**An integer is a number of nanoseconds since 1970-01-01 in UTC.** It has no unit of
+its own, so convert seconds, milliseconds or microseconds yourself. A date brings its
+unit along and is converted exactly, so the same instants give the same result in
+every unit:
+
+```python
+from taflow import SessionRange
+
+nanoseconds = 1_704_067_200_000_000_000 + np.arange(500) * 3_600_000_000_000
+time = nanoseconds.view("datetime64[ns]")
+expected = SessionRange().extend(o, h, l, c, v, nanoseconds).compute()
+for same in (
+    time.astype("datetime64[s]"),                                    # numpy
+    pd.Series(time.astype("datetime64[ms]")).dt.tz_localize("UTC"),  # pandas
+    pl.Series(time.astype("datetime64[us]")),                        # polars
+    pa.array(time.astype("datetime64[us]")),                         # arrow
+):
+    result = SessionRange().extend(o, h, l, c, v, same).compute()
+    np.testing.assert_array_equal(result, expected)
+```
+
+- `extend` takes `datetime64` columns of any unit from NumPy, pandas, Polars and Arrow,
+  with or without a time zone, also a Polars `Date`, an Arrow `date32` or `date64`,
+  and an Arrow dictionary of dates.
+  A list can hold `datetime64`, `datetime`, `date` and pandas `Timestamp` values, each
+  with a unit of its own.
+- `append` takes one such value: `append(o, h, l, c, v, datetime(2024, 1, 2, 9, 30))`.
+- A time with a time zone is the instant that it names. One without is read as UTC. The
+  day of a session comes from `utc_offset_minutes` alone.
+- A `timedelta64` is the time since 1970-01-01.
+
+These raise a `ValueError` that names the reason, and the object stays as it was:
+
+- a missing time: `NaT`, or a null or `None` among dates;
+- a time outside 1677-09-21 to 2262-04-11, the range of nanoseconds in 64 bits;
+- a part below a nanosecond, such as one picosecond;
+- a `timedelta64` in years or months, which have no fixed length.
+
 ## Output: convert on the way out
 
 `compute()` always returns NumPy. The `To*` helpers convert to whatever you
@@ -135,6 +180,11 @@ AdaptInput(my_container, adapter="mine")
 An adapter needs an `input(values, *, column=None)` and an `output(values)`;
 both may be `staticmethod` or `classmethod`.
 
+`AdaptInput` turns a column of dates into nanoseconds since 1970 as `float64`, whatever
+the unit of the column is. `float64` rounds such a number by up to 128 nanoseconds: for
+the input `timestamp` hand over the column itself, which is exact. A `NaT` becomes the
+lowest number of 64 bits here, and a `timedelta64` stays its count in its own unit.
+
 ## Two extra helpers
 
 `RollingApply` runs a custom reducer over a rolling window:
@@ -167,7 +217,8 @@ _, high, low = Sessions().extend(new_session=flags, high=frame["high"], low=fram
   number raises one too: use `pd.factorize(names)[0]`.
 - Integers are compared exactly, also those above 2^53, but not in a list that also
   holds a `float`. Dates are compared exactly too, by their count in the unit of the
-  column. Other numbers are compared as `float64`.
+  column. In a list of `datetime64` with different units, equal times are one session.
+  Other numbers are compared as `float64`.
 - A missing number (`None`, NaN or a null) differs from every other identifier, also
   from another missing one. Missing dates that follow each other count as one
   identifier: `NaT`, and a null in a date column of Polars or an Arrow array.

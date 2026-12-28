@@ -177,6 +177,36 @@ converted: its values reach the nodes as exact Python integers. A date is its co
 the unit of the column. So the session ids 10^18 and 10^18 + 1 stay two sessions, and
 the expression `session - 10**18` gives 0 and 1.
 
+Only the input `timestamp` of a TAFlow indicator reads a date as a time: it gets the
+[exact nanoseconds](DATA.md#timestamps), so the unit of the column does not matter.
+Every other reader of the same column still gets the count:
+
+```python
+from taflow import SessionVolumeWeightedAveragePrice
+
+seconds = np.arange(500).astype("datetime64[h]").astype("datetime64[s]")
+daily = TAPipeline()
+fields = [daily.source(name) for name in ("open", "high", "low", "close", "volume")]
+time = daily.source("time")
+vwap = SessionVolumeWeightedAveragePrice()
+daily.output("vwap", daily.indicator("vwap", vwap, *fields, time))
+daily.output("seconds", time)
+rows = {"open": close, "high": high, "low": low, "close": close, "volume": volume}
+result = daily.extend({**rows, "time": seconds})
+result["seconds"][1]        # 3600.0
+```
+
+- The source must be the input itself. An expression such as `time + 0` gives a plain
+  number, and a number for `timestamp` is a count of nanoseconds. That is right for a
+  column in nanoseconds only: with seconds, write `time * 10**9`.
+- A column that is no number elsewhere, such as pandas dates with a time zone, works
+  as long as nothing but a `timestamp` reads it. A function of your own can read every
+  field of the row, so it counts as a reader.
+- A missing or refused time raises before the first bar. With `skip_nan=True` a bar
+  without a time is skipped.
+- `append` takes a `datetime64`, a `datetime` or a pandas `Timestamp` in the row and
+  gives the same as `extend`.
+
 ### One bar at a time
 
 ```python
@@ -220,8 +250,8 @@ nodes before it have already stepped:
 
 - a state refuses its value. The TAFlow indicators take every float, `NaN` and
   infinity included, and refuse `None` and text that is no number. There are two
-  exceptions: the input `timestamp` also refuses `NaN`, infinity and a number that
-  does not fit in 64 bits, and a yes-or-no input, such as `anchor`, takes the
+  exceptions: the input `timestamp` also refuses `NaN`, infinity, a number that
+  does not fit in 64 bits and [some dates](DATA.md#timestamps), and a yes-or-no input, such as `anchor`, takes the
   truth value of anything;
 - your own state or function raises, also for a field that only your function
   reads from the row: the graph cannot know of it;
