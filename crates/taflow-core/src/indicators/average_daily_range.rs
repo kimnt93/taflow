@@ -35,7 +35,15 @@ impl AverageDailyRange {
         })
     }
     fn day(&self, timestamp: i64) -> i64 {
-        (timestamp + self.offset_minutes as i64 * 60_000_000_000).div_euclid(86_400_000_000_000)
+        let offset = i64::from(self.offset_minutes);
+        let local = offset
+            .checked_mul(60_000_000_000)
+            .and_then(|nanoseconds| timestamp.checked_add(nanoseconds));
+        match local {
+            Some(local) => local.div_euclid(86_400_000_000_000),
+            // Outside 64 bits: in seconds, which takes a second division.
+            None => (timestamp.div_euclid(1_000_000_000) + offset * 60).div_euclid(86_400),
+        }
     }
     pub fn append(
         &mut self,
