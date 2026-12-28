@@ -43,7 +43,7 @@ of it:
 | Input | Is |
 |---|---|
 | `anchor` or `new_session` | a flag for each bar, true on the first bar of a session |
-| `timestamp` | the time of each bar in nanoseconds since 1970, UTC; `utc_offset_minutes` moves the start of the day |
+| `timestamp` | the time of each bar: a date column of any unit, or integers in nanoseconds since 1970, UTC; `utc_offset_minutes` moves the start of the day |
 
 ```python
 from taflow import AnchoredVolumeWeightedAveragePrice, SessionVolumeWeightedAveragePrice
@@ -57,14 +57,12 @@ first = SessionFlags(time.normalize())      # True on the first bar of each day
 assert first.sum() == 13
 average, upper, lower = AnchoredVolumeWeightedAveragePrice().extend(*bars, first).compute()
 
-nanoseconds = time.as_unit("ns")            # pandas 3 counts microseconds by default
 session = SessionVolumeWeightedAveragePrice()
-session.extend(frame["close"], *bars, nanoseconds)
+session.extend(frame["close"], *bars, time)
 assert np.allclose(session.compute(), average)
 ```
 
-**A time in microseconds or milliseconds raises no error and gives wrong sessions.** Write
-`.as_unit("ns")`, or `.dt.as_unit("ns")` for a column. Use the time zone of the exchange
+Convert integers in another unit to nanoseconds first. Use the time zone of the exchange
 before you cut the days.
 
 [Data in and out](https://github.com/kimnt93/taflow/blob/main/docs/DATA.md) has the rest.
