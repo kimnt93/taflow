@@ -5,12 +5,14 @@ may come from a planted fault, so each run of the tests makes sure that it is th
 the sources. An extension that is up to date costs about a second.
 """
 
-import fcntl
 import os
 import subprocess
 import sys
 
 if __name__ == "__main__":
+    # Windows has no such module, and pytest imports this file there because of its name.
+    import fcntl
+
     # The tests of one planted fault start side by side.
     with open(__file__, encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
