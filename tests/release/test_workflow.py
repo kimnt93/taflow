@@ -7,6 +7,7 @@ so a new workflow, job or right to write fails until somebody adds it to them.
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -378,6 +379,140 @@ def test_the_upload_to_pypi_sends_only_the_files():
         "attestations": False,
         "skip-existing": True,
     }
+
+
+# --- The files for pip and uv -------------------------------------------------
+
+VERSION = checks.versions()["pyproject.toml"]
+
+
+def run_step(folder, name, job, text, **variables):
+    """Run the command of a step as the workflow does, with the script beside it."""
+    shell = shutil.which("bash")
+    if shell is None:
+        pytest.skip("the workflow uses bash")
+    script = folder / "tests/release/release_checks.py"
+    if not script.exists():
+        shutil.copytree(ROOT / "tests/release", script.parent)
+        manifests = [p.relative_to(ROOT) for p in ROOT.glob("crates/*/Cargo.toml")]
+        roots = [
+            "pyproject.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            "uv.lock",
+            "CHANGELOG.md",
+        ]
+        for file in [*roots, "python/taflow/__init__.py", *manifests]:
+            (folder / file).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / file, folder / file)
+    # The runner has a python3; here it is the Python of the tests.
+    (folder / "bin").mkdir(exist_ok=True)
+    python = folder / "bin/python3"
+    if not python.exists():
+        python.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
+        python.chmod(0o755)
+    path = f"{folder / 'bin'}{os.pathsep}{os.environ['PATH']}"
+    return subprocess.run(
+        [
+            shell,
+            "-e",
+            "-o",
+            "pipefail",
+            "-c",
+            commands(name, job)[place(name, job, text)],
+        ],
+        cwd=folder,
+        env=os.environ | {"PATH": path} | variables,
+        capture_output=True,
+        text=True,
+    )
+
+
+def fill(folder, names):
+    folder.mkdir()
+    for name in names:
+        (folder / name).write_text(name)
+
+
+def names_in(folder):
+    return {path.name for path in folder.iterdir()}
+
+
+def test_the_release_writes_the_files_for_pip_before_it_compares(tmp_path):
+    """The steps of the job run on the built files, up to the sums of the release."""
+    write = place("release", "collect", "release_checks.py requirements")
+    compare = place("release", "collect", "release_checks.py collect")
+    content = jobs("release")["collect"]["steps"]
+    downloads = [
+        n
+        for n, step in enumerate(content)
+        if "download-artifact" in step.get("uses", "")
+    ]
+    assert max(downloads) < write < compare
+    assert "if" not in content[write]
+
+    built = checks.expected_files(VERSION) - set(checks.REQUIREMENT_FILES)
+    fill(tmp_path / "dist", built)
+    records = checks.write_sums(checks.checksums(checks.files_below(tmp_path / "dist")))
+    (tmp_path / "tested").mkdir()
+    (tmp_path / "tested/built.txt").write_text(records)
+    output = {"GITHUB_OUTPUT": str(tmp_path / "output"), "GITHUB_REPOSITORY": "a/b"}
+    early = run_step(tmp_path, "release", "collect", "py collect", **output)
+    assert early.returncode == 1
+    for name in checks.REQUIREMENT_FILES:
+        assert f"::error::{name} is missing." in early.stdout
+    done = run_step(tmp_path, "release", "collect", "py requirements", **output)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert names_in(tmp_path / "dist") == checks.expected_files(VERSION)
+    done = run_step(tmp_path, "release", "collect", "py collect", **output)
+    assert done.returncode == 0, done.stdout + done.stderr
+    for name in checks.REQUIREMENT_FILES:
+        assert f"  {name}\n" in (tmp_path / "output").read_text()
+        text = (tmp_path / "dist" / name).read_text()
+        (tmp_path / "dist" / name).write_text(text.replace("a/b", "a/c"))
+        done = run_step(tmp_path, "release", "collect", "py collect", **output)
+        assert done.returncode == 1
+        assert f"::error::{name} is not the file that was tested" in done.stdout
+        (tmp_path / "dist" / name).write_text(text)
+
+
+def test_pypi_gets_the_wheels_and_the_source_package_only(tmp_path):
+    """The other files of the release are left out before the comparison."""
+    every = checks.expected_files(VERSION)
+    fill(tmp_path / "dist", every)
+    sums = checks.write_sums(checks.checksums(checks.files_below(tmp_path / "dist")))
+    done = run_step(tmp_path, "publish", "pypi", "py compare", SUMS=sums)
+    assert done.returncode == 0, done.stdout + done.stderr
+    left = names_in(tmp_path / "dist")
+    assert left == {name for name in every if name.endswith((".whl", ".tar.gz"))}
+    assert len(left) == 7
+    # A file for pip that stays would stop the job.
+    (tmp_path / "dist/taflow.txt").write_text("taflow.txt")
+    (tmp_path / "dist/taflow-musl.txt").write_text("taflow-musl.txt")
+    for crate in every - left - set(checks.REQUIREMENT_FILES):
+        (tmp_path / "dist" / crate).write_text(crate)
+    command = commands("publish", "pypi")[place("publish", "pypi", "py compare")]
+    old = command.replace(" dist/taflow.txt dist/taflow-musl.txt", "")
+    assert old != command
+    done = subprocess.run(
+        [shutil.which("bash"), "-e", "-c", old],
+        cwd=tmp_path,
+        env=os.environ
+        | {"PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "SUMS": sums},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 1
+    assert "::error::taflow.txt was not tested." in done.stdout
+
+
+def test_the_job_for_crates_io_never_sees_the_files_for_pip():
+    content = text_of(jobs("publish")["crates-io"]["steps"])
+    assert "dist" not in content
+    assert "download-artifact" not in content
+    assert "--only .crate --files target/package/*.crate" in " ".join(
+        content.replace("\\\n", " ").split()
+    )
 
 
 # --- The nightly run ----------------------------------------------------------
