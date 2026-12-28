@@ -1,9 +1,11 @@
 """Public adapter for native three-session range tracking."""
 
+from datetime import date
 from typing import Any
 import numpy as np
 from .._native import SessionRange as _Native
-from .._series import as_float64_series, as_int64_series
+from .._series import as_float64_series
+from .._timestamps import as_timestamp, as_timestamp_series
 
 
 class SessionRange:
@@ -12,7 +14,7 @@ class SessionRange:
     Sessions are local hours 00–08, 08–16, and 16–24 after applying
     ``utc_offset_minutes``. All ranges reset at a day boundary; an unseen
     session reports zero. Output order is ``(asia, europe, united_states)``.
-    Timestamps are Unix nanoseconds. The oracle mapping is Wickra
+    Integer timestamps are Unix nanoseconds. The oracle mapping is Wickra
     ``SessionRange`` whose timestamps are converted to milliseconds.
 
     Args:
@@ -21,7 +23,8 @@ class SessionRange:
         low: Chronological low prices.
         close: Chronological closing prices.
         volume: Chronological volumes.
-        timestamp: Initial Unix-nanosecond timestamps.
+        timestamp: Chronological times: integer Unix nanoseconds, or dates of any
+            unit, which are converted exactly.
         utc_offset_minutes: Signed local offset from UTC, default 0.
 
     Raises:
@@ -41,14 +44,17 @@ class SessionRange:
         """
         self._state = _Native(utc_offset_minutes, keep_history=keep_history)
 
-    def append(self, open: float, high: float, low: float, close: float, volume: float, timestamp: int) -> "SessionRange":
+    def append(self, open: float, high: float, low: float, close: float, volume: float, timestamp: int | np.datetime64 | date) -> "SessionRange":
         """Append one timestamped OHLCV bar and return this adapter."""
-        self._state.append(float(open), float(high), float(low), float(close), float(volume), int(timestamp))
+        self._state.append(
+            float(open), float(high), float(low), float(close), float(volume),
+            timestamp if type(timestamp) is int else as_timestamp(timestamp),
+        )
         return self
 
     def extend(self, open: Any, high: Any, low: Any, close: Any, volume: Any, timestamp: Any) -> "SessionRange":
         """Append aligned timestamped OHLCV histories and return this adapter."""
-        series = tuple(as_float64_series(item) for item in (open, high, low, close, volume)) + (as_int64_series(timestamp),)
+        series = tuple(as_float64_series(item) for item in (open, high, low, close, volume)) + (as_timestamp_series(timestamp),)
         if len({len(item) for item in series}) != 1:
             raise ValueError("OHLCV and timestamp must have equal lengths")
         self._state.extend(*series)

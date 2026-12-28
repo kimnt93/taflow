@@ -7,14 +7,8 @@ from typing import Any
 import numpy as np
 
 
-def as_float64_series(values: Any, *, column: str | None = None) -> np.ndarray:
-    """Return a contiguous one-dimensional float64 array.
-
-    Dataframes require an explicit column unless they contain exactly one
-    column. Series-like objects are converted through ``to_numpy`` when
-    available, which supports pandas and Polars without mandatory dependencies.
-    """
-
+def one_column(values: Any, column: str | None = None) -> Any:
+    """Return the chosen or the only column of a dataframe, anything else as it is."""
     if hasattr(values, "columns"):
         columns = list(values.columns)
         if column is None:
@@ -28,6 +22,19 @@ def as_float64_series(values: Any, *, column: str | None = None) -> np.ndarray:
         values = values[column]
     elif column is not None:
         raise ValueError("column is only valid for dataframe input")
+    return values
+
+
+def as_float64_series(values: Any, *, column: str | None = None) -> np.ndarray:
+    """Return a contiguous one-dimensional float64 array.
+
+    Dataframes require an explicit column unless they contain exactly one
+    column. Series-like objects are converted through ``to_numpy`` when
+    available, which supports pandas and Polars without mandatory dependencies.
+    """
+
+    if column is not None or hasattr(values, "columns"):
+        values = one_column(values, column)
 
     if hasattr(values, "to_numpy"):
         values = values.to_numpy()
@@ -53,19 +60,8 @@ def as_bool_series(
     ``nan_is_true`` is false.
     """
 
-    if hasattr(values, "columns"):
-        columns = list(values.columns)
-        if column is None:
-            if len(columns) != 1:
-                raise ValueError(
-                    "column is required when a dataframe has multiple columns"
-                )
-            column = columns[0]
-        if column not in columns:
-            raise ValueError(f"column {column!r} was not found")
-        values = values[column]
-    elif column is not None:
-        raise ValueError("column is only valid for dataframe input")
+    if column is not None or hasattr(values, "columns"):
+        values = one_column(values, column)
 
     if hasattr(values, "to_numpy"):
         values = values.to_numpy()
@@ -86,19 +82,8 @@ def as_bool_series(
 
 def as_int64_series(values: Any, *, column: str | None = None) -> np.ndarray:
     """Return a contiguous one-dimensional signed 64-bit integer array."""
-    if hasattr(values, "columns"):
-        columns = list(values.columns)
-        if column is None:
-            if len(columns) != 1:
-                raise ValueError(
-                    "column is required when a dataframe has multiple columns"
-                )
-            column = columns[0]
-        if column not in columns:
-            raise ValueError(f"column {column!r} was not found")
-        values = values[column]
-    elif column is not None:
-        raise ValueError("column is only valid for dataframe input")
+    if column is not None or hasattr(values, "columns"):
+        values = one_column(values, column)
     if hasattr(values, "to_numpy"):
         values = values.to_numpy()
     try:

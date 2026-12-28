@@ -1,11 +1,13 @@
 """Day-of-week return profile adapter."""
 
+from datetime import date
 from typing import Any
 
 import numpy as np
 
 from .._native import DayOfWeekReturnProfile as _Native
-from .._series import as_float64_series, as_int64_series
+from .._series import as_float64_series
+from .._timestamps import as_timestamp, as_timestamp_series
 
 
 class DayOfWeekReturnProfile:
@@ -21,7 +23,8 @@ class DayOfWeekReturnProfile:
         low: Required low-price history.
         close: Required closing-price history.
         volume: Required volume history for the common OHLCV contract.
-        timestamp: Chronological Unix timestamps in nanoseconds.
+        timestamp: Chronological times: integer Unix nanoseconds, or dates of any
+            unit, which are converted exactly.
         utc_offset_minutes: Fixed offset applied before weekday selection.
 
     Raises:
@@ -48,12 +51,13 @@ class DayOfWeekReturnProfile:
         low: float,
         close: float,
         volume: float,
-        timestamp: int,
+        timestamp: int | np.datetime64 | date,
     ) -> "DayOfWeekReturnProfile":
-        """Append one OHLCV bar and Unix-nanosecond timestamp; return ``self``."""
+        """Append one OHLCV bar with its time and return ``self``."""
         self._state.append(
             float(open), float(high), float(low), float(close),
-            float(volume), int(timestamp),
+            float(volume),
+            timestamp if type(timestamp) is int else as_timestamp(timestamp),
         )
         return self
 
@@ -69,7 +73,7 @@ class DayOfWeekReturnProfile:
         """Append aligned OHLCV and timestamp histories and return ``self``."""
         arrays = tuple(
             as_float64_series(item) for item in (open, high, low, close, volume)
-        ) + (as_int64_series(timestamp),)
+        ) + (as_timestamp_series(timestamp),)
         if len({len(item) for item in arrays}) != 1:
             raise ValueError("OHLCV and timestamp inputs must have equal lengths")
         self._state.extend(*arrays)

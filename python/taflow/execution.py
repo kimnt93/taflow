@@ -10,12 +10,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
+from inspect import signature
 from operator import index as as_int
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 import numpy as np
 
-from ._series import as_float64_series
+from ._series import as_float64_series, one_column
+from ._timestamps import NO_TIME, dates_as_float64, in_nanoseconds
 from .session import _whole_numbers
 
 # float64 holds each integer below this one, and not each above it.
@@ -38,6 +40,9 @@ class Expr:
     # The length of the tuple that the node gives, 0 for one number, None when
     # only a bar can tell.
     _width: int | None = None
+
+    # A number of an expression, which reads no field, unlike a function of a user.
+    _is_constant = False
 
     # Without this, `__getitem__` would make a node an endless iterator.
     __iter__ = None
@@ -98,11 +103,11 @@ class Expr:
         object
             The updated adapter, native value, aligned output array, or execution node.
         """
-        rhs = (
-            other
-            if isinstance(other, Expr)
-            else Expr(lambda _row, value=other: value, name=repr(other))
-        )
+        if isinstance(other, Expr):
+            rhs = other
+        else:
+            rhs = Expr(lambda _row: other, name=repr(other))
+            rhs._is_constant = True
         result = Expr(
             lambda row: op(self.eval(row), rhs.eval(row)),
             (self, rhs),
@@ -365,6 +370,15 @@ class _Indicator(Expr):
             return len(history)
         return history.shape[1] if history.ndim > 1 else 0
 
+    @cached_property
+    def _timestamp(self) -> int | None:
+        """The place of the input that is a time for a class of TAFlow, if any."""
+        for cls in type(self.state).__mro__:
+            if cls.__module__.startswith("taflow.indicators."):
+                names = list(signature(cls.append).parameters)[1:]
+                return names.index("timestamp") if "timestamp" in names else None
+        return None
+
     def step(self, *values: object) -> object:
         """Feed one bar to the state and return its result.
 
@@ -514,6 +528,64 @@ def _column(values: Any) -> np.ndarray | list[int | float]:
     # Python compares the two exactly. A missing one is not equal to itself.
     is_rounded = any(a != b and a == a for a, b in zip(floats, integers))
     return integers if is_rounded else floats
+
+
+def _times(plan: tuple, rows: Mapping[str, Any]) -> tuple[tuple, dict[str, list]]:
+    """Give nanoseconds to the nodes that read a column of dates as a timestamp.
+
+    Parameters
+    ----------
+    plan : tuple
+        What `_plan` returned.
+    rows : mapping[str, sequence]
+        The columns of `extend`.
+
+    Returns
+    -------
+    tuple
+        The plan for these columns, and the columns of nanoseconds that nothing but
+        timestamps reads. A column with another reader stays as it is, and the steps
+        of the plan put the nanoseconds in the place of its counts.
+    """
+    outputs, fields, steps, ends = plan
+    timestamps: dict[int, list[tuple[int, int]]] = {}
+    others = set(ends.values())
+    for number, (run, operands) in enumerate(steps):
+        node = getattr(run, "__self__", None)
+        if operands is None:  # A function of a user can read every field.
+            if not getattr(node, "_is_constant", False):
+                others.update(range(len(fields)))
+            continue
+        at = node._timestamp if isinstance(node, _Indicator) else None
+        for place, operand in enumerate(operands):
+            if place == at and operand < len(fields):
+                timestamps.setdefault(operand, []).append((number, place))
+            else:
+                others.add(operand)
+
+    steps, columns = list(steps), {}
+    for operand, readers in timestamps.items():
+        field = fields[operand]
+        if field not in rows:  # The first bar says so.
+            continue
+        skips = all(steps[number][0].__self__.skip_nan for number, _ in readers)
+        times = in_nanoseconds(one_column(rows[field]), missing_ok=skips)
+        if times is None:
+            continue
+        times = times.tolist() if isinstance(times, np.ndarray) else times
+        times = [np.nan if one is None or one == NO_TIME else one for one in times]
+        if operand not in others:
+            columns[field] = times
+            continue
+        for number, place in readers:
+            run, operands = steps[number]
+            steps[number] = (_with_times(run, place, iter(times)), operands)
+    return (outputs, fields, tuple(steps), ends), columns
+
+
+def _with_times(run: Callable, place: int, times: Iterator) -> Callable:
+    """Return a step that takes the next time in the place of an operand."""
+    return lambda *values: run(*values[:place], next(times), *values[place + 1 :])
 
 
 class Pipeline:
@@ -683,7 +755,9 @@ class Pipeline:
         Python integers: a date is its count in the unit of the column. So a
         node that compares session ids or times in nanoseconds sees what
         `append` with the same values shows it, and an expression of them is
-        exact until its result becomes float64.
+        exact until its result becomes float64. Only the ``timestamp`` of an
+        indicator of TAFlow, fed by the column itself, gets a date in Unix
+        nanoseconds, whatever the unit of the column is.
 
         Parameters
         ----------
@@ -703,9 +777,19 @@ class Pipeline:
         ValueError
             The columns differ in length, one is not numeric, or an output is a
             tuple node. The last is known before the first step for an indicator
-            of TAFlow, and with the first tuple for any other node.
+            of TAFlow, and with the first tuple for any other node. Or a date for
+            a ``timestamp`` is missing, or no whole number of nanoseconds in 64
+            bits; no state has stepped.
         """
-        columns = {name: _column(values) for name, values in rows.items()}
+        rows = dict(rows.items())
+        if self._plan[0] is not self._outputs:
+            self._plan = _plan(self._outputs)
+        plan = self._plan
+        plan_of_times, times = _times(plan, rows)
+        columns = {
+            name: times[name] if name in times else _column(values)
+            for name, values in rows.items()
+        }
         if not columns:
             return {name: np.empty(0) for name in self._outputs}
         length = len(next(iter(columns.values())))
@@ -717,16 +801,20 @@ class Pipeline:
                 if width := getattr(node, "_width", None):
                     raise _raw_tuple(name, width)
         result = {name: np.empty(length, dtype=np.float64) for name in self._outputs}
-        for i in range(length):
-            row = {name: values[i] for name, values in columns.items()}
-            values = self.append(row)
-            for name, value in values.items():
-                try:
-                    result[name][i] = value
-                except ValueError:
-                    if isinstance(value, (tuple, list)):
-                        raise _raw_tuple(name, len(value)) from None
-                    raise
+        self._plan = plan_of_times
+        try:
+            for i in range(length):
+                row = {name: values[i] for name, values in columns.items()}
+                values = self.append(row)
+                for name, value in values.items():
+                    try:
+                        result[name][i] = value
+                    except ValueError:
+                        if isinstance(value, (tuple, list)):
+                            raise _raw_tuple(name, len(value)) from None
+                        raise
+        finally:
+            self._plan = plan
         return result
 
 
@@ -757,7 +845,8 @@ class NumpyAdapter:
         object
             Updated state, converted values, or aligned output.
         """
-        return as_float64_series(values, column=column)
+        dates = dates_as_float64(one_column(values, column))
+        return as_float64_series(values, column=column) if dates is None else dates
 
     @staticmethod
     def output(values: object) -> object:
@@ -803,7 +892,8 @@ class PythonListAdapter:
         object
             Updated state, converted values, or aligned output.
         """
-        return as_float64_series(values, column=column)
+        dates = dates_as_float64(one_column(values, column))
+        return as_float64_series(values, column=column) if dates is None else dates
 
     @staticmethod
     def output(values: object) -> object:
@@ -877,6 +967,8 @@ class ArrowAdapter:
             values = values[column]
         if isinstance(values, pa.ChunkedArray):
             values = values.combine_chunks()
+        if (dates := dates_as_float64(values)) is not None:
+            return dates
         return np.ascontiguousarray(
             values.to_numpy(zero_copy_only=False), dtype=np.float64
         )
@@ -953,6 +1045,8 @@ class PolarsAdapter:
                     )
                 column = values.columns[0]
             values = values.get_column(column)
+        if (dates := dates_as_float64(values)) is not None:
+            return dates
         return np.ascontiguousarray(values.to_numpy(), dtype=np.float64)
 
     @classmethod
@@ -976,6 +1070,9 @@ def adapt_input(
     values: object, *, adapter: object = "numpy", column: object = None
 ) -> object:
     """Convert one input through a named adapter.
+
+    Dates become Unix nanoseconds, whatever their unit is, and float64 rounds these by
+    up to 128. For a ``timestamp`` hand over the column itself, which is exact.
 
     Parameters
     ----------
