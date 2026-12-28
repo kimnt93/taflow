@@ -409,7 +409,8 @@ def run_step(folder, name, job, text, **variables):
     (folder / "bin").mkdir(exist_ok=True)
     python = folder / "bin/python3"
     if not python.exists():
-        python.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
+        script_text = f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n'
+        python.write_text(script_text, newline="\n")
         python.chmod(0o755)
     path = f"{folder / 'bin'}{os.pathsep}{os.environ['PATH']}"
     return subprocess.run(

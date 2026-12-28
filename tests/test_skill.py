@@ -244,7 +244,8 @@ def run(tmp_path):
         shutil.copytree(ROOT / folder, temporary / "new" / folder)
 
     def command(text, skills=".claude/skills", name="taflow"):
-        words = {"TEMPORARY": str(temporary), "SKILLS": skills, "NAME": name}
+        # On Windows bash would read the backslashes of a path as signs of its own.
+        words = {"TEMPORARY": temporary.as_posix(), "SKILLS": skills, "NAME": name}
         for word, value in words.items():
             text = text.replace(word, value)
         return subprocess.run(
