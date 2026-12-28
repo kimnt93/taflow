@@ -1,0 +1,358 @@
+{
+  "covered": [
+    "../../../python/taflow/_series.py",
+    "../../../python/taflow/_timestamps.py",
+    "../../../python/taflow/execution.py",
+    "../../../python/taflow/session.py",
+    "../../../python/taflow/indicators/average_daily_range.py",
+    "../../../python/taflow/indicators/day_of_week_return_profile.py",
+    "../../../python/taflow/indicators/intraday_volatility_profile.py",
+    "../../../python/taflow/indicators/overnight_gap.py",
+    "../../../python/taflow/indicators/overnight_intraday_return.py",
+    "../../../python/taflow/indicators/session_range.py",
+    "../../../python/taflow/indicators/session_volume_weighted_average_price.py",
+    "../../../python/taflow/indicators/time_of_day_return_profile.py",
+    "../../../python/taflow/indicators/volume_by_time_profile.py",
+    "../../../crates/taflow-core/src/indicators/average_daily_range.rs",
+    "../../../crates/taflow-core/src/indicators/session_volume_weighted_average_price.rs"
+  ],
+  "prepare": [
+    {
+      "command": {
+        "run": [
+          "uv",
+          "sync",
+          "--locked",
+          "--no-install-project"
+        ],
+        "dir": "../../.."
+      },
+      "inputs": [
+        "../../../uv.lock",
+        "../../../pyproject.toml"
+      ]
+    }
+  ],
+  "compile": [
+    {
+      "run": [
+        "uv",
+        "run",
+        "--no-sync",
+        "maturin",
+        "develop",
+        "--locked"
+      ],
+      "dir": "../../.."
+    }
+  ],
+  "tests": [
+    {
+      "command": {
+        "run": [
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "tests/api/history_rules/build_and_test.py",
+          "-p",
+          "no:cacheprovider",
+          "-q",
+          "-rA",
+          "tests/test_time_units.py",
+          "-k",
+          "taf21_r"
+        ],
+        "dir": "../../.."
+      },
+      "results": "pytest",
+      "only": [
+        "-k",
+        "{test}"
+      ],
+      "files": [
+        "../../test_time_units.py"
+      ],
+      "timeout": 1800
+    }
+  ],
+  "rules": [
+    {
+      "id": "TAF21-R1",
+      "rule": "A date with a unit gives, in `extend` of every class with an input `timestamp`, bit for bit what its Unix nanoseconds give as integers: in every unit, from NumPy, pandas, Polars, Arrow and a list, with and without a time zone, and from an Arrow array that is a dictionary, runs or an extension of dates.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Goal; Notes",
+      "allowed": "SessionRange().extend(..., 2024-01-02T09:30 as datetime64[us]) is that of 1704187800000000000",
+      "refused": "the same column is read as 1704187800000000 nanoseconds, 1970-01-20",
+      "tests": [
+        "test_taf21_r1_every_unit_and_library_gives_the_same"
+      ]
+    },
+    {
+      "id": "TAF21-R2",
+      "rule": "`append` takes a datetime64, a datetime, a date and a Timestamp of pandas, and `extend`, `append` and both in turns leave the same object.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "append(..., datetime64(1704187800, 's')) is append(..., 1704187800000000000)",
+      "refused": "TypeError, or datetime64(5000, 'ps') is 5000 nanoseconds",
+      "tests": [
+        "test_taf21_r2_append_gives_what_extend_gives"
+      ]
+    },
+    {
+      "id": "TAF21-R3",
+      "rule": "In a list each date is converted from its own unit.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "[datetime64(24, 'h'), datetime64(2, 'D')] is [86400000000000, 172800000000000]",
+      "refused": "the same list is 24 and 2 of one unit",
+      "tests": [
+        "test_taf21_r3_a_list_is_converted_one_by_one"
+      ]
+    },
+    {
+      "id": "TAF21-R4",
+      "rule": "A time outside the range of 64-bit nanoseconds, 1677-09-21 to 2262-04-11, raises a `ValueError` that names the unit and the range. The last time inside is taken.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes",
+      "allowed": "datetime64[s] of 9223372036 is taken",
+      "refused": "datetime64[s] of 9223372037 gives a time in 1677",
+      "tests": [
+        "test_taf21_r4_the_range_ends_where_64_bits_end"
+      ]
+    },
+    {
+      "id": "TAF21-R5",
+      "rule": "A time that is no whole number of nanoseconds raises a `ValueError` that names the unit and says so. One that is whole is taken.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes",
+      "allowed": "datetime64[ps] of 5000 is 5 nanoseconds",
+      "refused": "datetime64[ps] of 5001 is 5 nanoseconds",
+      "tests": [
+        "test_taf21_r5_a_rest_below_a_nanosecond_is_refused"
+      ]
+    },
+    {
+      "id": "TAF21-R6",
+      "rule": "NaT, and a null or None among dates, is no instant and raises a `ValueError` in every unit.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "[2024-01-02, 2024-01-03] is taken",
+      "refused": "[2024-01-02, NaT]: the second bar is in the year 1677",
+      "tests": [
+        "test_taf21_r6_a_missing_time_is_no_instant"
+      ]
+    },
+    {
+      "id": "TAF21-R7",
+      "rule": "A refused time leaves the object as it was before the call.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "after 5 bars extend() with a NaT in its last place raises, and len() is 5",
+      "refused": "after the same call len() is 9",
+      "tests": [
+        "test_taf21_r7_a_refused_time_leaves_the_object_as_it_was"
+      ]
+    },
+    {
+      "id": "TAF21-R8",
+      "rule": "A plain integer is a number of Unix nanoseconds. Integers, floats, booleans and text give the results and the errors of before.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes",
+      "allowed": "append(..., '5') and append(..., 5.9) are append(..., 5); extend(..., [2**63]) raises OverflowError",
+      "refused": "an int64 column is read in microseconds",
+      "tests": [
+        "test_taf21_r8_a_plain_number_means_what_it_meant"
+      ]
+    },
+    {
+      "id": "TAF21-R9",
+      "rule": "In a pipeline a column of dates that is itself the `timestamp` of such a class gives it nanoseconds, and `append` with the same dates in the row gives the same.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Goal",
+      "allowed": "a column of datetime64[s] as the timestamp of SessionRange: the outputs of its nanoseconds",
+      "refused": "the same column is read as 1704187800 nanoseconds",
+      "tests": [
+        "test_taf21_r9_the_timestamp_of_a_node_is_the_same_in_every_unit"
+      ]
+    },
+    {
+      "id": "TAF21-R10",
+      "rule": "Every other reader of a column of dates in a pipeline (an expression, an output, a function, a state of the user) gets its count in the unit of the column.",
+      "source": "docs/PIPELINES.md, Whole columns",
+      "allowed": "a column of datetime64[s] of 86400 is 86400.0 in an output, also beside a node that reads it as a timestamp",
+      "refused": "the same output is 86400000000000.0",
+      "tests": [
+        "test_taf21_r10_every_other_reader_gets_the_count_of_the_column"
+      ]
+    },
+    {
+      "id": "TAF21-R11",
+      "rule": "`AdaptInput` gives a column of dates in every unit as the float64 of its nanoseconds, and a NaT as the lowest number of 64 bits. A timedelta64 keeps its count.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "AdaptInput of datetime64[us] of 1704187800000000 is [1.7041878e18]",
+      "refused": "the same column is [1704187800000000.0]",
+      "tests": [
+        "test_taf21_r11_adapt_input_gives_nanoseconds_as_float64"
+      ]
+    },
+    {
+      "id": "TAF21-R12",
+      "rule": "`session_flags` takes equal times in different units in one list as one session.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "[datetime64(1, 'D'), datetime64(24, 'h')]: True, False",
+      "refused": "the same list: True, True",
+      "tests": [
+        "test_taf21_r12_equal_instants_are_one_session"
+      ]
+    },
+    {
+      "id": "TAF21-R13",
+      "rule": "An offset does not leave the range of 64 bits: the day of a time is right up to both ends of the range.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "SessionVolumeWeightedAveragePrice(5) with times five minutes apart up to the last one: one session",
+      "refused": "the same times: two sessions",
+      "tests": [
+        "test_taf21_r13_an_offset_does_not_leave_the_range"
+      ]
+    },
+    {
+      "id": "TAF21-R14",
+      "rule": "pandas, Polars and pyarrow are loaded only when the caller hands over an object of theirs.",
+      "source": "https://github.com/kimnt93/taflow/issues/42, Notes: behaviour that the issue leaves open",
+      "allowed": "a process that feeds NumPy dates and datetime objects has none of the three in sys.modules",
+      "refused": "`import taflow` loads pandas",
+      "tests": [
+        "test_taf21_r14_no_library_is_loaded_that_the_caller_does_not_use"
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "id": "TAF21-F1",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "    \"us\": 10**3 * _NANOSECOND,\n",
+      "replace": "    \"us\": _NANOSECOND,\n",
+      "noticed_by": [
+        "TAF21-R1"
+      ]
+    },
+    {
+      "id": "TAF21-F2",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "    return _nanoseconds(*_count(timestamp))\n",
+      "replace": "    return _count(timestamp)[0]\n",
+      "noticed_by": [
+        "TAF21-R2"
+      ]
+    },
+    {
+      "id": "TAF21-F3",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "            return _nanoseconds(*_count(one), missing_ok)\n",
+      "replace": "            first = next(date for date in values if isinstance(date, dated))\n            return _nanoseconds(_count(one)[0], _count(first)[1], missing_ok)\n",
+      "noticed_by": [
+        "TAF21-R3"
+      ]
+    },
+    {
+      "id": "TAF21-F4",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "    is_refused = (np.abs(whole) > _LAST // times) | (rest != 0)\n",
+      "replace": "    is_refused = np.zeros(len(counts), dtype=bool) | (rest != 0)\n",
+      "noticed_by": [
+        "TAF21-R4"
+      ]
+    },
+    {
+      "id": "TAF21-F5",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "    is_refused = (np.abs(whole) > _LAST // times) | (rest != 0)\n",
+      "replace": "    is_refused = np.abs(whole) > _LAST // times\n",
+      "noticed_by": [
+        "TAF21-R5"
+      ]
+    },
+    {
+      "id": "TAF21-F6",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "    is_refused = is_refused & ~is_missing if missing_ok else is_refused | is_missing\n",
+      "replace": "    is_refused = is_refused & ~is_missing\n",
+      "noticed_by": [
+        "TAF21-R6"
+      ]
+    },
+    {
+      "id": "TAF21-F7",
+      "file": "../../../python/taflow/indicators/overnight_gap.py",
+      "find": "        arrays = tuple(\n",
+      "replace": "        self._state.append(1.0, 1.0, 1.0, 1.0, 1.0, 0)\n        arrays = tuple(\n",
+      "noticed_by": [
+        "TAF21-R7"
+      ]
+    },
+    {
+      "id": "TAF21-F8",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "        return int(timestamp)\n",
+      "replace": "        return int(float(timestamp))\n",
+      "noticed_by": [
+        "TAF21-R8"
+      ]
+    },
+    {
+      "id": "TAF21-F9",
+      "file": "../../../python/taflow/execution.py",
+      "find": "                return names.index(\"timestamp\") if \"timestamp\" in names else None\n",
+      "replace": "                return None\n",
+      "noticed_by": [
+        "TAF21-R9"
+      ]
+    },
+    {
+      "id": "TAF21-F10",
+      "file": "../../../python/taflow/execution.py",
+      "find": "        if operand not in others:\n",
+      "replace": "        if operand is not None:\n",
+      "noticed_by": [
+        "TAF21-R10"
+      ]
+    },
+    {
+      "id": "TAF21-F11",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "    converted = in_nanoseconds(values, missing_ok=True, durations=False)\n",
+      "replace": "    converted = None\n",
+      "noticed_by": [
+        "TAF21-R11"
+      ]
+    },
+    {
+      "id": "TAF21-F12",
+      "file": "../../../python/taflow/session.py",
+      "find": "    return len({one.dtype for one in ids if isinstance(one, _DATES)}) > 1\n",
+      "replace": "    return len({one.dtype for one in ids if isinstance(one, _DATES)}) > 9\n",
+      "noticed_by": [
+        "TAF21-R12"
+      ]
+    },
+    {
+      "id": "TAF21-F13",
+      "file": "../../../crates/taflow-core/src/indicators/session_volume_weighted_average_price.rs",
+      "find": "            .and_then(|nanoseconds| timestamp.checked_add(nanoseconds));\n",
+      "replace": "            .map(|nanoseconds| timestamp.wrapping_add(nanoseconds));\n",
+      "noticed_by": [
+        "TAF21-R13"
+      ]
+    },
+    {
+      "id": "TAF21-F14",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "import numpy as np\n",
+      "replace": "import numpy as np\nimport pandas  # noqa: F401\n",
+      "noticed_by": [
+        "TAF21-R14"
+      ]
+    },
+    {
+      "id": "TAF21-F15",
+      "file": "../../../python/taflow/_timestamps.py",
+      "find": "        kind = kind.value_type\n",
+      "replace": "        return np.zeros(0)\n",
+      "noticed_by": [
+        "TAF21-R1"
+      ]
+    }
+  ]
+}
